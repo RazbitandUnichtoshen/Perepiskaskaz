@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from pathlib import Path
 
@@ -26,6 +27,13 @@ def init_db():
         CREATE TABLE IF NOT EXISTS group_lore(chat_id INTEGER PRIMARY KEY,summary TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS group_memory(chat_id INTEGER PRIMARY KEY,memory_json TEXT NOT NULL,updated_at TEXT NOT NULL);
         """)
+    # Group history may contain sensitive volunteered details. On POSIX hosts
+    # (including Termux), keep the SQLite database readable only by its owner.
+    if os.name == "posix":
+        try:
+            DB.chmod(0o600)
+        except OSError:
+            pass
 
 
 def is_enabled(chat):
