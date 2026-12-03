@@ -129,6 +129,7 @@ def daily_npc_life(snapshot, created_at=None):
         "relationships": get_skaz_npc_relationships(),
         "initiatives": get_skaz_npc_events("pending", 5),
         "promises": get_skaz_npc_promises("open", 10),
+        "debts": get_skaz_npc_debts("open", limit=20),
     }
 
 
@@ -179,7 +180,7 @@ def format_npc_context(life):
             "Не выдумывай встречу только ради ответа."
         )
 
-    open_debts = get_skaz_npc_debts("open", limit=20)
+    open_debts = life.get("debts", [])
     if open_debts:
         lines.append("НЕВОЗВРАЩЁННЫЕ ДОЛГИ:")
         for debt in open_debts:
