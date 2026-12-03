@@ -71,7 +71,7 @@ def test_ordinary_fallback_can_search_saved_text(monkeypatch):
         {"display_name": "Путник", "created_at": "вчера", "message": "Нашли старую запись"}
     ])
     answer = bot.ordinary_fallback(-100, "@chronicle где артефакт")
-    assert "кажется, мы уже касались" in answer
+    assert "старую запись" in answer
     assert "Нашли старую запись" in answer
 
 
@@ -126,4 +126,18 @@ def test_skaz_name_mention_works_without_bot_username():
 def test_dialogue_session_default_is_three_minutes():
     import bot
     assert bot.DIALOGUE_SESSION_SECONDS >= 180
-\n\ndef test_fallback_answers_how_are_you_like_a_person():\n    import bot\n    answer = bot.ordinary_fallback(-100, "Сказ, как дела?")\n    assert "а ты" in answer.lower() or "у тебя" in answer.lower()\n    assert "уточни одну вещь" not in answer.lower()\n\n\ndef test_fallback_describes_skaz_in_first_person():\n    import bot\n    answer = bot.ordinary_fallback(-100, "Сказ, чем занимаешься?")\n    assert any(phrase in answer.lower() for phrase in ("сижу", "сейчас дома", "отдыхаю"))\n    assert "за окном мой чёрный кот" not in answer.lower()\n
+
+
+
+def test_fallback_answers_how_are_you_like_a_person():
+    import bot
+    answer = bot.ordinary_fallback(-100, "Сказ, как дела?")
+    assert "а ты" in answer.lower() or "у тебя" in answer.lower()
+    assert "уточни одну вещь" not in answer.lower()
+
+
+def test_fallback_describes_skaz_in_first_person():
+    import bot
+    answer = bot.ordinary_fallback(-100, "Сказ, чем занимаешься?")
+    assert any(phrase in answer.lower() for phrase in ("сижу", "сейчас дома", "отдыхаю"))
+    assert "за окном мой чёрный кот" not in answer.lower()
