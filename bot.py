@@ -8,7 +8,7 @@ from telegram.ext import Application, CommandHandler, MessageHandler, ContextTyp
 from storage import *
 from world import format_world_context, world_snapshot
 from adventures import daily_adventure, format_adventure_context
-from shop import is_shop_intent, process_purchase, format_shop_context
+from shop import is_shop_intent, process_purchase, format_shop_context, record_shop_visit
 
 load_dotenv()
 TOKEN=os.getenv("TELEGRAM_BOT_TOKEN","").strip()
@@ -476,7 +476,8 @@ async def respond(update,context):
     shop_context=""
     if is_shop_intent(content):
         purchase=process_purchase(content)
-        shop_context=format_shop_context(purchase)
+        visit=record_shop_visit(world_snapshot_now)
+        shop_context=format_shop_context(purchase, visit)
     skaz_diary_text="\n".join(
         f"[{entry.get('created_at') or 'дата неизвестна'}] Сказ ранее рассказывал: {entry['reply'][:700]}"
         for entry in skaz_diary
