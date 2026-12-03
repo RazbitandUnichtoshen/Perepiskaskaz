@@ -303,19 +303,14 @@ def forget_user_data(chat, user):
         return count
 
 
-def save_skaz_diary(chat, reply, created_at, limit=80):
-    """Persist only the bot's own replies, separately from participant/group memory."""
+def save_skaz_diary(chat, reply, created_at, limit=None):
+    """Persist every bot reply indefinitely, separately from participant/group memory."""
     if not reply or not str(reply).strip():
         return
     with connect() as c:
         c.execute(
             "INSERT INTO skaz_diary(chat_id,reply,created_at) VALUES(?,?,?)",
             (chat, str(reply)[:4000], str(created_at)),
-        )
-        c.execute(
-            "DELETE FROM skaz_diary WHERE chat_id=? AND id NOT IN "
-            "(SELECT id FROM skaz_diary WHERE chat_id=? ORDER BY id DESC LIMIT ?)",
-            (chat, chat, max(10, min(int(limit), 200))),
         )
 
 
