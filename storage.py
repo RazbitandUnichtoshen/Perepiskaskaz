@@ -41,6 +41,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS skaz_npc_promises(id INTEGER PRIMARY KEY AUTOINCREMENT,npc_id TEXT NOT NULL,npc_name TEXT NOT NULL,event_id INTEGER,promise_text TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL,resolved_at TEXT);
         CREATE INDEX IF NOT EXISTS idx_skaz_npc_promises_status ON skaz_npc_promises(status,npc_id);
         CREATE TABLE IF NOT EXISTS skaz_npc_deeds(id INTEGER PRIMARY KEY AUTOINCREMENT,npc_id TEXT NOT NULL,npc_name TEXT NOT NULL,deed_type TEXT NOT NULL,description TEXT NOT NULL,trust_delta INTEGER NOT NULL,created_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS skaz_npc_debts(id INTEGER PRIMARY KEY AUTOINCREMENT,npc_id TEXT NOT NULL,npc_name TEXT NOT NULL,debtor TEXT NOT NULL CHECK(debtor IN ('skaz','npc')),description TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL,settled_at TEXT);
         CREATE INDEX IF NOT EXISTS idx_skaz_npc_deeds_npc ON skaz_npc_deeds(npc_id,id);
         CREATE INDEX IF NOT EXISTS idx_skaz_diary_chat ON skaz_diary(chat_id,id);
         CREATE TABLE IF NOT EXISTS memory_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,memory_json TEXT NOT NULL,created_at TEXT NOT NULL);
@@ -589,3 +590,41 @@ def get_skaz_npc_deeds(npc_id, limit=10):
     with connect() as c:
         rows = c.execute("SELECT id,npc_id,npc_name,deed_type,description,trust_delta,created_at FROM skaz_npc_deeds WHERE npc_id=? ORDER BY id DESC LIMIT ?", (str(npc_id),max(1,min(int(limit),30)))).fetchall()
     return [dict(row) for row in reversed(rows)]
+
+def create_skaz_npc_debt(npc_id, debtor, description, created_at):
+    if debtor not in ('skaz', 'npc'):
+        raise ValueError('Unsupported debt owner')
+    description = str(description).strip()[:500]
+    if not description:
+        raise ValueError('Debt description is required')
+    with connect() as c:
+        relation = c.execute('SELECT npc_name FROM skaz_npc_relationships WHERE npc_id=?', (str(npc_id),)).fetchone()
+        if not relation:
+            return None
+        cur = c.execute("INSERT INTO skaz_npc_debts(npc_id,npc_name,debtor,description,status,created_at) VALUES(?,?,?,?,'open',?)", (str(npc_id),relation['npc_name'],debtor,description,str(created_at)))
+        row = c.execute('SELECT id,npc_id,npc_name,debtor,description,status,created_at,settled_at FROM skaz_npc_debts WHERE id=?', (cur.lastrowid,)).fetchone()
+    return dict(row) if row else None
+
+def get_skaz_npc_debts(status='open', npc_id=None, limit=30):
+    query = 'SELECT id,npc_id,npc_name,debtor,description,status,created_at,settled_at FROM skaz_npc_debts WHERE status=?'
+    args = [str(status)]
+    if npc_id is not None:
+        query += ' AND npc_id=?'
+        args.append(str(npc_id))
+    query += ' ORDER BY id DESC LIMIT ?'
+    args.append(max(1, min(int(limit), 50)))
+    with connect() as c:
+        rows = c.execute(query, args).fetchall()
+    return [dict(row) for row in rows]
+
+def settle_skaz_npc_debt(debt_id, created_at):
+    with connect() as c:
+        row = c.execute('SELECT npc_id,npc_name,status FROM skaz_npc_debts WHERE id=?', (int(debt_id),)).fetchone()
+        if not row or row['status'] != 'open':
+            return False
+        c.execute("UPDATE skaz_npc_debts SET status='settled',settled_at=? WHERE id=? AND status='open'", (str(created_at),int(debt_id)))
+        if c.execute('SELECT changes()').fetchone()[0] != 1:
+            return False
+        c.execute('UPDATE skaz_npc_relationships SET trust=MAX(-10,MIN(10,trust+1)) WHERE npc_id=?', (row['npc_id'],))
+        c.execute("INSERT INTO skaz_npc_deeds(npc_id,npc_name,deed_type,description,trust_delta,created_at) VALUES(?,?, 'debt_settled', ?,1,?)", (row['npc_id'],row['npc_name'],'Долг возвращён: '+str(int(debt_id)),str(created_at)))
+    return True

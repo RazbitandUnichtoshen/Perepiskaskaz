@@ -203,3 +203,17 @@ def test_broken_promise_and_favors_affect_trust(tmp_path, monkeypatch):
     assert record_skaz_npc_favor("rem", "helped", "Починил стол", "favor")["trust"] == -1
     assert record_skaz_npc_favor("rem", "help_received", "Рем помог", "return")["trust"] == 0
     assert len(get_skaz_npc_deeds("rem")) == 3
+
+def test_debts_are_persistent_and_settled_once(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import record_skaz_npc_encounter, create_skaz_npc_debt, get_skaz_npc_debts, settle_skaz_npc_debt, get_skaz_npc_relationships, get_skaz_npc_deeds
+    record_skaz_npc_encounter(1, 'rem', 'Рем', 'Нижний край', 'Познакомились', 'day-1')
+    debt = create_skaz_npc_debt('rem', 'skaz', 'вернуть одолженную книгу', 'debt')
+    assert debt['status'] == 'open'
+    assert get_skaz_npc_debts('open', npc_id='rem')[0]['description'] == 'вернуть одолженную книгу'
+    assert settle_skaz_npc_debt(debt['id'], 'paid') is True
+    assert settle_skaz_npc_debt(debt['id'], 'again') is False
+    assert get_skaz_npc_debts('open') == []
+    assert get_skaz_npc_debts('settled')[0]['id'] == debt['id']
+    assert get_skaz_npc_relationships()[0]['trust'] == 1
+    assert get_skaz_npc_deeds('rem')[-1]['deed_type'] == 'debt_settled'
