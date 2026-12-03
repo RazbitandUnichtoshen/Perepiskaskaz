@@ -76,8 +76,25 @@ def load_skaz_persona():
 
 SKAZ_PERSONA=load_skaz_persona()
 
+SKAZ_VOICE_PATH=Path(__file__).with_name("bot")/"SKAZ_VOICE.md"
+
+def load_skaz_voice():
+    try:
+        return SKAZ_VOICE_PATH.read_text(encoding="utf-8")
+    except OSError:
+        log.exception("Cannot read Telegram Skaz voice guide")
+        return ""
+
+SKAZ_VOICE=load_skaz_voice()
+
 def build_skaz_system_prompt():
-    return LORE_STYLE + "\n\nОТДЕЛЬНАЯ ПЕРСОНА И ЛИЧНАЯ ЛЕТОПИСЬ TELEGRAM-СКАЗА:\n" + SKAZ_PERSONA
+    return (
+        LORE_STYLE
+        + "\n\nОТДЕЛЬНАЯ ПЕРСОНА И ЛИЧНАЯ ЛЕТОПИСЬ TELEGRAM-СКАЗА:\n"
+        + SKAZ_PERSONA
+        + "\n\nРУКОВОДСТВО ПО ЖИВОЙ РЕЧИ И ПОСТРОЕНИЮ ФРАЗ:\n"
+        + SKAZ_VOICE
+    )
 
 def _lore_tokens(text):
     stop = {
