@@ -31,7 +31,7 @@ def test_ordinary_fallback_without_ai_is_conversational():
     import bot
     answer = bot.ordinary_fallback(-100, "Сказ, привет")
     assert answer
-    assert any(word in answer.lower() for word in ("привет", "здравств", "встреч", "голос"))
+    assert any(word in answer.lower() for word in ("привет", "здравств", "рад"))\n    assert "живые голоса" not in answer.lower()
 
 
 def test_ordinary_fallback_explains_distinct_identity():
@@ -59,7 +59,7 @@ def test_ordinary_fallback_does_not_return_current_message_as_archive_hit(monkey
     ])
     answer = bot.ordinary_fallback(-100, "где находится дверь", seed=77)
     assert "Погоди" not in answer
-    assert any(word in answer.lower() for word in ("уточни", "вопрос", "болотистой", "самое важное"))
+    assert any(word in answer.lower() for word in ("не хочу отвечать", "не уверен", "подробност"))\n    assert "могу попробовать разобраться" not in answer.lower()
 
 
 
@@ -78,8 +78,8 @@ def test_ordinary_fallback_can_search_saved_text(monkeypatch):
 def test_ordinary_fallback_is_honest_about_images():
     import bot
     answer = bot.ordinary_fallback(-100, "[photo]", has_image=True)
-    assert any(word in answer.lower() for word in ("без ии", "не стану притворяться", "не могу", "недоступен"))
-    assert any(word in answer.lower() for word in ("распознать", "разглядел"))
+    assert any(word in answer.lower() for word in ("не могу", "не стану делать вид"))
+    assert any(word in answer.lower() for word in ("рассмотреть", "разглядел"))
 
 
 
@@ -126,3 +126,4 @@ def test_skaz_name_mention_works_without_bot_username():
 def test_dialogue_session_default_is_three_minutes():
     import bot
     assert bot.DIALOGUE_SESSION_SECONDS >= 180
+\n\ndef test_fallback_answers_how_are_you_like_a_person():\n    import bot\n    answer = bot.ordinary_fallback(-100, "Сказ, как дела?")\n    assert "а ты" in answer.lower() or "у тебя" in answer.lower()\n    assert "уточни одну вещь" not in answer.lower()\n\n\ndef test_fallback_describes_skaz_in_first_person():\n    import bot\n    answer = bot.ordinary_fallback(-100, "Сказ, чем занимаешься?")\n    assert any(phrase in answer.lower() for phrase in ("сижу", "сейчас дома", "отдыхаю"))\n    assert "за окном мой чёрный кот" not in answer.lower()\n
