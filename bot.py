@@ -16,6 +16,7 @@ ANALYZE_EVERY=max(10,int(os.getenv("ANALYZE_EVERY","30")))
 MAX_CONTEXT=max(30,int(os.getenv("MAX_CONTEXT_MESSAGES","100")))
 DIALOGUE_SESSION_SECONDS=max(30,int(os.getenv("DIALOGUE_SESSION_SECONDS","180")))
 dialogue_sessions={}
+dialogue_context={}
 LORE_DIR=Path(__file__).with_name("lore")
 log=logging.getLogger("chronicle")
 logging.basicConfig(level=logging.INFO)
@@ -404,6 +405,13 @@ async def on_message(update,context):
     active=dialogue_sessions.get(session_key,0)>now
     if mentioned or replying or active:
         dialogue_sessions[session_key]=now+DIALOGUE_SESSION_SECONDS
+        session=dialogue_context.get(chat.id)
+        if not session or session.get("expires",0)<=now:
+            session={"expires":now+DIALOGUE_SESSION_SECONDS,"lines":[]}
+            dialogue_context[chat.id]=session
+        session["expires"]=now+DIALOGUE_SESSION_SECONDS
+        session["lines"].append(f"{display(user)}: {content[:500]}")
+        session["lines"]=session["lines"][-18:]
         await respond(update,context)
     else:
         dialogue_sessions.pop(session_key,None)
@@ -415,7 +423,11 @@ async def respond(update,context):
     history=[item for item in history if item.get("telegram_message_id") != msg.message_id]
     group_lore=get_group_summary(chat_id) or "Хроника пока не написана."
     group_memory=json.dumps(get_group_memory(chat_id),ensure_ascii=False)[:7000]
-    context_text="\n".join(f"{x['display_name']}: {x['message'][:400]}" for x in history[-18:])
+    session=dialogue_context.get(chat_id,{})
+    if session.get("expires",0)>time.monotonic() and session.get("lines"):
+        context_text="\n".join(session["lines"][-18:])
+    else:
+        context_text="\n".join(f"{x['display_name']}: {x['message'][:400]}" for x in history[-18:])
     content=message_content(msg)
     image_bytes=[]
     if getattr(msg,"photo",None):
@@ -457,6 +469,10 @@ async def respond(update,context):
         answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None))
         for part in split_telegram_message(answer):
             await msg.reply_text(part)
+    session=dialogue_context.get(chat_id)
+    if session and session.get("expires",0)>time.monotonic():
+        session["lines"].append(f"Сказ: {answer[:700]}")
+        session["lines"]=session["lines"][-18:]
 
 analysis_locks={}
 analysis_tasks={}
