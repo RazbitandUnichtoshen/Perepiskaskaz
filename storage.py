@@ -112,6 +112,55 @@ def save_group_summary(chat, summary):
 
 
 
+
+def import_messages(chat, rows):
+    """Import Telegram Desktop export rows once, preserving original message IDs."""
+    inserted = 0
+    with connect() as c:
+        existing = {
+            row[0] for row in c.execute(
+                "SELECT telegram_message_id FROM messages WHERE chat_id=? AND telegram_message_id IS NOT NULL",
+                (chat,),
+            )
+        }
+        for row in rows:
+            msg_id = int(row["telegram_message_id"])
+            if msg_id in existing:
+                continue
+            c.execute(
+                "INSERT INTO messages(chat_id,user_id,display_name,message,telegram_message_id,created_at,analysed) "
+                "VALUES(?,?,?,?,?,?,0)",
+                (chat, int(row["user_id"]), str(row["display_name"])[:120],
+                 str(row["message"]), msg_id, str(row["created_at"])),
+            )
+            existing.add(msg_id)
+            inserted += 1
+    return inserted
+
+
+def search_messages(chat, query, limit=8):
+    """Lightweight local lexical retrieval over imported and newly collected messages."""
+    import re
+    terms = list(dict.fromkeys(
+        token for token in re.findall(r"[а-яёa-z0-9]{3,}", (query or "").lower())
+    ))[:10]
+    if not terms:
+        return []
+    with connect() as c:
+        rows = c.execute(
+            "SELECT * FROM messages WHERE chat_id=? ORDER BY id DESC LIMIT 2500",
+            (chat,),
+        ).fetchall()
+    ranked = []
+    for row in rows:
+        message = row["message"].lower()
+        score = sum(message.count(term) for term in terms)
+        if score:
+            ranked.append((score, dict(row)))
+    ranked.sort(key=lambda pair: (-pair[0], -pair[1]["id"]))
+    return [row for _, row in ranked[:max(1, min(int(limit), 20))]]
+
+
 def get_group_memory(chat):
     import json
     with connect() as c:
@@ -119,7 +168,7 @@ def get_group_memory(chat):
             "SELECT memory_json FROM group_memory WHERE chat_id=?", (chat,)
         ).fetchone()
     if not row:
-        return {"events": [], "running_jokes": [], "shared_facts": [], "open_threads": []}
+        return {key: [] for key in ("events", "running_jokes", "shared_facts", "open_threads", "participant_facts", "relationships", "preferences", "personal_context")}
     try:
         value = json.loads(row["memory_json"])
     except (TypeError, ValueError):
