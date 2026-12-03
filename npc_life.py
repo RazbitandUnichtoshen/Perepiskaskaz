@@ -127,6 +127,7 @@ def daily_npc_life(snapshot, created_at=None):
         "encounter": encounter,
         "relationships": get_skaz_npc_relationships(),
         "initiatives": get_skaz_npc_events("pending", 5),
+        "promises": get_skaz_npc_promises("open", 10),
     }
 
 
@@ -169,7 +170,7 @@ def format_npc_context(life):
             "Не выдумывай встречу только ради ответа."
         )
 
-    promises = get_skaz_npc_promises("open", 10)
+    promises = life.get("promises", [])
     if promises:
         lines.append("ОБЕЩАНИЯ СКАЗА (не считай выполненными до подтверждения):")
         for promise in promises:
