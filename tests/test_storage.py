@@ -62,3 +62,24 @@ def test_group_memory_round_trip_and_member_forget(tmp_path, monkeypatch):
     assert storage.get_group_summary(chat_id) is None
     remaining = storage.get_recent_messages(chat_id, 10, only_unanalysed=True)
     assert [row["user_id"] for row in remaining] == [22]
+
+
+
+def test_imported_messages_are_idempotent_and_searchable(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "import.db")
+    storage.init_db()
+    chat_id = -100555
+    storage.set_enabled(chat_id, True)
+    rows = [{
+        "telegram_message_id": 7001,
+        "user_id": 99,
+        "display_name": "Китан",
+        "message": "Мы обсуждали странную лампу цвета синего пламени",
+        "created_at": "2025-05-01T12:00:00",
+    }]
+    assert storage.import_messages(chat_id, rows) == 1
+    assert storage.import_messages(chat_id, rows) == 0
+    found = storage.search_messages(chat_id, "лампу синего пламени")
+    assert len(found) == 1
+    assert found[0]["telegram_message_id"] == 7001
+    assert found[0]["analysed"] == 1
