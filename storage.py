@@ -141,14 +141,16 @@ def save_group_memory(chat, memory, updated_at):
 
 
 def forget_user_data(chat, user):
-    """Remove a member's own messages/profile and invalidate derived group memories."""
+    """Remove a member's messages and invalidate all derived group records."""
     with connect() as c:
         count = c.execute(
             "SELECT COUNT(*) FROM messages WHERE chat_id=? AND user_id=?",
             (chat, user),
         ).fetchone()[0]
         c.execute("DELETE FROM messages WHERE chat_id=? AND user_id=?", (chat, user))
-        # Other portraits may contain indirect references to the member being forgotten.\n        # Clear all portraits in this chat; they can be rebuilt from remaining messages.\n        c.execute("DELETE FROM profiles WHERE chat_id=?", (chat,))
+        # Other portraits may indirectly reference the member being forgotten.
+        # Clear all portraits; they can be rebuilt from remaining messages.
+        c.execute("DELETE FROM profiles WHERE chat_id=?", (chat,))
         c.execute("DELETE FROM group_memory WHERE chat_id=?", (chat,))
         c.execute("DELETE FROM group_lore WHERE chat_id=?", (chat,))
         # Rebuild summaries only from remaining source messages so deleted
