@@ -283,7 +283,7 @@ async def chatid(update,context):
 
 
 async def help_cmd(update,context):
-    await update.effective_message.reply_text("/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; ответьте командой на сообщение участника\n/lore — краткая хроника группы\n/memory — подробная память группы\n/chatid — показать ID чата для локального импорта архива\n/analyze — обновить портреты и хронику (админ)\nЗадайте мне вопрос ответом на моё сообщение или упомяните меня. Архив старой истории можно импортировать локально из Telegram Desktop.")
+    await update.effective_message.reply_text("/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; чужой доступен админу\n/lore — краткая хроника группы\n/memory — подробная память группы (админ)\n/chatid — показать ID чата для локального импорта архива\n/stats — статистика архива (админ)\n/analyze — обновить портреты и хронику (админ)\nЗадайте мне вопрос ответом на моё сообщение или упомяните меня. Архив старой истории можно импортировать локально из Telegram Desktop.")
 
 async def enable(update,context):
     if not await admin(update):
