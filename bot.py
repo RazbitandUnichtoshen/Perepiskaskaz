@@ -250,8 +250,12 @@ async def admin(update):
 async def start(update,context):
     await update.effective_message.reply_text("Я — летописец этой таверны. Знаю записи о Кагалоте, Китане и его спутниках. Могу поддержать разговор, вести хронику и составлять игровые портреты. Сбор новых сообщений включает администратор командой /enable после предупреждения группы. /help — команды.")
 
+async def chatid(update,context):
+    await update.effective_message.reply_text(f"ID этого чата: {update.effective_chat.id}")
+
+
 async def help_cmd(update,context):
-    await update.effective_message.reply_text("/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; ответьте командой на сообщение участника\n/lore — краткая хроника группы\n/memory — подробная память группы\n/analyze — обновить портреты и хронику (админ)\nЗадайте мне вопрос ответом на моё сообщение или упомяните меня. Архив старой истории можно импортировать локально из Telegram Desktop.")
+    await update.effective_message.reply_text("/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; ответьте командой на сообщение участника\n/lore — краткая хроника группы\n/memory — подробная память группы\n/chatid — показать ID чата для локального импорта архива\n/analyze — обновить портреты и хронику (админ)\nЗадайте мне вопрос ответом на моё сообщение или упомяните меня. Архив старой истории можно импортировать локально из Telegram Desktop.")
 
 async def enable(update,context):
     if not await admin(update):
@@ -488,7 +492,7 @@ def main():
     init_db()
     log.info("Loaded %s lore files",len(LORE_DOCS))
     app=Application.builder().token(TOKEN).build()
-    for name,fn in [("start",start),("help",help_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
+    for name,fn in [("start",start),("help",help_cmd),("chatid",chatid),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
         app.add_handler(CommandHandler(name,fn))
     app.add_handler(MessageHandler((filters.TEXT & ~filters.COMMAND) | filters.CAPTION,on_message))
     app.run_polling(allowed_updates=Update.ALL_TYPES)
