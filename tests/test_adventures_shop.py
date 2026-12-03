@@ -73,3 +73,17 @@ def test_shop_visit_is_persistent_and_attendant_does_not_change(tmp_path, monkey
     assert first == second
     assert first["attendant"] in {"Китан", "Заплатка", "никого"}
     assert first["scene"] in format_shop_context(visit=first)
+
+def test_warm_memory_lamp_is_a_distinct_purchasable_bot_item(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    purchase = process_purchase("Купи лампу цвета тёплого воспоминания")
+    assert purchase["ok"] is True
+    assert purchase["item_id"] == "warm_memory_lamp"
+    assert purchase["item_name"] == "лампа цвета тёплого воспоминания"
+    assert purchase["total"] == 9
+    state = storage.get_skaz_shop_state()
+    assert state["coins"] == 3
+    assert state["inventory"]["warm_memory_lamp"] == 1
+    context = format_shop_context(purchase)
+    assert "не показывает само воспоминание" in context
+
