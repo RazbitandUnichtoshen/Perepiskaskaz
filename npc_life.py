@@ -135,9 +135,11 @@ def format_npc_context(life):
         "ЗНАКОМСТВА И ОТНОШЕНИЯ СКАЗА (ботная повседневность; не переписывает книжные события):"
     ]
     for item in life.get("relationships", [])[:8]:
+        trust = int(item.get("trust", 0))
+        trust_label = "настороженность" if trust <= -3 else ("доверие" if trust >= 3 else "ровные отношения")
         lines.append(
             f"- {item['npc_name']}: знакомы {item['encounters']} раз(а); "
-            f"отношение: {item['bond']}; последняя встреча: "
+            f"отношение: {item['bond']}; {trust_label} ({trust:+d}); последняя встреча: "
             f"{item.get('last_location') or 'место неизвестно'}."
         )
     if not life.get("relationships"):

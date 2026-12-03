@@ -471,7 +471,7 @@ def record_skaz_npc_encounter(day_index, npc_id, npc_name, location, scene, crea
         cursor=c.execute("INSERT OR IGNORE INTO skaz_npc_encounters(day_index,npc_id,npc_name,location,scene,created_at) VALUES(?,?,?,?,?,?)",
             (int(day_index),str(npc_id),str(npc_name),str(location),str(scene),str(created_at)))
         if cursor.rowcount:
-            c.execute("INSERT INTO skaz_npc_relationships(npc_id,npc_name,encounters,first_day,last_day,last_location,bond) "
+            c.execute("INSERT INTO skaz_npc_relationships(npc_id,npc_name,encounters,first_day,last_day,last_location,bond,trust) "
                 "VALUES(?,?,1,?,?,?,?,0) ON CONFLICT(npc_id) DO UPDATE SET npc_name=excluded.npc_name,"
                 "encounters=skaz_npc_relationships.encounters+1,last_day=excluded.last_day,"
                 "last_location=excluded.last_location,bond=excluded.bond",
@@ -558,13 +558,15 @@ def resolve_skaz_npc_promise(promise_id, outcome, created_at):
         raise ValueError("Unsupported promise outcome")
     delta = 2 if outcome == "kept" else -2
     with connect() as c:
-        row = c.execute("SELECT npc_id,npc_name,status FROM skaz_npc_promises WHERE id=?", (int(promise_id),)).fetchone()
+        row = c.execute("SELECT npc_id,npc_name,event_id,status FROM skaz_npc_promises WHERE id=?", (int(promise_id),)).fetchone()
         if not row or row["status"] != "open":
             return False
         c.execute("UPDATE skaz_npc_promises SET status=?,resolved_at=? WHERE id=? AND status='open'", (outcome,str(created_at),int(promise_id)))
         if c.execute("SELECT changes()").fetchone()[0] != 1:
             return False
         c.execute("UPDATE skaz_npc_relationships SET trust=MAX(-10,MIN(10,trust+?)) WHERE npc_id=?", (delta,row["npc_id"]))
+        if row["event_id"] is not None:
+            c.execute("UPDATE skaz_npc_events SET status=? WHERE id=? AND status='accepted'", ("resolved" if outcome == "kept" else "dismissed", row["event_id"]))
         description = "Сказ сдержал обещание." if outcome == "kept" else "Сказ не выполнил обещание."
         c.execute("INSERT INTO skaz_npc_deeds(npc_id,npc_name,deed_type,description,trust_delta,created_at) VALUES(?,?,?,?,?,?)", (row["npc_id"],row["npc_name"],outcome,description,delta,str(created_at)))
     return True
