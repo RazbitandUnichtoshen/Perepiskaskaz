@@ -247,13 +247,16 @@ async def enable(update,context):
         await update.effective_message.reply_text("Эту печать может поставить только администратор."); return
     await update.effective_message.reply_text("Внимание всем участникам: администратор включает летопись. С этого момента новые текстовые сообщения будут сохраняться в базе бота, а отдельные фрагменты передаваться OpenRouter для составления хроники, портретов и ответов. Старую переписку бот не загружает. Если вы не согласны, сообщите администратору до начала сбора.")
     set_enabled(update.effective_chat.id,True)
+    if count_unanalysed(update.effective_chat.id)>=5:
+        schedule_analysis(update.effective_chat.id)
     await update.effective_message.reply_text("Печать летописи поставлена. Сбор новых сообщений включён.")
 
 async def disable(update,context):
     if not await admin(update):
         await update.effective_message.reply_text("Снять печать может только администратор."); return
     set_enabled(update.effective_chat.id,False)
-    await update.effective_message.reply_text("Летопись остановлена. Новые сообщения больше не сохраняются.")
+    await cancel_analysis(update.effective_chat.id)
+    await update.effective_message.reply_text("Летопись остановлена. Новые сообщения больше не сохраняются; текущий анализ прерван.")
 
 async def on_message(update,context):
     msg,user,chat=update.effective_message,update.effective_user,update.effective_chat
@@ -285,6 +288,13 @@ async def respond(update,context):
 analysis_locks={}
 analysis_tasks={}
 
+async def cancel_analysis(chat_id):
+    task=analysis_tasks.get(chat_id)
+    if task is not None and not task.done():
+        task.cancel()
+        await asyncio.gather(task,return_exceptions=True)
+
+
 def schedule_analysis(chat_id):
     task=analysis_tasks.get(chat_id)
     if task is None or task.done():
@@ -303,6 +313,8 @@ def _analysis_finished(chat_id, completed):
         # A later message or an explicit /analyze can retry the saved batch.
         if completed.result() is True and count_unanalysed(chat_id)>=ANALYZE_EVERY:
             schedule_analysis(chat_id)
+    except asyncio.CancelledError:
+        log.info("analysis cancelled for chat %s",chat_id)
     except Exception:
         log.exception("could not reschedule pending analysis for chat %s",chat_id)
 
@@ -445,6 +457,7 @@ async def memory_cmd(update,context):
 
 
 async def forgetme(update,context):
+    await cancel_analysis(update.effective_chat.id)
     count=forget_user_data(update.effective_chat.id,update.effective_user.id)
     pending=count_unanalysed(update.effective_chat.id)
     if pending>=5:
