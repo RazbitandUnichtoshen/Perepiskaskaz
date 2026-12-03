@@ -35,3 +35,30 @@ def test_storage_round_trip(tmp_path, monkeypatch):
 
     storage.mark_analysed([rows[0]["id"]])
     assert storage.count_unanalysed(chat_id) == 0
+
+
+def test_group_memory_round_trip_and_member_forget(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "memory.db")
+    storage.init_db()
+    chat_id = -100777
+    storage.save_message(chat_id, 11, "Аня", "сообщение Ани", 101, "2026-12-03T12:00:00+00:00")
+    storage.save_message(chat_id, 22, "Борис", "сообщение Бориса", 102, "2026-12-03T12:01:00+00:00")
+    storage.save_profile(chat_id, 11, "Аня", "портрет Ани")
+    storage.save_profile(chat_id, 22, "Борис", "портрет Бориса")
+    memory = {
+        "events": [{"text": "Вместе выбрали название таверны", "participants": ["Аня", "Борис"],
+                    "status": "confirmed", "evidence_ids": ["101", "102"]}],
+        "running_jokes": [], "shared_facts": [], "open_threads": [],
+    }
+    storage.save_group_memory(chat_id, memory, "2026-12-03T12:02:00+00:00")
+    storage.save_group_summary(chat_id, "Общая летопись")
+    assert storage.get_group_memory(chat_id)["events"][0]["text"] == "Вместе выбрали название таверны"
+
+    deleted = storage.forget_user_data(chat_id, 11)
+    assert deleted == 1
+    assert storage.get_profile(chat_id, 11) is None
+    assert storage.get_profile(chat_id, 22) == "портрет Бориса"
+    assert storage.get_group_memory(chat_id)["events"] == []
+    assert storage.get_group_summary(chat_id) is None
+    remaining = storage.get_recent_messages(chat_id, 10, only_unanalysed=True)
+    assert [row["user_id"] for row in remaining] == [22]
