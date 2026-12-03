@@ -286,6 +286,8 @@ def forget_user_data(chat, user):
         # Clear all portraits; they can be rebuilt from remaining messages.
         c.execute("DELETE FROM profiles WHERE chat_id=?", (chat,))
         c.execute("DELETE FROM group_memory WHERE chat_id=?", (chat,))
+        # Revision snapshots can contain the same personal facts as current memory.
+        c.execute("DELETE FROM memory_revisions WHERE chat_id=?", (chat,))
         c.execute("DELETE FROM group_lore WHERE chat_id=?", (chat,))
         # Rebuild summaries only from remaining source messages so deleted
         # messages do not survive solely inside a derived summary.
