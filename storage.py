@@ -172,20 +172,19 @@ def search_messages(chat, query, limit=8):
     terms = _search_tokens(query)
     if not terms:
         return []
-    with connect() as c:
-        where = " OR ".join("instr(lower(message),?) > 0" for _ in terms)
-        rows = c.execute(
-            f"SELECT * FROM messages WHERE chat_id=? AND ({where}) ORDER BY id DESC LIMIT 2500",
-            (chat, *terms),
-        ).fetchall()
     ranked = []
-    for row in rows:
-        message = row["message"].lower()
-        score = sum(message.count(term) for term in terms)
-        if score:
-            ranked.append((score, dict(row)))
-    ranked.sort(key=lambda pair: (-pair[0], -pair[1]["id"]))
-    return [row for _, row in ranked[:max(1, min(int(limit), 20))]]
+    with connect() as c:
+        cursor = c.execute(
+            "SELECT * FROM messages WHERE chat_id=? ORDER BY id DESC",
+            (chat,),
+        )
+        for row in cursor:
+            message = row["message"].casefold()
+            score = sum(message.count(term) for term in terms)
+            if score:
+                ranked.append((score, row["id"], dict(row)))
+    ranked.sort(key=lambda item: (-item[0], -item[1]))
+    return [item[2] for item in ranked[:max(1, min(int(limit), 20))]]
 
 
 def get_group_memory(chat):
