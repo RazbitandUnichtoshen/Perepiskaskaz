@@ -9,6 +9,10 @@ def test_storage_round_trip(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "DB", tmp_path / "test.db")
     storage.init_db()
 
+    with storage.connect() as connection:
+        assert connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        assert connection.execute("PRAGMA busy_timeout").fetchone()[0] == storage.BUSY_TIMEOUT_MS
+
     chat_id = -100123
     user_id = 42
     assert storage.is_enabled(chat_id) is False
