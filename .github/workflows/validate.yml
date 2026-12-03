@@ -20,6 +20,6 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pytest
       - name: Compile Python files
-        run: python -m compileall -q bot.py storage.py tests
+        run: python -m compileall -q bot.py storage.py import_telegram_export.py tests
       - name: Test SQLite storage
         run: pytest -q
