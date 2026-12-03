@@ -129,7 +129,7 @@ def import_messages(chat, rows):
                 continue
             c.execute(
                 "INSERT INTO messages(chat_id,user_id,display_name,message,telegram_message_id,created_at,analysed) "
-                "VALUES(?,?,?,?,?,?,0)",
+                "VALUES(?,?,?,?,?,?,1)",
                 (chat, int(row["user_id"]), str(row["display_name"])[:120],
                  str(row["message"]), msg_id, str(row["created_at"])),
             )
@@ -147,9 +147,10 @@ def search_messages(chat, query, limit=8):
     if not terms:
         return []
     with connect() as c:
+        where = " OR ".join("instr(lower(message),?) > 0" for _ in terms)
         rows = c.execute(
-            "SELECT * FROM messages WHERE chat_id=? ORDER BY id DESC LIMIT 2500",
-            (chat,),
+            f"SELECT * FROM messages WHERE chat_id=? AND ({where}) ORDER BY id DESC LIMIT 1500",
+            (chat, *terms),
         ).fetchall()
     ranked = []
     for row in rows:
@@ -172,7 +173,7 @@ def get_group_memory(chat):
     try:
         value = json.loads(row["memory_json"])
     except (TypeError, ValueError):
-        return {"events": [], "running_jokes": [], "shared_facts": [], "open_threads": []}
+        return {key: [] for key in ("events", "running_jokes", "shared_facts", "open_threads", "participant_facts", "relationships", "preferences", "personal_context")}
     if not isinstance(value, dict):
         return {"events": [], "running_jokes": [], "shared_facts": [], "open_threads": []}
     return value
