@@ -142,3 +142,34 @@ def test_mara_context_preserves_canon_boundaries():
     })
     assert "канонический персонаж" in context
     assert "Не придумывай ей биографию" in context
+
+
+def test_people_profile_shows_history_and_open_requests(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import record_skaz_npc_encounter, create_skaz_npc_event
+    from npc_life import format_npc_profile
+
+    record_skaz_npc_encounter(2, "rem", "Рем", "Нижний край",
+                              "Поговорили о старых книгах", "day-2")
+    record_skaz_npc_encounter(5, "rem", "Рем", "Соляной ряд",
+                              "Рем передал странную записку", "day-5")
+    event = create_skaz_npc_event(
+        "rem", "Рем", 6, "request", "Просьба Рема",
+        "Заглянуть в мастерскую после заката", "day-6"
+    )
+
+    profile = format_npc_profile("Рем")
+    assert "Встреч: 2" in profile
+    assert "Поговорили о старых книгах" in profile
+    assert "Просьба Рема" in profile
+    assert f"/people_done {event['id']}" in profile
+
+
+def test_people_profile_does_not_invent_mara_history(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from npc_life import format_npc_profile
+
+    profile = format_npc_profile("Мара")
+    assert "жена Гарта" in profile
+    assert "пока нет записанных встреч" in profile
+    assert "дальнейшую судьбу" not in profile or "не устанавливает" in profile

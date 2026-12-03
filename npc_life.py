@@ -187,6 +187,66 @@ def format_npc_context(life):
     return "\n".join(lines)
 
 
+
+def format_npc_profile(query):
+    """Show one acquaintance's durable encounter history and pending matters."""
+    query = (query or "").strip().casefold()
+    if not query:
+        return "Напиши имя знакомого: /people Рем"
+    matches = [
+        (npc_id, npc) for npc_id, npc in NPCS.items()
+        if query in npc["name"].casefold() or query == npc_id.casefold()
+    ]
+    if not matches:
+        return "Не знаю такого человека. Посмотри список знакомых командой /people."
+    if len(matches) > 1:
+        return "Уточни, кого именно имеешь в виду: " + ", ".join(npc["name"] for _, npc in matches)
+
+    npc_id, npc = matches[0]
+    relationships = {
+        item["npc_id"]: item for item in get_skaz_npc_relationships()
+    }
+    relation = relationships.get(npc_id)
+    if not relation:
+        return (
+            f"{npc['name']} — {npc['role']}. "
+            "В личной летописи Сказа пока нет записанных встреч с ним."
+        )
+
+    history = get_skaz_npc_history(npc_id, 12)
+    pending = [
+        event for event in get_skaz_npc_events("pending", 30)
+        if event["npc_id"] == npc_id
+    ]
+    lines = [
+        f"{npc['name']} — {npc['role']}.",
+        f"Отношения: {relation['bond']}. Встреч: {relation['encounters']}.",
+        f"Первая встреча: день {relation['first_day']}; последняя: день {relation['last_day']}, {relation['last_location']}.",
+        "История встреч:",
+    ]
+    if history:
+        for item in history:
+            lines.append(
+                f"• День {item['day_index']}, {item['location']}: {item['scene']}."
+            )
+    else:
+        lines.append("• Записей о встречах пока нет.")
+    if pending:
+        lines.append("Незаконченные дела:")
+        for event in pending:
+            lines.append(
+                f"• №{event['id']} — {event['title']}: {event['body']} "
+                f"(закрыть: /people_done {event['id']})"
+            )
+    else:
+        lines.append("Незаконченных дел пока нет.")
+    if npc.get("canonical"):
+        lines.append(
+            "Важно: это канонический персонаж. Ботовая летопись не устанавливает "
+            "её дальнейшую судьбу и не дополняет книжную биографию."
+        )
+    return "\\n".join(lines)
+
 def format_acquaintances():
     relationships = get_skaz_npc_relationships()
     if not relationships:

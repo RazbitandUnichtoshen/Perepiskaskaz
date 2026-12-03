@@ -9,7 +9,7 @@ from storage import *
 from world import format_world_context, world_snapshot
 from adventures import daily_adventure, format_adventure_context
 from shop import is_shop_intent, process_purchase, format_shop_context, record_shop_visit
-from npc_life import daily_npc_life, format_npc_context, format_acquaintances
+from npc_life import daily_npc_life, format_npc_context, format_acquaintances, format_npc_profile
 
 load_dotenv()
 TOKEN=os.getenv("TELEGRAM_BOT_TOKEN","").strip()
@@ -402,7 +402,23 @@ async def world_cmd(update,context):
 
 
 async def people_cmd(update,context):
+    if context.args:
+        query=" ".join(context.args).strip()
+        result=format_npc_profile(query)
+        await update.effective_message.reply_text(result)
+        return
     await update.effective_message.reply_text(format_acquaintances())
+
+
+async def people_done_cmd(update,context):
+    if not context.args or not context.args[0].isdigit():
+        await update.effective_message.reply_text("Укажи номер незаконченного дела: /people_done 12")
+        return
+    event_id=int(context.args[0])
+    if resolve_skaz_npc_event(event_id):
+        await update.effective_message.reply_text("Записал: это дело больше не висит незавершённым.")
+    else:
+        await update.effective_message.reply_text("Не нашёл такого незаконченного дела. Проверь номер через /people ИМЯ.")
 
 
 async def chatid(update,context):
@@ -817,7 +833,7 @@ def main():
     init_db()
     log.info("Loaded %s lore files",len(LORE_DOCS))
     app=Application.builder().token(TOKEN).build()
-    for name,fn in [("start",start),("help",help_cmd),("world",world_cmd),("people",people_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
+    for name,fn in [("start",start),("help",help_cmd),("world",world_cmd),("people",people_cmd),("people_done",people_done_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
         app.add_handler(CommandHandler(name,fn))
     app.add_handler(MessageHandler(build_message_filter(),on_message))
     app.run_polling(allowed_updates=Update.ALL_TYPES)
