@@ -27,12 +27,40 @@ def test_openrouter_content_supports_multiple_images():
 
 
 
-def test_ordinary_fallback_without_ai(monkeypatch):
+def test_ordinary_fallback_without_ai_is_conversational():
     import bot
-    monkeypatch.setattr(bot, "is_enabled", lambda chat_id: False)
-    answer = bot.ordinary_fallback(-100, "Привет")
-    assert "обычном режиме без ИИ" in answer
-    assert "/lore" in answer
+    answer = bot.ordinary_fallback(-100, "Сказ, привет")
+    assert answer
+    assert any(word in answer.lower() for word in ("привет", "здравств", "встреч", "голос"))
+
+
+def test_ordinary_fallback_explains_distinct_identity():
+    import bot
+    answer = bot.ordinary_fallback(-100, "Сказ, кто ты?")
+    assert "не" in answer.lower()
+    assert "имя" in answer.lower() or "сказ" in answer.lower()
+
+
+def test_ordinary_fallback_uses_context_for_short_followup():
+    import bot
+    answer = bot.ordinary_fallback(
+        -100, "да", context_text="Аня: Мы нашли странную дверь в подвале"
+    )
+    assert "двер" in answer.lower() or "разговор" in answer.lower()
+
+
+def test_ordinary_fallback_does_not_return_current_message_as_archive_hit(monkeypatch):
+    import bot
+    monkeypatch.setattr(bot, "is_enabled", lambda chat_id: True)
+    monkeypatch.setattr(bot, "search_messages", lambda chat_id, query, limit: [
+        {"telegram_message_id": 77, "display_name": "Путник", "created_at": "сейчас",
+         "message": "Где находится дверь"}
+    ])
+    answer = bot.ordinary_fallback(-100, "где находится дверь", seed=77)
+    assert "Погоди" not in answer
+    assert "Зацепился" in answer or "дорог" in answer or "контекст" in answer
+
+
 
 
 def test_ordinary_fallback_can_search_saved_text(monkeypatch):
