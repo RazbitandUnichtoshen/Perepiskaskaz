@@ -41,8 +41,9 @@ def test_ordinary_fallback_explains_distinct_identity():
     assert "имя" in answer.lower() or "сказ" in answer.lower()
 
 
-def test_ordinary_fallback_uses_context_for_short_followup():
+def test_ordinary_fallback_uses_context_for_short_followup(monkeypatch):
     import bot
+    monkeypatch.setattr(bot, "is_enabled", lambda chat_id: False)
     answer = bot.ordinary_fallback(
         -100, "да", context_text="Аня: Мы нашли странную дверь в подвале"
     )
