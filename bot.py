@@ -33,24 +33,45 @@ LORE_DOCS=load_lore()
 
 def relevant_lore(query, limit=10500):
     words=set(re.findall(r"[а-яёa-z0-9]{3,}",query.lower()))
+    # Russian inflections often differ; short prefixes provide a lightweight stem match.
+    stems={w[:5] for w in words if len(w)>=5}
     ranked=[]
     for name,content in LORE_DOCS:
         sections=re.split(r"(?=^#{1,3} )",content,flags=re.M)
         for section in sections:
-            if not section.strip(): continue
-            tokens=set(re.findall(r"[а-яёa-z0-9]{3,}",section.lower()))
-            score=len(words & tokens)
-            if name.startswith(("01_","05_")): score+=2
-            if score: ranked.append((score,name,section.strip()))
+            section=section.strip()
+            if not section: continue
+            heading=section.splitlines()[0][:180]
+            if len(section)>2600:
+                paragraphs=[p.strip() for p in re.split(r"\n\s*\n",section) if p.strip()]
+                chunks=[]; current=""
+                for paragraph in paragraphs:
+                    if len(current)+len(paragraph)>2200 and current:
+                        chunks.append(current); current=paragraph
+                    else:
+                        current=(current+"\n\n"+paragraph).strip()
+                if current: chunks.append(current)
+            else:
+                chunks=[section]
+            for chunk in chunks:
+                tokens=set(re.findall(r"[а-яёa-z0-9]{3,}",chunk.lower()))
+                token_stems={w[:5] for w in tokens if len(w)>=5}
+                score=len(words & tokens)+len(stems & token_stems)
+                lower_name=name.lower()
+                if "canon" in lower_name: score+=4
+                if "books_index" in lower_name: score+=2
+                if "kitan" in lower_name or "китан" in lower_name: score+=3
+                if score:
+                    ranked.append((score,name,heading,chunk))
     ranked.sort(key=lambda x:x[0],reverse=True)
     out=[]; used=0; seen=set()
-    for score,name,section in ranked:
-        key=(name,section[:100])
+    for score,name,heading,chunk in ranked:
+        key=(name,chunk[:120])
         if key in seen: continue
-        piece=f"[{name}]\n{section}"
+        piece=f"[{name} — {heading}]\\n{chunk}"
         if used+len(piece)>limit: continue
         out.append(piece); used+=len(piece); seen.add(key)
-    return "\n\n---\n\n".join(out) if out else "В локальной базе нет точного ответа на этот вопрос. Не выдумывай канон."
+    return "\\n\\n---\\n\\n".join(out) if out else "В локальной базе нет точного ответа на этот вопрос. Не выдумывай канон."
 
 async def ask_ai(system,prompt,temperature=0.7):
     if not API_KEY: raise RuntimeError("Не задан OPENROUTER_API_KEY")
