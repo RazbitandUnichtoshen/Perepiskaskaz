@@ -229,3 +229,34 @@ def test_message_content_keeps_media_markers_without_file_payloads():
 def test_build_message_filter_supports_text_and_media():
     message_filter = bot.build_message_filter()
     assert message_filter is not None
+
+
+def test_load_lore_recursively_includes_all_nested_markdown(tmp_path, monkeypatch):
+    lore = tmp_path / "lore"
+    (lore / "books").mkdir(parents=True)
+    (lore / "characters").mkdir()
+    (lore / "CANON.md").write_text("# Канон", encoding="utf-8")
+    (lore / "books" / "book.md").write_text("# Книга", encoding="utf-8")
+    (lore / "characters" / "bren.md").write_text("# Брен", encoding="utf-8")
+    monkeypatch.setattr(bot, "LORE_DIR", lore)
+
+    docs = bot.load_lore()
+
+    assert {name for name, _ in docs} == {
+        "CANON.md", "books/book.md", "characters/bren.md"
+    }
+
+
+def test_relevant_lore_prioritizes_character_dossier_and_full_book_context(monkeypatch):
+    monkeypatch.setattr(
+        bot,
+        "LORE_DOCS",
+        [
+            ("books/book1.md", "# Глава 4. Ухо и имя\\n\\nБрен принял Китана в гильдию."),
+            ("characters/bren.md", "# Брен\\n\\nБрен — старший гильдии, наставник Китана."),
+            ("other.md", "# Случайная заметка\\n\\nКитан шёл по дороге."),
+        ],
+    )
+    result = bot.relevant_lore("Расскажи про Брена")
+    assert result.index("characters/bren.md") < result.index("other.md")
+    assert "books/book1.md" in result
