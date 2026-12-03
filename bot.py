@@ -524,7 +524,7 @@ def main():
     media_filters = (filters.PHOTO | filters.VIDEO | filters.VOICE | filters.AUDIO |
                      filters.Document.ALL | filters.Sticker.ALL | filters.ANIMATION |
                      filters.VIDEO_NOTE | filters.CONTACT | filters.LOCATION |
-                     filters.POLL | filters.DICE)
+                     filters.POLL | filters.Dice.ALL)
     app.add_handler(MessageHandler(((filters.TEXT & ~filters.COMMAND) | filters.CAPTION | media_filters),on_message))
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
