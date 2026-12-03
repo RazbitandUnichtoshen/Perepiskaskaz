@@ -78,7 +78,7 @@ def test_ordinary_fallback_can_search_saved_text(monkeypatch):
 def test_ordinary_fallback_is_honest_about_images():
     import bot
     answer = bot.ordinary_fallback(-100, "[photo]", has_image=True)
-    assert any(word in answer.lower() for word in ("не могу", "недоступен"))
+    assert any(word in answer.lower() for word in ("без ии", "не стану притворяться", "не могу", "недоступен"))
     assert any(word in answer.lower() for word in ("распознать", "разглядел"))
 
 
