@@ -85,3 +85,23 @@ def test_npc_relationship_grows_only_after_distinct_days(tmp_path, monkeypatch):
     assert relation["bond"]=="приятели"
     assert len(get_skaz_npc_history("rem",20))==5
 
+
+
+def test_npcs_can_initiate_persistent_events_without_repeating_them(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import (record_skaz_npc_encounter, get_skaz_npc_events,
+                         create_skaz_npc_event, resolve_skaz_npc_event)
+    from npc_life import daily_npc_life, format_npc_context
+    record_skaz_npc_encounter(1,"rem","Рем","Нижний край","Познакомились","day-1")
+    event=create_skaz_npc_event("rem","Рем",3,"request","Просьба Рема",
+                                "Попросил заглянуть в мастерскую","day-3")
+    again=create_skaz_npc_event("rem","Рем",3,"rumor","Другая версия",
+                                "Не должна заменить первое событие","replay")
+    assert again["id"]==event["id"]
+    assert again["title"]=="Просьба Рема"
+    life=daily_npc_life({"day_index":3,"location":"Нижний край"})
+    context=format_npc_context(life)
+    assert "Просьба Рема" in context
+    assert len(get_skaz_npc_events())==1
+    assert resolve_skaz_npc_event(event["id"])
+    assert get_skaz_npc_events()==[]

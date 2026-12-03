@@ -36,6 +36,8 @@ def init_db():
         CREATE TABLE IF NOT EXISTS skaz_npc_encounters(day_index INTEGER PRIMARY KEY,npc_id TEXT NOT NULL,npc_name TEXT NOT NULL,location TEXT NOT NULL,scene TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_skaz_npc_encounters_npc ON skaz_npc_encounters(npc_id,day_index);
         CREATE TABLE IF NOT EXISTS skaz_npc_relationships(npc_id TEXT PRIMARY KEY,npc_name TEXT NOT NULL,encounters INTEGER NOT NULL DEFAULT 0,first_day INTEGER NOT NULL,last_day INTEGER NOT NULL,last_location TEXT NOT NULL,bond TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS skaz_npc_events(id INTEGER PRIMARY KEY AUTOINCREMENT,npc_id TEXT NOT NULL,npc_name TEXT NOT NULL,day_index INTEGER NOT NULL,event_type TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL,UNIQUE(npc_id,day_index));
+        CREATE INDEX IF NOT EXISTS idx_skaz_npc_events_status ON skaz_npc_events(status,day_index);
         CREATE INDEX IF NOT EXISTS idx_skaz_diary_chat ON skaz_diary(chat_id,id);
         CREATE TABLE IF NOT EXISTS memory_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,memory_json TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_memory_revisions_chat ON memory_revisions(chat_id,id);
@@ -471,6 +473,42 @@ def record_skaz_npc_encounter(day_index, npc_id, npc_name, location, scene, crea
             c.execute("UPDATE skaz_npc_relationships SET bond=? WHERE npc_id=?",(bond,str(npc_id)))
         row=c.execute("SELECT day_index,npc_id,npc_name,location,scene,created_at FROM skaz_npc_encounters WHERE day_index=?",(int(day_index),)).fetchone()
     return dict(row) if row else None
+
+
+
+def create_skaz_npc_event(npc_id, npc_name, day_index, event_type, title, body, created_at):
+    """Store an NPC-initiated event once; repeated polling never duplicates it."""
+    with connect() as c:
+        c.execute(
+            "INSERT OR IGNORE INTO skaz_npc_events(npc_id,npc_name,day_index,event_type,title,body,status,created_at) "
+            "VALUES(?,?,?,?,?,?,'pending',?)",
+            (str(npc_id),str(npc_name),int(day_index),str(event_type),str(title),str(body),str(created_at)),
+        )
+        row=c.execute(
+            "SELECT id,npc_id,npc_name,day_index,event_type,title,body,status,created_at "
+            "FROM skaz_npc_events WHERE npc_id=? AND day_index=?",
+            (str(npc_id),int(day_index)),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def get_skaz_npc_events(status="pending", limit=8):
+    with connect() as c:
+        rows=c.execute(
+            "SELECT id,npc_id,npc_name,day_index,event_type,title,body,status,created_at "
+            "FROM skaz_npc_events WHERE status=? ORDER BY day_index DESC,id DESC LIMIT ?",
+            (str(status),max(1,min(int(limit),30))),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def resolve_skaz_npc_event(event_id, status="resolved"):
+    if status not in ("resolved","dismissed"):
+        raise ValueError("Unsupported NPC event status")
+    with connect() as c:
+        c.execute("UPDATE skaz_npc_events SET status=? WHERE id=? AND status='pending'",
+                  (status,int(event_id)))
+        return c.rowcount > 0
 
 
 def get_skaz_npc_relationships():
