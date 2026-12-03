@@ -11,6 +11,11 @@ from storage import (
     get_skaz_npc_deeds,
     get_skaz_npc_debts,
     get_skaz_npc_last_event_day,
+    get_skaz_npc_event,
+    create_skaz_npc_meeting,
+    decline_skaz_npc_meeting,
+    get_skaz_npc_meetings,
+    advance_skaz_npc_meetings,
 )
 
 # Original residents belong only to the Telegram side story. Mara is different:
@@ -85,30 +90,35 @@ def available_npcs(snapshot):
     return sorted(available)
 
 
-def _initiative_options(npc_id, trust):
+def _initiative_options(npc_id, trust, meeting_location=''):
     """Character-specific actions; negative trust narrows what a resident shares."""
     options = {
         "rem": [
+            ("meeting", "Рем хочет встретиться", f"Рем сам разыскивал Сказа и предлагает увидеться завтра в месте «{meeting_location}». Он будет ждать там до двух дней, если Сказ согласится."),
             ("message", "Записка Рема: старая бумага", "Рем оставил записку: ему попался лист с необычной водяной меткой. Он подумал, что Сказу это может быть интересно."),
             ("request", "Просьба Рема", "Рем ищет человека, который отнесёт свёрток в мастерскую на Нижнем крае. Сам он не хочет оставлять переплётную без присмотра. Согласие Сказа не предполагается."),
             ("offer", "Предложение Рема", "Рем готов починить небольшую книгу или переплёт со скидкой, если Сказ принесёт подходящую нить. Это лишь предложение."),
         ],
         "tirsa": [
+            ("meeting", "Тирса зовёт на встречу", f"Тирса разузнала, где недавно видели Сказа, и предлагает поговорить завтра в месте «{meeting_location}». Она обещает приберечь новость и подождать до двух дней."),
             ("rumor", "Слух от Тирсы", "Тирса пересказала услышанное у Соляного ряда: кто-то будто бы спрашивал на рынке о старых дорогах. Она сама не знает, правда ли это."),
             ("message", "Тирса зовёт на разговор", "Тирса передала, что приберегла любопытную новость. Взамен надеется услышать историю, которой ещё не знает."),
             ("offer", "Обмен Тирсы", "Тирса предлагает обменять кружку горячего настоя на историю о дороге или странном месте. Решать Сказу."),
         ],
         "vel": [
+            ("meeting", "Вель ищет Сказа", f"Вель оставил знак, что хотел бы переговорить со Сказом завтра в месте «{meeting_location}». Он будет ждать там не более двух дней."),
             ("message", "Записка Веля", "Вель оставил отметку у знакомого торговца: возле складов заметили следы телеги там, где ночью обычно никто не ездит. Он не считает это доказательством опасности."),
             ("request", "Просьба Веля", "Вель попросил при случае обратить внимание на запертый складской проход. Сам сторож не может отойти от поста. Происшествие не подтверждено."),
             ("rumor", "Наблюдение Веля", "Вель заметил, что возле складов несколько вечеров задерживался незнакомый возчик. Кто это — он не знает."),
         ],
         "lior": [
+            ("meeting", "Лиор предлагает пересечься", f"Лиор собирается задержаться и предлагает встретиться со Сказом завтра в месте «{meeting_location}». Если Сказ согласится, возчик подождёт до двух дней."),
             ("message", "Весть с Серого тракта", "Лиор передал, что скоро снова пойдёт по Серому тракту и может захватить для Сказа небольшой свёрток, если они встретятся до отправления."),
             ("offer", "Предложение Лиора", "Лиор предлагает место в телеге до следующего дорожного привала за помощь с тяжёлым тюком. Условия ещё можно обсудить."),
             ("rumor", "Дорожный слух Лиора", "Лиор слышал от другого возчика, что часть тракта размыло дождями. Сам он дорогу не проверял."),
         ],
         "ennek": [
+            ("meeting", "Эннек ищет Сказа", f"Эннек передал, что хотел бы увидеться со Сказом завтра в месте «{meeting_location}». Он подождёт там до двух дней, если тот примет приглашение."),
             ("message", "Записка Эннека", "Эннек оставил весть: течение принесло к пристани странную деревянную вещицу. Он подумал, что Сказу будет любопытно."),
             ("request", "Просьба лодочника", "Эннек просит помочь перенести пару ящиков к лодке до следующего рейса. Плату он не обещает, но готов обсудить обмен."),
             ("rumor", "Речная байка Эннека", "Эннек услышал от рыбаков, будто у тихой воды всплывают вещи, потерянные много лет назад. Сам он этого не видел."),
@@ -157,19 +167,57 @@ def daily_npc_life(snapshot, created_at=None):
     if eligible and _pick(day, "initiative-chance", 100) < 28:
         selected = eligible[_pick(day, "initiative-npc", len(eligible))]
         npc_id = selected["npc_id"]
-        options = _initiative_options(npc_id, int(selected.get("trust", 0)))
+        options = _initiative_options(npc_id, int(selected.get("trust", 0)), snapshot["location"])
         if options:
             event_type, title, body = options[_pick(day, "initiative-kind", len(options))]
             create_skaz_npc_event(npc_id, NPCS[npc_id]["name"], day,
-                                  event_type, title, body, created)
+                                  event_type, title, body, created,
+                                  location=snapshot["location"])
 
+    meeting_outcomes = advance_skaz_npc_meetings(day, snapshot["location"], created)
     return {
         "encounter": encounter,
+        "meeting_outcomes": meeting_outcomes,
+        "meetings": get_skaz_npc_meetings("waiting", 10),
         "relationships": get_skaz_npc_relationships(),
         "initiatives": get_skaz_npc_events("pending", 5),
         "promises": get_skaz_npc_promises("open", 10),
         "debts": get_skaz_npc_debts("open", limit=20),
     }
+
+
+def accept_npc_meeting(event_id, created_at):
+    """Only bot-created residents can accept an invitation; canon people are protected."""
+    event = get_skaz_npc_event(event_id)
+    if not event or event["event_type"] != "meeting" or event["status"] != "pending":
+        return None
+    npc = NPCS.get(event["npc_id"])
+    if not npc or npc.get("canonical"):
+        return None
+    return create_skaz_npc_meeting(event_id, created_at)
+
+
+def decline_npc_meeting(event_id):
+    event = get_skaz_npc_event(event_id)
+    if not event or event["event_type"] != "meeting" or event["status"] != "pending":
+        return False
+    npc = NPCS.get(event["npc_id"])
+    if not npc or npc.get("canonical"):
+        return False
+    return decline_skaz_npc_meeting(event_id)
+
+
+def format_npc_meetings():
+    meetings = get_skaz_npc_meetings("waiting", 20)
+    if not meetings:
+        return "Пока никто не ждёт Сказа на назначенной встрече."
+    lines = ["ВСТРЕЧИ, НА КОТОРЫЕ СКАЗ СОГЛАСИЛСЯ:"]
+    for meeting in meetings:
+        lines.append(
+            f"• {meeting['npc_name']} ждёт в «{meeting['location']}» "
+            f"начиная с дня {meeting['scheduled_day']}; ожидание — до двух дней после назначенного."
+        )
+    return "\n".join(lines)
 
 
 def format_npc_context(life):
@@ -231,6 +279,16 @@ def format_npc_context(life):
         lines.append("ОБЕЩАНИЯ СКАЗА (не считай выполненными до подтверждения):")
         for promise in promises:
             lines.append(f"- №{promise['id']} для {promise['npc_name']}: {promise['promise_text']} (закрыть: /promise_done {promise['id']} или /promise_break {promise['id']}).")
+
+    for meeting in life.get("meetings", []):
+        lines.append(
+            f"ПРИНЯТАЯ ВСТРЕЧА: {meeting['npc_name']} ждёт Сказа в «{meeting['location']}» начиная с дня {meeting['scheduled_day']}. Если Сказ не появится до конца второго дня ожидания, встреча сорвётся. Не утверждай, что они уже встретились."
+        )
+    for outcome in life.get("meeting_outcomes", []):
+        if outcome["status"] == "met":
+            lines.append(f"ВСТРЕЧА СОСТОЯЛАСЬ: Сказ встретился с {outcome['npc_name']} в «{outcome['location']}». Это записанный факт.")
+        else:
+            lines.append(f"ВСТРЕЧА СОРВАЛАСЬ: {outcome['npc_name']} ждал Сказа в «{outcome['location']}», но тот не пришёл. Отношение изменилось; не придумывай оправдание за Сказа.")
 
     initiatives = life.get("initiatives", [])
     if initiatives:

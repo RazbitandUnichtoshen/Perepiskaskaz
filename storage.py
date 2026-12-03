@@ -36,7 +36,8 @@ def init_db():
         CREATE TABLE IF NOT EXISTS skaz_npc_encounters(day_index INTEGER PRIMARY KEY,npc_id TEXT NOT NULL,npc_name TEXT NOT NULL,location TEXT NOT NULL,scene TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_skaz_npc_encounters_npc ON skaz_npc_encounters(npc_id,day_index);
         CREATE TABLE IF NOT EXISTS skaz_npc_relationships(npc_id TEXT PRIMARY KEY,npc_name TEXT NOT NULL,encounters INTEGER NOT NULL DEFAULT 0,first_day INTEGER NOT NULL,last_day INTEGER NOT NULL,last_location TEXT NOT NULL,bond TEXT NOT NULL,trust INTEGER NOT NULL DEFAULT 0);
-        CREATE TABLE IF NOT EXISTS skaz_npc_events(id INTEGER PRIMARY KEY AUTOINCREMENT,npc_id TEXT NOT NULL,npc_name TEXT NOT NULL,day_index INTEGER NOT NULL,event_type TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL,UNIQUE(npc_id,day_index));
+        CREATE TABLE IF NOT EXISTS skaz_npc_events(id INTEGER PRIMARY KEY AUTOINCREMENT,npc_id TEXT NOT NULL,npc_name TEXT NOT NULL,day_index INTEGER NOT NULL,event_type TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL,location TEXT NOT NULL DEFAULT '',UNIQUE(npc_id,day_index));
+        CREATE TABLE IF NOT EXISTS skaz_npc_meetings(id INTEGER PRIMARY KEY AUTOINCREMENT,event_id INTEGER NOT NULL UNIQUE,npc_id TEXT NOT NULL,npc_name TEXT NOT NULL,scheduled_day INTEGER NOT NULL,location TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'waiting',last_checked_day INTEGER NOT NULL DEFAULT -1,created_at TEXT NOT NULL,resolved_at TEXT);
         CREATE INDEX IF NOT EXISTS idx_skaz_npc_events_status ON skaz_npc_events(status,day_index);
         CREATE TABLE IF NOT EXISTS skaz_npc_promises(id INTEGER PRIMARY KEY AUTOINCREMENT,npc_id TEXT NOT NULL,npc_name TEXT NOT NULL,event_id INTEGER,promise_text TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL,resolved_at TEXT);
         CREATE INDEX IF NOT EXISTS idx_skaz_npc_promises_status ON skaz_npc_promises(status,npc_id);
@@ -51,6 +52,9 @@ def init_db():
         columns = {row['name'] for row in c.execute('PRAGMA table_info(skaz_npc_relationships)')}
         if 'trust' not in columns:
             c.execute('ALTER TABLE skaz_npc_relationships ADD COLUMN trust INTEGER NOT NULL DEFAULT 0')
+        event_columns = {row['name'] for row in c.execute('PRAGMA table_info(skaz_npc_events)')}
+        if 'location' not in event_columns:
+            c.execute("ALTER TABLE skaz_npc_events ADD COLUMN location TEXT NOT NULL DEFAULT ''")
     # Group history may contain sensitive volunteered details. On POSIX hosts
     # (including Termux), keep the SQLite database readable only by its owner.
     if os.name == "posix":
@@ -485,20 +489,139 @@ def record_skaz_npc_encounter(day_index, npc_id, npc_name, location, scene, crea
 
 
 
-def create_skaz_npc_event(npc_id, npc_name, day_index, event_type, title, body, created_at):
+def create_skaz_npc_event(npc_id, npc_name, day_index, event_type, title, body, created_at, location=''):
     """Store an NPC-initiated event once; repeated polling never duplicates it."""
     with connect() as c:
         c.execute(
-            "INSERT OR IGNORE INTO skaz_npc_events(npc_id,npc_name,day_index,event_type,title,body,status,created_at) "
-            "VALUES(?,?,?,?,?,?,'pending',?)",
-            (str(npc_id),str(npc_name),int(day_index),str(event_type),str(title),str(body),str(created_at)),
+            "INSERT OR IGNORE INTO skaz_npc_events(npc_id,npc_name,day_index,event_type,title,body,status,created_at,location) "
+            "VALUES(?,?,?,?,?,?,'pending',?,?)",
+            (str(npc_id),str(npc_name),int(day_index),str(event_type),str(title),str(body),str(created_at),str(location)),
         )
         row=c.execute(
-            "SELECT id,npc_id,npc_name,day_index,event_type,title,body,status,created_at "
+            "SELECT id,npc_id,npc_name,day_index,event_type,title,body,status,created_at,location "
             "FROM skaz_npc_events WHERE npc_id=? AND day_index=?",
             (str(npc_id),int(day_index)),
         ).fetchone()
     return dict(row) if row else None
+
+
+def get_skaz_npc_event(event_id):
+    with connect() as c:
+        row = c.execute(
+            "SELECT id,npc_id,npc_name,day_index,event_type,title,body,status,created_at,location "
+            "FROM skaz_npc_events WHERE id=?",
+            (int(event_id),),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def create_skaz_npc_meeting(event_id, created_at):
+    """Accept an invitation once; the resident waits at the recorded location."""
+    with connect() as c:
+        event = c.execute(
+            "SELECT id,npc_id,npc_name,day_index,event_type,status,location "
+            "FROM skaz_npc_events WHERE id=?",
+            (int(event_id),),
+        ).fetchone()
+        if not event or event["event_type"] != "meeting" or event["status"] != "pending":
+            return None
+        existing = c.execute(
+            "SELECT id,event_id,npc_id,npc_name,scheduled_day,location,status,last_checked_day,created_at,resolved_at "
+            "FROM skaz_npc_meetings WHERE event_id=?",
+            (int(event_id),),
+        ).fetchone()
+        if existing:
+            return dict(existing)
+        if not event["location"]:
+            return None
+        cur = c.execute(
+            "INSERT INTO skaz_npc_meetings(event_id,npc_id,npc_name,scheduled_day,location,status,last_checked_day,created_at) "
+            "VALUES(?,?,?,?,?,'waiting',-1,?)",
+            (int(event_id),event["npc_id"],event["npc_name"],int(event["day_index"])+1,event["location"],str(created_at)),
+        )
+        c.execute("UPDATE skaz_npc_events SET status='accepted' WHERE id=? AND status='pending'", (int(event_id),))
+        row = c.execute(
+            "SELECT id,event_id,npc_id,npc_name,scheduled_day,location,status,last_checked_day,created_at,resolved_at "
+            "FROM skaz_npc_meetings WHERE id=?",
+            (cur.lastrowid,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def decline_skaz_npc_meeting(event_id):
+    with connect() as c:
+        cursor = c.execute(
+            "UPDATE skaz_npc_events SET status='dismissed' "
+            "WHERE id=? AND event_type='meeting' AND status='pending'",
+            (int(event_id),),
+        )
+        return cursor.rowcount > 0
+
+
+def get_skaz_npc_meetings(status=None, limit=20):
+    query = (
+        "SELECT id,event_id,npc_id,npc_name,scheduled_day,location,status,last_checked_day,created_at,resolved_at "
+        "FROM skaz_npc_meetings"
+    )
+    params = []
+    if status:
+        query += " WHERE status=?"
+        params.append(str(status))
+    query += " ORDER BY scheduled_day DESC,id DESC LIMIT ?"
+    params.append(max(1,min(int(limit),50)))
+    with connect() as c:
+        rows = c.execute(query, params).fetchall()
+    return [dict(row) for row in rows]
+
+
+def advance_skaz_npc_meetings(day_index, location, created_at):
+    """Resolve accepted meetings idempotently; residents wait for up to three world days."""
+    day = int(day_index)
+    location = str(location)
+    outcomes = []
+    with connect() as c:
+        rows = c.execute(
+            "SELECT id,event_id,npc_id,npc_name,scheduled_day,location,status,last_checked_day "
+            "FROM skaz_npc_meetings WHERE status='waiting' AND scheduled_day<=? "
+            "AND last_checked_day<? ORDER BY scheduled_day,id",
+            (day,day),
+        ).fetchall()
+        for meeting in rows:
+            status = None
+            delta = 0
+            description = ""
+            if location == meeting["location"]:
+                status, delta = "met", 1
+                description = f"Сказ пришёл на встречу с {meeting['npc_name']} в {location}"
+            elif day >= int(meeting["scheduled_day"]) + 2:
+                status, delta = "missed", -1
+                description = f"Сказ не пришёл на встречу с {meeting['npc_name']} в {meeting['location']}"
+            if status:
+                c.execute(
+                    "UPDATE skaz_npc_meetings SET status=?,last_checked_day=?,resolved_at=? "
+                    "WHERE id=? AND status='waiting'",
+                    (status,day,str(created_at),meeting["id"]),
+                )
+                c.execute(
+                    "INSERT INTO skaz_npc_deeds(npc_id,npc_name,deed_type,description,trust_delta,created_at) "
+                    "VALUES(?,?,?,?,?,?)",
+                    (meeting["npc_id"],meeting["npc_name"],"meeting_"+status,description,delta,str(created_at)),
+                )
+                c.execute(
+                    "UPDATE skaz_npc_relationships SET trust=MAX(-10,MIN(10,trust+?)) WHERE npc_id=?",
+                    (delta,meeting["npc_id"]),
+                )
+                outcomes.append({
+                    "id":meeting["id"],"event_id":meeting["event_id"],"npc_id":meeting["npc_id"],
+                    "npc_name":meeting["npc_name"],"location":meeting["location"],"status":status,
+                    "description":description,
+                })
+            else:
+                c.execute(
+                    "UPDATE skaz_npc_meetings SET last_checked_day=? WHERE id=? AND status='waiting'",
+                    (day,meeting["id"]),
+                )
+    return outcomes
 
 
 def get_skaz_npc_events(status="pending", limit=8):

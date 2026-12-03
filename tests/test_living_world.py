@@ -258,3 +258,77 @@ def test_canonical_mara_has_no_independent_initiative_options():
     from npc_life import NPCS, _initiative_options
     assert NPCS["mara"]["canonical"] is True
     assert _initiative_options("mara", 10) == []
+
+
+
+def test_npc_meeting_is_accepted_waited_for_and_resolved_once(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import (
+        record_skaz_npc_encounter, create_skaz_npc_event,
+        create_skaz_npc_meeting, advance_skaz_npc_meetings,
+        get_skaz_npc_meetings, get_skaz_npc_relationships,
+    )
+    from npc_life import format_npc_context
+
+    record_skaz_npc_encounter(1, "rem", "Рем", "Нижний край", "Познакомились", "day-1")
+    event = create_skaz_npc_event(
+        "rem", "Рем", 2, "meeting", "Рем хочет встретиться",
+        "Предлагает поговорить", "day-2", location="Соляной ряд"
+    )
+    meeting = create_skaz_npc_meeting(event["id"], "accepted")
+    assert meeting["scheduled_day"] == 3
+    assert meeting["location"] == "Соляной ряд"
+    assert create_skaz_npc_meeting(event["id"], "replay")["id"] == meeting["id"]
+    assert advance_skaz_npc_meetings(3, "Серый тракт", "day-3") == []
+    assert len(get_skaz_npc_meetings("waiting")) == 1
+    assert advance_skaz_npc_meetings(4, "Соляной ряд", "day-4")[0]["status"] == "met"
+    assert advance_skaz_npc_meetings(4, "Соляной ряд", "replay") == []
+    assert get_skaz_npc_meetings("waiting") == []
+    assert get_skaz_npc_relationships()[0]["trust"] == 1
+    context = format_npc_context({
+        "relationships": [], "encounter": None, "initiatives": [],
+        "meetings": [], "meeting_outcomes": [{
+            "npc_name": "Рем", "location": "Соляной ряд", "status": "met"
+        }]
+    })
+    assert "ВСТРЕЧА СОСТОЯЛАСЬ" in context
+
+
+def test_missed_npc_meeting_has_a_consequence_and_does_not_repeat(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import (
+        record_skaz_npc_encounter, create_skaz_npc_event,
+        create_skaz_npc_meeting, advance_skaz_npc_meetings,
+        get_skaz_npc_relationships,
+    )
+    record_skaz_npc_encounter(1, "tirsa", "Тирса", "Соляной ряд", "Познакомились", "day-1")
+    event = create_skaz_npc_event(
+        "tirsa", "Тирса", 2, "meeting", "Тирса зовёт",
+        "Предлагает поговорить", "day-2", location="Соляной ряд"
+    )
+    create_skaz_npc_meeting(event["id"], "accepted")
+    assert advance_skaz_npc_meetings(3, "Серый тракт", "day-3") == []
+    assert advance_skaz_npc_meetings(4, "Серый тракт", "day-4") == []
+    assert advance_skaz_npc_meetings(5, "Серый тракт", "day-5")[0]["status"] == "missed"
+    assert advance_skaz_npc_meetings(6, "Соляной ряд", "day-6") == []
+    assert get_skaz_npc_relationships()[0]["trust"] == -1
+
+
+def test_meeting_invitations_are_character_specific_and_trust_gated():
+    from npc_life import _initiative_options
+    assert any(option[0] == "meeting" and "Нижний край" in option[2]
+               for option in _initiative_options("rem", 5, "Нижний край"))
+    assert all(option[0] != "meeting"
+               for option in _initiative_options("rem", 1, "Нижний край"))
+    assert _initiative_options("mara", 10, "Кагалот") == []
+
+
+def test_canonical_mara_cannot_create_bot_meeting(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import create_skaz_npc_event
+    from npc_life import accept_npc_meeting
+    event = create_skaz_npc_event(
+        "mara", "Мара", 3, "meeting", "Встреча", "Не должна быть принята",
+        "day-3", location="Кагалот"
+    )
+    assert accept_npc_meeting(event["id"], "now") is None

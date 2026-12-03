@@ -9,7 +9,7 @@ from storage import *
 from world import format_world_context, world_snapshot
 from adventures import daily_adventure, format_adventure_context
 from shop import is_shop_intent, process_purchase, format_shop_context, record_shop_visit
-from npc_life import daily_npc_life, format_npc_context, format_acquaintances, format_npc_profile, NPCS
+from npc_life import daily_npc_life, format_npc_context, format_acquaintances, format_npc_profile, format_npc_meetings, accept_npc_meeting, decline_npc_meeting, NPCS
 
 load_dotenv()
 TOKEN=os.getenv("TELEGRAM_BOT_TOKEN","").strip()
@@ -523,6 +523,34 @@ async def people_done_cmd(update,context):
         await update.effective_message.reply_text("Не нашёл такого незаконченного дела. Проверь номер через /people ИМЯ.")
 
 
+async def meet_accept_cmd(update, context):
+    if not context.args or not context.args[0].isdigit():
+        await update.effective_message.reply_text("Формат: /meet_accept НОМЕР_ПРИГЛАШЕНИЯ")
+        return
+    meeting = accept_npc_meeting(int(context.args[0]), datetime.now(timezone.utc).isoformat())
+    if not meeting:
+        await update.effective_message.reply_text("Не нашёл действующего приглашения на встречу. Проверь /people ИМЯ.")
+        return
+    await update.effective_message.reply_text(
+        f"Сказ согласился. {meeting['npc_name']} будет ждать его в «{meeting['location']}» "
+        f"начиная со следующего дня (день {meeting['scheduled_day']}). Он подождёт ещё два дня."
+    )
+
+
+async def meet_decline_cmd(update, context):
+    if not context.args or not context.args[0].isdigit():
+        await update.effective_message.reply_text("Формат: /meet_decline НОМЕР_ПРИГЛАШЕНИЯ")
+        return
+    if decline_npc_meeting(int(context.args[0])):
+        await update.effective_message.reply_text("Сказ отказался от встречи. Житель не станет ждать его.")
+    else:
+        await update.effective_message.reply_text("Не нашёл действующего приглашения на встречу.")
+
+
+async def meetings_cmd(update, context):
+    await update.effective_message.reply_text(format_npc_meetings())
+
+
 async def chatid(update,context):
     await update.effective_message.reply_text(f"ID этого чата: {update.effective_chat.id}")
 
@@ -935,7 +963,7 @@ def main():
     init_db()
     log.info("Loaded %s lore files",len(LORE_DOCS))
     app=Application.builder().token(TOKEN).build()
-    for name,fn in [("start",start),("help",help_cmd),("world",world_cmd),("people",people_cmd),("people_done",people_done_cmd),("promise",promise_accept_cmd),("promise_done",promise_done_cmd),("promise_break",promise_break_cmd),("favor",favor_cmd),("favor_return",favor_return_cmd),("debt",debt_cmd),("debt_from",debt_from_cmd),("debts",debts_cmd),("debt_paid",debt_paid_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
+    for name,fn in [("start",start),("help",help_cmd),("world",world_cmd),("people",people_cmd),("people_done",people_done_cmd),("meetings",meetings_cmd),("meet_accept",meet_accept_cmd),("meet_decline",meet_decline_cmd),("promise",promise_accept_cmd),("promise_done",promise_done_cmd),("promise_break",promise_break_cmd),("favor",favor_cmd),("favor_return",favor_return_cmd),("debt",debt_cmd),("debt_from",debt_from_cmd),("debts",debts_cmd),("debt_paid",debt_paid_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
         app.add_handler(CommandHandler(name,fn))
     app.add_handler(MessageHandler(build_message_filter(),on_message))
     app.run_polling(allowed_updates=Update.ALL_TYPES)
