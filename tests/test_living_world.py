@@ -105,3 +105,40 @@ def test_npcs_can_initiate_persistent_events_without_repeating_them(tmp_path, mo
     assert len(get_skaz_npc_events())==1
     assert resolve_skaz_npc_event(event["id"])
     assert get_skaz_npc_events()==[]
+
+
+def test_mara_is_canonical_and_not_assigned_an_invented_inn(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from npc_life import NPCS, available_npcs, daily_npc_life, format_npc_context
+
+    mara = NPCS["mara"]
+    assert mara["canonical"] is True
+    assert mara["name"] == "Мара"
+    assert "жена Гарта" in mara["role"]
+    assert "постоялого двора" not in mara["role"]
+    assert "не установлено" in mara["detail"]
+    assert "mara" not in available_npcs({"region": "за Кагалотом"})
+    assert "mara" in available_npcs({"region": "Кагалот"})
+
+    # A canon character is never selected while Skaz is outside Kagalot.
+    for day in range(100):
+        life = daily_npc_life({
+            "day_index": day, "location": "Долгий Брод", "region": "за Кагалотом"
+        })
+        if life["encounter"]:
+            assert life["encounter"]["npc_id"] != "mara"
+
+
+def test_mara_context_preserves_canon_boundaries():
+    from npc_life import format_npc_context
+
+    context = format_npc_context({
+        "relationships": [],
+        "encounter": {
+            "day_index": 1, "npc_id": "mara", "npc_name": "Мара",
+            "location": "Соляной ряд", "scene": "перекинулись парой слов",
+        },
+        "initiatives": [],
+    })
+    assert "канонический персонаж" in context
+    assert "не придумывай ей биографию" in context
