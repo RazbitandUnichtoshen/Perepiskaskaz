@@ -228,6 +228,17 @@ def split_telegram_message(text,limit=3900):
         chunks.append(remaining)
     return chunks
 
+def message_content(message):
+    """Return text or a media caption, without attempting to store media itself."""
+    return (message.text or message.caption or "").strip()
+
+
+def is_bot_mentioned(text, username):
+    if not text or not username:
+        return False
+    return re.search(rf"(?<![\\w])@{re.escape(username)}(?![\\w])", text, re.IGNORECASE) is not None
+
+
 def display(user):
     name=" ".join(x for x in [user.first_name,user.last_name] if x) or "Путник"
     return f"@{user.username}" if user.username else name
@@ -260,12 +271,12 @@ async def disable(update,context):
 
 async def on_message(update,context):
     msg,user,chat=update.effective_message,update.effective_user,update.effective_chat
-    if not msg or not user or user.is_bot or not msg.text: return
+    content=message_content(msg) if msg else ""
+    if not msg or not user or user.is_bot or not content: return
     if is_enabled(chat.id):
-        save_message(chat.id,user.id,display(user),msg.text,msg.message_id,datetime.now(timezone.utc).isoformat())
+        save_message(chat.id,user.id,display(user),content,msg.message_id,datetime.now(timezone.utc).isoformat())
         if count_unanalysed(chat.id)>=ANALYZE_EVERY: schedule_analysis(chat.id)
-    me=context.bot.username
-    mentioned=bool(me and f"@{me.lower()}" in msg.text.lower())
+    mentioned=is_bot_mentioned(content,context.bot.username)
     replying=bool(msg.reply_to_message and msg.reply_to_message.from_user and msg.reply_to_message.from_user.id==context.bot.id)
     if mentioned or replying: await respond(update,context)
 
@@ -276,8 +287,9 @@ async def respond(update,context):
     group_lore=get_group_summary(chat_id) or "Хроника пока не написана."
     group_memory=json.dumps(get_group_memory(chat_id),ensure_ascii=False)[:3500]
     context_text="\n".join(f"{x['display_name']}: {x['message'][:400]}" for x in history[-18:])
-    canon=relevant_lore(msg.text+" "+context_text)
-    prompt=f"СПРАВКА ИЗ КНИГ (используй только если относится к вопросу):\n{canon}\n\nХРОНИКА ЭТОЙ ГРУППЫ:\n{group_lore[:1800]}\n\nСТРУКТУРИРОВАННАЯ ПАМЯТЬ ГРУППЫ:\n{group_memory}\n\nНЕДАВНИЙ РАЗГОВОР:\n{context_text}\n\nСООБЩЕНИЕ ({display(update.effective_user)}):\n{msg.text}\n\nОтветь по существу. Обычно 1–5 предложений."
+    content=message_content(msg)
+    canon=relevant_lore(content+" "+context_text)
+    prompt=f"СПРАВКА ИЗ КНИГ (используй только если относится к вопросу):\n{canon}\n\nХРОНИКА ЭТОЙ ГРУППЫ:\n{group_lore[:1800]}\n\nСТРУКТУРИРОВАННАЯ ПАМЯТЬ ГРУППЫ:\n{group_memory}\n\nНЕДАВНИЙ РАЗГОВОР:\n{context_text}\n\nСООБЩЕНИЕ ({display(update.effective_user)}):\n{content}\n\nОтветь по существу. Обычно 1–5 предложений."
     try:
         answer=await ask_ai(LORE_STYLE,prompt)
         for part in split_telegram_message(answer): await msg.reply_text(part)
@@ -476,7 +488,7 @@ def main():
     app=Application.builder().token(TOKEN).build()
     for name,fn in [("start",start),("help",help_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("forgetme",forgetme),("analyze",analyze)]:
         app.add_handler(CommandHandler(name,fn))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND,on_message))
+    app.add_handler(MessageHandler((filters.TEXT & ~filters.COMMAND) | filters.CAPTION,on_message))
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
 if __name__=="__main__": main()
