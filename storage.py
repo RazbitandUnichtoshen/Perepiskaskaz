@@ -20,6 +20,7 @@ def init_db():
         c.execute("PRAGMA synchronous=NORMAL")
         c.executescript("""
         CREATE TABLE IF NOT EXISTS settings(chat_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS private_contacts(chat_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1, last_user_at TEXT NOT NULL, last_sent_at TEXT);
         CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, user_id INTEGER NOT NULL, display_name TEXT NOT NULL, message TEXT NOT NULL, telegram_message_id INTEGER, created_at TEXT, analysed INTEGER NOT NULL DEFAULT 0);
         CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id,id);
         CREATE INDEX IF NOT EXISTS idx_messages_pending ON messages(chat_id,analysed,id);
@@ -761,3 +762,25 @@ def settle_skaz_npc_debt(debt_id, created_at):
         c.execute('UPDATE skaz_npc_relationships SET trust=MAX(-10,MIN(10,trust+1)) WHERE npc_id=?', (row['npc_id'],))
         c.execute("INSERT INTO skaz_npc_deeds(npc_id,npc_name,deed_type,description,trust_delta,created_at) VALUES(?,?, 'debt_settled', ?,1,?)", (row['npc_id'],row['npc_name'],'Долг возвращён: '+str(int(debt_id)),str(created_at)))
     return True
+
+def register_private_contact(chat_id, created_at):
+    """Remember a private chat only after its user has contacted the bot."""
+    with connect() as c:
+        c.execute(
+            "INSERT INTO private_contacts(chat_id,enabled,last_user_at,last_sent_at) VALUES(?,1,?,NULL) "
+            "ON CONFLICT(chat_id) DO UPDATE SET last_user_at=excluded.last_user_at",
+            (chat_id, created_at),
+        )
+
+
+def get_private_contacts():
+    with connect() as c:
+        return [dict(row) for row in c.execute(
+            "SELECT chat_id,enabled,last_user_at,last_sent_at FROM private_contacts WHERE enabled=1"
+        ).fetchall()]
+
+
+def mark_private_proactive_sent(chat_id, created_at):
+    with connect() as c:
+        c.execute("UPDATE private_contacts SET last_sent_at=? WHERE chat_id=? AND enabled=1",
+                  (created_at, chat_id))
