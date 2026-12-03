@@ -176,3 +176,11 @@ def test_skaz_system_prompt_loads_dedicated_natural_voice_guide():
     assert "Чередуй короткие и средние предложения" in prompt
     assert "Не заканчивай каждый ответ вопросом" in prompt
     assert "Основной язык — естественный современный русский" in prompt
+
+
+def test_system_prompt_encourages_original_but_clear_expressions():
+    import bot
+    prompt = bot.build_skaz_system_prompt().casefold()
+    assert "собственные обороты речи" in prompt
+    assert "смысл всё равно должен считываться" in prompt
+    assert "не повторяй недавно использованные" in prompt
