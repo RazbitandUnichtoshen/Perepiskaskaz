@@ -3,6 +3,9 @@ import hashlib,re
 from datetime import datetime,timezone
 from storage import buy_skaz_shop_item,get_skaz_shop_state,get_skaz_shop_visit,save_skaz_shop_visit
 CATALOG={
+ # Keep the distinctive phrase before the generic "лампу" alias below.
+ "warm_memory_lamp":{"name":"лампа цвета тёплого воспоминания","price":9,
+  "aliases":("лампу цвета тёплого воспоминания","лампа цвета тёплого воспоминания","тёплого воспоминания")},
  "simple_lamp":{"name":"простая лампа","price":5,"aliases":("лампу","лампа","ламп","простую лампу","простых ламп")},
  "oil":{"name":"маленькая бутыль масла","price":2,"aliases":("масло","бутыль масла")},
  "wick":{"name":"моток фитиля","price":1,"aliases":("фитиль","моток фитиля")},
@@ -46,7 +49,8 @@ def format_shop_context(purchase=None,visit=None):
  lines=["ЛАВКА КИТАНА (отдельная ботовая линия, не книжный канон):",
   "Книжный образ лавки и ламп не переписывай; цены и покупки ниже — только игровые условности.",
   f"Кошелёк Сказа: {state['coins']} монет. Инвентарь: {inventory}.",
-  f"Условный ассортимент: {catalog}."]
+  f"Условный ассортимент: {catalog}.",
+   "Особенность лампы цвета тёплого воспоминания: янтарное стекло не показывает само воспоминание, а наполняет комнату оттенком того, к чему хочется вернуться. Это ботный товар, не новый книжный факт."]
  if visit:
   lines.append(f"СОХРАНЁННАЯ СЦЕНА: {visit['scene']} Место: {visit['place']}.")
   lines.append("Повторные вопросы в этот день относятся к той же сцене. Не меняй задним числом присутствующих.")
