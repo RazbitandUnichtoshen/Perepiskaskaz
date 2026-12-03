@@ -24,6 +24,7 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_messages_pending ON messages(chat_id,analysed,id);
         CREATE TABLE IF NOT EXISTS profiles(chat_id INTEGER NOT NULL,user_id INTEGER NOT NULL,display_name TEXT NOT NULL,profile TEXT NOT NULL,PRIMARY KEY(chat_id,user_id));
         CREATE TABLE IF NOT EXISTS group_lore(chat_id INTEGER PRIMARY KEY,summary TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS group_memory(chat_id INTEGER PRIMARY KEY,memory_json TEXT NOT NULL,updated_at TEXT NOT NULL);
         """)
 
 
@@ -108,3 +109,49 @@ def save_group_summary(chat, summary):
             "ON CONFLICT(chat_id) DO UPDATE SET summary=excluded.summary",
             (chat, summary),
         )
+
+
+
+def get_group_memory(chat):
+    import json
+    with connect() as c:
+        row = c.execute(
+            "SELECT memory_json FROM group_memory WHERE chat_id=?", (chat,)
+        ).fetchone()
+    if not row:
+        return {"events": [], "running_jokes": [], "shared_facts": [], "open_threads": []}
+    try:
+        value = json.loads(row["memory_json"])
+    except (TypeError, ValueError):
+        return {"events": [], "running_jokes": [], "shared_facts": [], "open_threads": []}
+    if not isinstance(value, dict):
+        return {"events": [], "running_jokes": [], "shared_facts": [], "open_threads": []}
+    return value
+
+
+def save_group_memory(chat, memory, updated_at):
+    import json
+    with connect() as c:
+        c.execute(
+            "INSERT INTO group_memory(chat_id,memory_json,updated_at) VALUES(?,?,?) "
+            "ON CONFLICT(chat_id) DO UPDATE SET "
+            "memory_json=excluded.memory_json,updated_at=excluded.updated_at",
+            (chat, json.dumps(memory, ensure_ascii=False), updated_at),
+        )
+
+
+def forget_user_data(chat, user):
+    """Remove a member's own messages/profile and invalidate derived group memories."""
+    with connect() as c:
+        count = c.execute(
+            "SELECT COUNT(*) FROM messages WHERE chat_id=? AND user_id=?",
+            (chat, user),
+        ).fetchone()[0]
+        c.execute("DELETE FROM messages WHERE chat_id=? AND user_id=?", (chat, user))
+        c.execute("DELETE FROM profiles WHERE chat_id=? AND user_id=?", (chat, user))
+        c.execute("DELETE FROM group_memory WHERE chat_id=?", (chat,))
+        c.execute("DELETE FROM group_lore WHERE chat_id=?", (chat,))
+        # Rebuild summaries only from remaining source messages so deleted
+        # messages do not survive solely inside a derived summary.
+        c.execute("UPDATE messages SET analysed=0 WHERE chat_id=?", (chat,))
+        return count
