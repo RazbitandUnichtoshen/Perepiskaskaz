@@ -27,6 +27,8 @@ MAX_CONTEXT=max(30,int(os.getenv("MAX_CONTEXT_MESSAGES","100")))
 DIALOGUE_SESSION_SECONDS=max(30,int(os.getenv("DIALOGUE_SESSION_SECONDS","180")))
 dialogue_sessions={}
 dialogue_context={}
+proactive_last_spoke={}
+PROACTIVE_REPLY_COOLDOWN_SECONDS=600
 LORE_DIR=Path(__file__).with_name("lore")
 log=logging.getLogger("chronicle")
 logging.basicConfig(level=logging.INFO)
@@ -422,6 +424,21 @@ def is_bot_mentioned(text, username):
     by_name = re.search(r"(?<![а-яёa-z0-9])сказ(?![а-яёa-z0-9])", text, re.IGNORECASE) is not None
     return by_username or by_name
 
+def should_proactively_join(chat_type, text, now, last_spoke):
+    """Rarely join a group discussion without being summoned; never chatter on every message."""
+    if chat_type not in ("group", "supergroup"):
+        return False
+    if not text or text.startswith("/") or len(text.strip()) < 35:
+        return False
+    if last_spoke is not None and now - last_spoke < PROACTIVE_REPLY_COOLDOWN_SECONDS:
+        return False
+    # Prefer substantive conversational turns or questions over one-word reactions.
+    lowered = text.casefold()
+    conversational = "?" in text or any(
+        marker in lowered for marker in ("кстати", "как думаете", "почему", "интересно", "а вот", "кто-нибудь")
+    )
+    return conversational and random.random() < 0.08
+
 
 def display(user):
     name=" ".join(x for x in [user.first_name,user.last_name] if x) or "Путник"
@@ -627,7 +644,12 @@ async def on_message(update,context):
     now=time.monotonic()
     session_key=(chat.id,user.id)
     active=dialogue_sessions.get(session_key,0)>now
-    if mentioned or replying or active:
+    proactive = False
+    if not (mentioned or replying or active):
+        proactive = should_proactively_join(
+            getattr(chat, "type", None), content, now, proactive_last_spoke.get(chat.id)
+        )
+    if mentioned or replying or active or proactive:
         dialogue_sessions[session_key]=now+DIALOGUE_SESSION_SECONDS
         session=dialogue_context.get(chat.id)
         if not session or session.get("expires",0)<=now:
@@ -636,6 +658,8 @@ async def on_message(update,context):
         session["expires"]=now+DIALOGUE_SESSION_SECONDS
         session["lines"].append(f"{display(user)}: {content[:500]}")
         session["lines"]=session["lines"][-18:]
+        if proactive:
+            proactive_last_spoke[chat.id]=now
         await respond(update,context)
     else:
         dialogue_sessions.pop(session_key,None)
