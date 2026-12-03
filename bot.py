@@ -228,23 +228,61 @@ async def ask_ai(system,prompt,temperature=0.7,images=None):
     raise RuntimeError("OpenRouter недоступен после повторных попыток.")
 
 
-def ordinary_fallback(chat_id, content, has_image=False):
-    """Useful deterministic behavior when no AI provider is available."""
+def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentioned=True, seed=None):
+    """Context-aware conversational mode that remains useful without an AI provider."""
+    raw = (content or "").strip()
+    query = re.sub(r"@\w+", " ", raw)
+    query = re.sub(r"(?i)(?<![\w])сказ(?![\w])[:,]?", " ", query).strip(" \t\n,.:;!?—-")
+    lowered = query.casefold()
     if has_image:
-        return ("Фото получил, но сейчас ИИ-сервис недоступен, поэтому я не могу "
-                "распознать его содержимое. Команды, хроника и поиск по текстовому архиву продолжают работать.")
-    query=re.sub(r"@\w+"," ",content or "").strip()
-    matches=search_messages(chat_id,query,limit=3) if is_enabled(chat_id) and len(query)>=3 else []
+        return random.choice((
+            "Фото получил, но без ИИ не могу рассмотреть, что на нём. Опишешь, на что обратить внимание?",
+            "Картинку мне передали, но зрение осталось по ту сторону мира. Без ИИ содержимое не распознаю. Что там?",
+            "Изображение получил. Не стану притворяться, будто разглядел его: сейчас анализ картинок мне недоступен."
+        ))
+    if not mentioned and not query:
+        return ""
+    if re.search(r"\b(привет|здравствуй|доброе утро|добрый вечер|хай|ку)\b", lowered):
+        return random.choice((
+            "И тебе здравствуй. Я как раз проверял, не завелась ли в этой беседе ещё одна дверь.",
+            "О, живые голоса. Рад встрече. Что сегодня обсуждаем?",
+            "Приветствую. У меня есть время, пара сомнительных историй и ни одной полезной карты."
+        ))
+    if re.search(r"\b(спасибо|благодарю|спс)\b", lowered):
+        return random.choice((
+            "Не за что. Запишу это в редкие случаи, когда мои советы не привели к пожару.",
+            "Всегда пожалуйста. Услуги оплачиваются историями, но сегодня можно в долг.",
+            "Рад помочь. Если понадобится ещё что-нибудь — окликни."
+        ))
+    if re.search(r"\b(кто ты|ты кто|расскажи о себе|что ты такое)\b", lowered):
+        return random.choice((
+            "Я Сказ. Не тот, о котором могли рассказывать в книгах, — совпало только имя. Остальное придётся выяснять постепенно.",
+            "Сказ — моё имя. Я не книжный тёзка и чужими приключениями не хвастаюсь. Своих, впрочем, тоже пока не все рассказываю.",
+            "Существо с именем Сказ. Не автор, не герой чужой истории и уж точно не Китан. А вот кем именно меня считать — вопрос занятный."
+        ))
+    matches = search_messages(chat_id, query, limit=3) if is_enabled(chat_id) and len(query) >= 3 else []
     if matches:
-        lines=["ИИ сейчас недоступен. Нашёл похожие записи в архиве:"]
-        for item in matches:
-            date=item.get("created_at") or "дата неизвестна"
-            lines.append(f"• {item['display_name']} ({date}): {item['message'][:220]}")
-        return "\n".join(lines)
-    return ("Сейчас я работаю в обычном режиме без ИИ. Могу показать хронику (/lore), "
-            "портрет (/portrait), статистику (/stats), память (/memory) или помочь найти "
-            "старые сообщения по ключевым словам, если летопись включена.")
-
+        best = matches[0]
+        date = best.get("created_at") or "дата неизвестна"
+        return (f"Погоди, кажется, мы уже касались этого. {best['display_name']} писал(а) "
+                f"({date}): «{best['message'][:260]}». Это то, что ты искал, или речь о другом?")
+    if re.search(r"\b(почему|зачем|как|что|где|когда|можешь|поможешь|думаешь)\b", lowered):
+        return random.choice((
+            "Могу попробовать разобраться. Уточни одну вещь: что здесь для тебя самое важное?",
+            "Вопрос услышал. Мне пока не хватает деталей, чтобы ответить уверенно. Расскажешь чуть больше?",
+            "Тут есть несколько дорог, и я не хочу наугад отправлять тебя по самой болотистой. Дай немного контекста."
+        ))
+    if query and len(query) > 2:
+        return random.choice((
+            f"Зацепился за «{query[:100]}». Что именно ты хотел этим сказать? Я слушаю.",
+            f"Хм. «{query[:100]}» — это начало истории или уже её самая странная часть?",
+            f"Я услышал тебя. Хочешь, обсудим «{query[:100]}» подробнее?"
+        ))
+    return random.choice((
+        "Я здесь. Рассказывай, что стряслось.",
+        "Слушаю. Не обещаю мудрости, но внимание у меня пока при себе.",
+        "Что ж, я на месте. О чём поговорим?"
+    ))
 
 
 def split_telegram_message(text,limit=3900):
@@ -396,7 +434,7 @@ async def respond(update,context):
         for part in split_telegram_message(answer): await msg.reply_text(part)
     except Exception:
         log.exception("AI reply failed; using ordinary bot mode")
-        answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes))
+        answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None))
         for part in split_telegram_message(answer):
             await msg.reply_text(part)
 
