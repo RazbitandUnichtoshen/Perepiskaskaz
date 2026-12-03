@@ -49,3 +49,17 @@ def test_unix_export_timestamp_is_converted_to_iso():
          "from": "Путник", "from_id": "user16", "text": "С датой"},
     ]})
     assert rows[0]["created_at"].startswith("2025-01-01T00:00:00")
+
+
+
+def test_importer_filters_common_passwords_and_verification_codes():
+    data = {"messages": [
+        {"id": 3, "type": "message", "from": "A",
+         "text": "password: hunter2"},
+        {"id": 4, "type": "message", "from": "A",
+         "text": "код подтверждения: 123456"},
+        {"id": 5, "type": "message", "from": "A",
+         "text": "ключ к разгадке находится в таверне"},
+    ]}
+    rows = parse_export(data)
+    assert [row["telegram_message_id"] for row in rows] == [5]
