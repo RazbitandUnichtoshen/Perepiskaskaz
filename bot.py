@@ -196,7 +196,22 @@ analysis_tasks={}
 def schedule_analysis(chat_id):
     task=analysis_tasks.get(chat_id)
     if task is None or task.done():
-        analysis_tasks[chat_id]=asyncio.create_task(safe_analyze(chat_id))
+        task=asyncio.create_task(safe_analyze(chat_id))
+        analysis_tasks[chat_id]=task
+        task.add_done_callback(lambda completed, cid=chat_id: _analysis_finished(cid, completed))
+
+
+def _analysis_finished(chat_id, completed):
+    # A message can arrive just after the worker's final queue check.
+    # Re-check after the task is marked done so that batch is not stranded.
+    if analysis_tasks.get(chat_id) is completed:
+        analysis_tasks.pop(chat_id, None)
+    try:
+        if count_unanalysed(chat_id)>=ANALYZE_EVERY:
+            schedule_analysis(chat_id)
+    except Exception:
+        log.exception("could not reschedule pending analysis for chat %s",chat_id)
+
 
 async def safe_analyze(chat_id):
     lock=analysis_locks.setdefault(chat_id,asyncio.Lock())
