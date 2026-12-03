@@ -148,3 +148,24 @@ def test_group_memory_parser_rejects_non_json():
     import pytest
     with pytest.raises(ValueError):
         bot.parse_group_memory("not json", set())
+
+
+def test_cancel_analysis_stops_pending_worker():
+    import asyncio
+
+    async def scenario():
+        chat_id = -100902
+        started = asyncio.Event()
+
+        async def worker():
+            started.set()
+            await asyncio.Future()
+
+        task = asyncio.create_task(worker())
+        bot.analysis_tasks[chat_id] = task
+        await started.wait()
+        await bot.cancel_analysis(chat_id)
+        assert task.cancelled()
+        bot.analysis_tasks.pop(chat_id, None)
+
+    asyncio.run(scenario())
