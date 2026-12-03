@@ -148,7 +148,7 @@ def forget_user_data(chat, user):
             (chat, user),
         ).fetchone()[0]
         c.execute("DELETE FROM messages WHERE chat_id=? AND user_id=?", (chat, user))
-        c.execute("DELETE FROM profiles WHERE chat_id=? AND user_id=?", (chat, user))
+        # Other portraits may contain indirect references to the member being forgotten.\n        # Clear all portraits in this chat; they can be rebuilt from remaining messages.\n        c.execute("DELETE FROM profiles WHERE chat_id=?", (chat,))
         c.execute("DELETE FROM group_memory WHERE chat_id=?", (chat,))
         c.execute("DELETE FROM group_lore WHERE chat_id=?", (chat,))
         # Rebuild summaries only from remaining source messages so deleted
