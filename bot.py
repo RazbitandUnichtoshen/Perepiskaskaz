@@ -115,7 +115,7 @@ async def on_message(update,context):
     if not msg or not user or user.is_bot or not msg.text: return
     if is_enabled(chat.id):
         save_message(chat.id,user.id,display(user),msg.text,msg.message_id,datetime.now(timezone.utc).isoformat())
-        if count_unanalysed(chat.id)>=ANALYZE_EVERY: asyncio.create_task(safe_analyze(chat.id))
+        if count_unanalysed(chat.id)>=ANALYZE_EVERY: schedule_analysis(chat.id)
     me=context.bot.username
     mentioned=bool(me and f"@{me.lower()}" in msg.text.lower())
     replying=bool(msg.reply_to_message and msg.reply_to_message.from_user and msg.reply_to_message.from_user.id==context.bot.id)
@@ -137,12 +137,27 @@ async def respond(update,context):
         await msg.reply_text("Похоже, в междумирье сейчас помехи. Попробуй позвать меня ещё раз позже.")
 
 analysis_locks={}
+analysis_tasks={}
+
+def schedule_analysis(chat_id):
+    task=analysis_tasks.get(chat_id)
+    if task is None or task.done():
+        analysis_tasks[chat_id]=asyncio.create_task(safe_analyze(chat_id))
+
 async def safe_analyze(chat_id):
     lock=analysis_locks.setdefault(chat_id,asyncio.Lock())
-    if lock.locked(): return
     async with lock:
-        try: await update_encyclopedia(chat_id)
-        except Exception: log.exception("analysis failed")
+        try:
+            # Drain accumulated batches so messages arriving during an analysis
+            # are not left waiting for another user message.
+            while count_unanalysed(chat_id)>=5:
+                before=count_unanalysed(chat_id)
+                await update_encyclopedia(chat_id)
+                after=count_unanalysed(chat_id)
+                if after>=before:
+                    break
+        except Exception:
+            log.exception("analysis failed")
 
 async def update_encyclopedia(chat_id):
     rows=get_recent_messages(chat_id,MAX_CONTEXT,only_unanalysed=True)
