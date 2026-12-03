@@ -185,3 +185,18 @@ def test_bot_mention_requires_exact_username():
     assert bot.is_bot_mentioned("Эй, @TavernBot, ответь", "tavernbot")
     assert not bot.is_bot_mentioned("Эй, @tavernbot_extra", "tavernbot")
     assert not bot.is_bot_mentioned("tavernbot без собачки", "tavernbot")
+
+
+
+def test_group_memory_parser_supports_all_categories_and_caps_at_30():
+    categories = (
+        "events", "running_jokes", "shared_facts", "open_threads",
+        "participant_facts", "relationships", "preferences", "personal_context",
+    )
+    raw = {key: [{"text": f"{key} {i}", "status": "confirmed",
+                  "participants": ["Участник"], "evidence_ids": ["5"]}
+                 for i in range(35)] for key in categories}
+    result = bot.parse_group_memory(__import__("json").dumps(raw), {"5"})
+    assert set(result) == set(categories)
+    assert all(len(result[key]) == 30 for key in categories)
+    assert result["personal_context"][0]["evidence_ids"] == ["5"]
