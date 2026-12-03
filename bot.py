@@ -1,6 +1,7 @@
 import os, asyncio, logging, re, json, random, time
 from pathlib import Path
 from datetime import datetime, timezone
+from datetime import timedelta
 import aiohttp
 from dotenv import load_dotenv
 from telegram import Update
@@ -29,6 +30,9 @@ dialogue_sessions={}
 dialogue_context={}
 proactive_last_spoke={}
 PROACTIVE_REPLY_COOLDOWN_SECONDS=600
+PRIVATE_PROACTIVE_CHECK_SECONDS=3600
+PRIVATE_PROACTIVE_MIN_IDLE_SECONDS=3*3600
+PRIVATE_PROACTIVE_MIN_GAP_SECONDS=8*3600
 LORE_DIR=Path(__file__).with_name("lore")
 log=logging.getLogger("chronicle")
 logging.basicConfig(level=logging.INFO)
@@ -634,6 +638,8 @@ async def disable(update,context):
 
 async def on_message(update,context):
     msg,user,chat=update.effective_message,update.effective_user,update.effective_chat
+    if chat and getattr(chat, 'type', None) == 'private' and user and not user.is_bot:
+        register_private_contact(chat.id, datetime.now(timezone.utc).isoformat())
     content=message_content(msg) if msg else ""
     if not msg or not user or user.is_bot or not content: return
     if is_enabled(chat.id):
@@ -1023,11 +1029,62 @@ async def memory_cmd(update,context):
 
 
 
+
+async def private_initiative_loop(app):
+    """Occasionally write first in private chats after the user has initiated contact."""
+    while True:
+        await asyncio.sleep(PRIVATE_PROACTIVE_CHECK_SECONDS)
+        now=datetime.now(timezone.utc)
+        for contact in get_private_contacts():
+            if not contact.get("enabled"):
+                continue
+            try:
+                last_user=datetime.fromisoformat(contact["last_user_at"])
+                last_sent=datetime.fromisoformat(contact["last_sent_at"]) if contact.get("last_sent_at") else None
+                if (now-last_user).total_seconds() < PRIVATE_PROACTIVE_MIN_IDLE_SECONDS:
+                    continue
+                if last_sent and (now-last_sent).total_seconds() < PRIVATE_PROACTIVE_MIN_GAP_SECONDS:
+                    continue
+                # Roughly one or two spontaneous notes per day, with quiet gaps.
+                if random.random() > 0.12:
+                    continue
+                snapshot=world_snapshot()
+                world_context=format_world_context(snapshot)
+                diary=get_skaz_diary(contact["chat_id"],limit=5)
+                diary_text="\\n".join(x.get("reply","")[:500] for x in diary) or "Личная летопись пока пуста."
+                prompt=(
+                    "Ты решил сам написать человеку через амулет. Это не ответ на новое сообщение. "
+                    "Выбери один естественный повод из своей текущей жизни в Кагалоте: находка, "
+                    "наблюдение, короткое происшествие, мысль или вопрос собеседнику. "
+                    "Не выдумывай встреч с книжными персонажами и не утверждай неподтверждённое "
+                    "как канон. Не говори о расписании, алгоритмах, боте или том, что сообщение "
+                    "отправлено автоматически. Напиши коротко, живо и по-человечески, 1–3 предложения. "
+                    "Не начинай каждый раз одинаково.\\n\\n"
+                    f"ТЕКУЩЕЕ СОСТОЯНИЕ МИРА:\\n{world_context}\\n\\n"
+                    f"НЕДАВНИЕ ЗАПИСИ ТВОЕЙ ЛЕТОПИСИ:\\n{diary_text}"
+                )
+                answer=await ask_ai(build_skaz_system_prompt(),prompt)
+                answer=answer.strip()
+                if not answer:
+                    continue
+                for part in split_telegram_message(answer):
+                    await app.bot.send_message(chat_id=contact["chat_id"],text=part)
+                created=now.isoformat()
+                mark_private_proactive_sent(contact["chat_id"],created)
+                save_skaz_diary(contact["chat_id"],answer,created)
+            except Exception:
+                log.exception("Private proactive message failed for chat %s",contact["chat_id"])
+
+
+async def start_private_initiative(app):
+    app.create_task(private_initiative_loop(app), name="skaz-private-initiative")
+
+
 def main():
     if not TOKEN: raise SystemExit("Добавь TELEGRAM_BOT_TOKEN в переменные окружения")
     init_db()
     log.info("Loaded %s lore files",len(LORE_DOCS))
-    app=Application.builder().token(TOKEN).build()
+    app=Application.builder().token(TOKEN).post_init(start_private_initiative).build()
     for name,fn in [("start",start),("help",help_cmd),("world",world_cmd),("people",people_cmd),("people_done",people_done_cmd),("meetings",meetings_cmd),("meet_accept",meet_accept_cmd),("meet_decline",meet_decline_cmd),("promise",promise_accept_cmd),("promise_done",promise_done_cmd),("promise_break",promise_break_cmd),("favor",favor_cmd),("favor_return",favor_return_cmd),("debt",debt_cmd),("debt_from",debt_from_cmd),("debts",debts_cmd),("debt_paid",debt_paid_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
         app.add_handler(CommandHandler(name,fn))
     app.add_handler(MessageHandler(build_message_filter(),on_message))
