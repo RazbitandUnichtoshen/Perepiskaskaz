@@ -1,0 +1,49 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import bot
+import storage
+
+
+def test_persona_defines_user_confirmed_appearance_and_amulet():
+    persona = bot.SKAZ_PERSONA.casefold()
+    for fact in ("чёрный кот", "шесть лап", "два хвоста", "жёлтые глаза",
+                 "украл амулет у сквозника", "кагалоте"):
+        assert fact in persona
+
+
+def test_persona_keeps_bot_lore_separate_from_book_canon():
+    persona = bot.SKAZ_PERSONA.casefold()
+    assert "не является частью книжного канона" in persona
+    assert "не утверждай, что амулет украден у сквозника в книгах" in persona
+    assert "не редактируй их" in persona
+
+
+def test_system_prompt_includes_persona_without_replacing_canon_rules():
+    prompt = bot.build_skaz_system_prompt()
+    assert "ОТДЕЛЬНАЯ ПЕРСОНА" in prompt
+    assert "файл CANON.md" in prompt
+    assert "амулет" in prompt.lower()
+
+
+def test_skaz_diary_is_persistent_and_separate(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "skaz.db")
+    storage.init_db()
+    storage.save_skaz_diary(-1001, "Я сегодня встретил странного торговца.", "2026-12-03T12:00:00Z")
+    entries = storage.get_skaz_diary(-1001)
+    assert len(entries) == 1
+    assert entries[0]["reply"].startswith("Я сегодня")
+    assert storage.get_group_memory(-1001)["events"] == []
+    assert storage.get_skaz_diary(-1002) == []
+
+
+def test_skaz_diary_keeps_only_recent_bot_entries(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "skaz-limit.db")
+    storage.init_db()
+    for i in range(12):
+        storage.save_skaz_diary(-1001, f"История {i}", f"2026-12-03T12:{i:02d}:00Z", limit=10)
+    entries = storage.get_skaz_diary(-1001, limit=30)
+    assert len(entries) == 10
+    assert entries[0]["reply"] == "История 2"
+    assert entries[-1]["reply"] == "История 11"

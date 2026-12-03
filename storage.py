@@ -26,6 +26,8 @@ def init_db():
         CREATE TABLE IF NOT EXISTS profiles(chat_id INTEGER NOT NULL,user_id INTEGER NOT NULL,display_name TEXT NOT NULL,profile TEXT NOT NULL,PRIMARY KEY(chat_id,user_id));
         CREATE TABLE IF NOT EXISTS group_lore(chat_id INTEGER PRIMARY KEY,summary TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS group_memory(chat_id INTEGER PRIMARY KEY,memory_json TEXT NOT NULL,updated_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS skaz_diary(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,reply TEXT NOT NULL,created_at TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS idx_skaz_diary_chat ON skaz_diary(chat_id,id);
         CREATE TABLE IF NOT EXISTS memory_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,memory_json TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_memory_revisions_chat ON memory_revisions(chat_id,id);
         """)
@@ -293,3 +295,29 @@ def forget_user_data(chat, user):
         # messages do not survive solely inside a derived summary.
         c.execute("UPDATE messages SET analysed=0 WHERE chat_id=?", (chat,))
         return count
+
+
+def save_skaz_diary(chat, reply, created_at, limit=80):
+    """Persist only the bot's own replies, separately from participant/group memory."""
+    if not reply or not str(reply).strip():
+        return
+    with connect() as c:
+        c.execute(
+            "INSERT INTO skaz_diary(chat_id,reply,created_at) VALUES(?,?,?)",
+            (chat, str(reply)[:4000], str(created_at)),
+        )
+        c.execute(
+            "DELETE FROM skaz_diary WHERE chat_id=? AND id NOT IN "
+            "(SELECT id FROM skaz_diary WHERE chat_id=? ORDER BY id DESC LIMIT ?)",
+            (chat, chat, max(10, min(int(limit), 200))),
+        )
+
+
+def get_skaz_diary(chat, limit=8):
+    """Return recent Skaz-authored entries; never mixes in group memory or user messages."""
+    with connect() as c:
+        rows = c.execute(
+            "SELECT reply,created_at FROM skaz_diary WHERE chat_id=? ORDER BY id DESC LIMIT ?",
+            (chat, max(1, min(int(limit), 30))),
+        ).fetchall()
+    return [dict(row) for row in reversed(rows)]
