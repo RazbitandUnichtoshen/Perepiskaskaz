@@ -29,3 +29,31 @@ def test_telegram_split_respects_limit_and_preserves_text():
     assert len(chunks) > 1
     assert all(0 < len(chunk) <= 120 for chunk in chunks)
     assert " ".join(chunks).split() == text.split()
+
+
+def test_relevant_lore_normalizes_russian_endings(monkeypatch):
+    monkeypatch.setattr(
+        bot,
+        "LORE_DOCS",
+        [
+            ("characters.md", "# Сквозник\n\nСквозник знает дорогу в загробный мир."),
+            ("other.md", "# Лавка\n\nНа прилавке лежат старые лампы."),
+        ],
+    )
+    result = bot.relevant_lore("Что известно о Сквозника?")
+    assert "Сквозник знает дорогу" in result
+
+
+def test_relevant_lore_ranks_specific_passage_above_generic_mentions(monkeypatch):
+    monkeypatch.setattr(
+        bot,
+        "LORE_DOCS",
+        [
+            ("book.md", "# Общие заметки\n\nКитан идёт по дороге. " * 4
+             + "\n\n## Цена Полслова\n\nПолслово забирает родственное слово, "
+             "пока его не скажет другой."),
+            ("other.md", "# Путешествие\n\nКитан снова идёт по дороге."),
+        ],
+    )
+    result = bot.relevant_lore("Какая цена у Полслова?")
+    assert result.index("Цена Полслова") < result.index("Путешествие")
