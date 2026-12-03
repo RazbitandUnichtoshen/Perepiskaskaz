@@ -131,8 +131,9 @@ def test_dialogue_session_default_is_three_minutes():
 
 
 
-def test_fallback_answers_how_are_you_like_a_person():
+def test_fallback_answers_how_are_you_like_a_person(monkeypatch):
     import bot
+    monkeypatch.setattr(bot, "is_enabled", lambda chat_id: False)
     answer = bot.ordinary_fallback(-100, "Сказ, как дела?")
     assert "а ты" in answer.lower() or "у тебя" in answer.lower()
     assert "уточни одну вещь" not in answer.lower()
