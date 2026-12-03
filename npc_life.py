@@ -295,8 +295,10 @@ def format_npc_context(life):
         lines.append("ИНИЦИАТИВА ЖИТЕЛЕЙ (события уже записаны, не выдумывай их исход):")
         for event in initiatives:
             lines.append(
-                f"- День {event['day_index']}: {event['title']}. "
+                f"- №{event['id']}, день {event['day_index']}: {event['title']}. "
                 f"{event['body']} Тип: {event['event_type']}."
+                + (f" Принять встречу: /meet_accept {event['id']}; отказаться: /meet_decline {event['id']}."
+                   if event["event_type"] == "meeting" else "")
             )
         lines.append(
             "Эти события можно упомянуть естественно. Просьба не означает, "
@@ -362,10 +364,12 @@ def format_npc_profile(query):
     if pending:
         lines.append("Незаконченные дела:")
         for event in pending:
-            lines.append(
-                f"• №{event['id']} — {event['title']}: {event['body']} "
-                f"(закрыть: /people_done {event['id']})"
+            action = (
+                f"(/meet_accept {event['id']} — согласиться; /meet_decline {event['id']} — отказаться)"
+                if event["event_type"] == "meeting"
+                else f"(/people_done {event['id']} — закрыть дело)"
             )
+            lines.append(f"• №{event['id']} — {event['title']}: {event['body']} {action}")
     else:
         lines.append("Незаконченных дел пока нет.")
     if promises:

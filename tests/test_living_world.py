@@ -332,3 +332,23 @@ def test_canonical_mara_cannot_create_bot_meeting(tmp_path, monkeypatch):
         "day-3", location="Кагалот"
     )
     assert accept_npc_meeting(event["id"], "now") is None
+
+
+
+def test_meeting_invitation_shows_accept_and_decline_commands(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import record_skaz_npc_encounter, create_skaz_npc_event
+    from npc_life import format_npc_profile, format_npc_context
+    record_skaz_npc_encounter(1, "rem", "Рем", "Нижний край", "Познакомились", "day-1")
+    event = create_skaz_npc_event(
+        "rem", "Рем", 2, "meeting", "Рем хочет встретиться",
+        "Предлагает увидеться", "day-2", location="Нижний край"
+    )
+    profile = format_npc_profile("Рем")
+    assert f"/meet_accept {event['id']}" in profile
+    assert f"/meet_decline {event['id']}" in profile
+    context = format_npc_context({
+        "relationships": [], "encounter": None, "initiatives": [event],
+        "meetings": [], "meeting_outcomes": []
+    })
+    assert f"/meet_accept {event['id']}" in context
