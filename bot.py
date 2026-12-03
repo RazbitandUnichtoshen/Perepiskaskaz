@@ -48,7 +48,7 @@ def load_skaz_persona():
 SKAZ_PERSONA=load_skaz_persona()
 
 def build_skaz_system_prompt():
-    return LORE_STYLE + "\\n\\nОТДЕЛЬНАЯ ПЕРСОНА И ЛИЧНАЯ ЛЕТОПИСЬ TELEGRAM-СКАЗА:\\n" + SKAZ_PERSONA
+    return LORE_STYLE + "\n\nОТДЕЛЬНАЯ ПЕРСОНА И ЛИЧНАЯ ЛЕТОПИСЬ TELEGRAM-СКАЗА:\n" + SKAZ_PERSONA
 
 def _lore_tokens(text):
     stop = {
@@ -462,7 +462,7 @@ async def respond(update,context):
             return
     recalled=search_messages(chat_id,content,limit=8) if is_enabled(chat_id) else []
     skaz_diary=get_skaz_diary(chat_id,limit=8)
-    skaz_diary_text="\\n".join(
+    skaz_diary_text="\n".join(
         f"[{entry.get('created_at') or 'дата неизвестна'}] Сказ ранее рассказывал: {entry['reply'][:700]}"
         for entry in skaz_diary
     )
