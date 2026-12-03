@@ -11,9 +11,6 @@ load_dotenv()
 TOKEN=os.getenv("TELEGRAM_BOT_TOKEN","").strip()
 API_KEY=os.getenv("OPENROUTER_API_KEY","").strip()
 MODEL=os.getenv("OPENROUTER_MODEL","openrouter/free").strip()
-LOCAL_LLM_URL=os.getenv("LOCAL_LLM_URL","http://127.0.0.1:11434/api/chat").strip()
-LOCAL_LLM_MODEL=os.getenv("LOCAL_LLM_MODEL","").strip()
-LOCAL_LLM_TIMEOUT=max(10,int(os.getenv("LOCAL_LLM_TIMEOUT","180")))
 MAX_IMAGE_BYTES=max(1024*1024,int(os.getenv("MAX_IMAGE_BYTES",str(8*1024*1024))))
 ANALYZE_EVERY=max(10,int(os.getenv("ANALYZE_EVERY","30")))
 MAX_CONTEXT=max(30,int(os.getenv("MAX_CONTEXT_MESSAGES","100")))
@@ -184,85 +181,70 @@ def build_openrouter_content(prompt, images=None):
     return parts
 
 
-async def ask_local_ai(system,prompt,temperature=0.7,images=None):
-    """Use a configured local Ollama-compatible model; never downloads a model implicitly."""
-    if not LOCAL_LLM_MODEL:
-        raise RuntimeError("Локальная модель не настроена: задайте LOCAL_LLM_MODEL")
-    payload={"model":LOCAL_LLM_MODEL,"messages":[
-        {"role":"system","content":system},
-        {"role":"user","content":prompt,"images":[__import__("base64").b64encode(x).decode("ascii") for x in (images or [])]}
-    ],"stream":False,"options":{"temperature":temperature}}
-    timeout=aiohttp.ClientTimeout(total=LOCAL_LLM_TIMEOUT,connect=10)
-    async with aiohttp.ClientSession(timeout=timeout) as session:
-        async with session.post(LOCAL_LLM_URL,json=payload) as response:
-            raw=await response.text()
-            if response.status>=400:
-                raise RuntimeError(f"Локальная модель HTTP {response.status}: {raw[:400]}")
-            try:
-                data=json.loads(raw)
-                answer=data["message"]["content"]
-            except (ValueError,KeyError,TypeError):
-                raise RuntimeError("Локальная модель вернула ответ неожиданного формата")
-            if not isinstance(answer,str) or not answer.strip():
-                raise RuntimeError("Локальная модель вернула пустой ответ")
-            return answer.strip()
-
-
 async def ask_ai(system,prompt,temperature=0.7,images=None):
-    """Prefer OpenRouter; fall back to a configured local model on provider/network failures."""
-    remote_error=None
-    if API_KEY:
-        payload={"model":MODEL,"messages":[
-            {"role":"system","content":system},
-            {"role":"user","content":build_openrouter_content(prompt,images)}
-        ],"temperature":temperature,"max_tokens":900}
-        headers={"Authorization":f"Bearer {API_KEY}","Content-Type":"application/json","HTTP-Referer":"https://openrouter.ai/","X-Title":"Slomaniy Skaz Chronicle"}
-        timeout=aiohttp.ClientTimeout(total=90,connect=20)
-        retry_delays=(2,5,12)
-        try:
-            async with aiohttp.ClientSession(timeout=timeout) as session:
-                for attempt in range(len(retry_delays)+1):
+    """Call OpenRouter only. Offline behavior is handled by deterministic bot features."""
+    if not API_KEY:
+        raise RuntimeError("Не задан OPENROUTER_API_KEY")
+    payload={"model":MODEL,"messages":[
+        {"role":"system","content":system},
+        {"role":"user","content":build_openrouter_content(prompt,images)}
+    ],"temperature":temperature,"max_tokens":900}
+    headers={"Authorization":f"Bearer {API_KEY}","Content-Type":"application/json","HTTP-Referer":"https://openrouter.ai/","X-Title":"Slomaniy Skaz Chronicle"}
+    timeout=aiohttp.ClientTimeout(total=90,connect=20)
+    retry_delays=(2,5,12)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        for attempt in range(len(retry_delays)+1):
+            try:
+                async with session.post("https://openrouter.ai/api/v1/chat/completions",json=payload,headers=headers) as response:
+                    raw=await response.text()
                     try:
-                        async with session.post("https://openrouter.ai/api/v1/chat/completions",json=payload,headers=headers) as response:
-                            raw=await response.text()
-                            try:
-                                data=json.loads(raw) if raw else {}
-                            except ValueError:
-                                data={}
-                            if response.status==429 or response.status>=500:
-                                if attempt<len(retry_delays):
-                                    retry_after=response.headers.get("Retry-After")
-                                    try: delay=min(30,max(1,float(retry_after))) if retry_after else retry_delays[attempt]
-                                    except ValueError: delay=retry_delays[attempt]
-                                    log.warning("OpenRouter temporary HTTP %s; retry %s",response.status,attempt+1)
-                                    await asyncio.sleep(delay)
-                                    continue
-                            if response.status>=400:
-                                detail=data.get("error",raw[:500]) if isinstance(data,dict) else raw[:500]
-                                raise RuntimeError(f"OpenRouter HTTP {response.status}: {detail}")
-                            try:
-                                answer=data["choices"][0]["message"]["content"]
-                            except (KeyError,IndexError,TypeError):
-                                raise RuntimeError("OpenRouter вернул ответ неожиданного формата")
-                            if not isinstance(answer,str) or not answer.strip():
-                                raise RuntimeError("OpenRouter вернул пустой ответ")
-                            return answer.strip()
-                    except (aiohttp.ClientError, asyncio.TimeoutError):
-                        if attempt>=len(retry_delays):
-                            raise
-                        log.warning("OpenRouter network/timeout error; retry %s",attempt+1)
-                        await asyncio.sleep(retry_delays[attempt])
-        except Exception as exc:
-            remote_error=exc
-            log.warning("OpenRouter недоступен; пробую локальную модель: %s",exc)
-    else:
-        remote_error=RuntimeError("Не задан OPENROUTER_API_KEY")
-    if LOCAL_LLM_MODEL:
-        try:
-            return await ask_local_ai(system,prompt,temperature,images)
-        except Exception as local_error:
-            raise RuntimeError(f"OpenRouter: {remote_error}; локальная модель: {local_error}") from local_error
-    raise RuntimeError(f"{remote_error}. Локальный резерв не настроен (LOCAL_LLM_MODEL пуст).")
+                        data=json.loads(raw) if raw else {}
+                    except ValueError:
+                        data={}
+                    if response.status==429 or response.status>=500:
+                        if attempt<len(retry_delays):
+                            retry_after=response.headers.get("Retry-After")
+                            try: delay=min(30,max(1,float(retry_after))) if retry_after else retry_delays[attempt]
+                            except ValueError: delay=retry_delays[attempt]
+                            log.warning("OpenRouter temporary HTTP %s; retry %s",response.status,attempt+1)
+                            await asyncio.sleep(delay)
+                            continue
+                    if response.status>=400:
+                        detail=data.get("error",raw[:500]) if isinstance(data,dict) else raw[:500]
+                        raise RuntimeError(f"OpenRouter HTTP {response.status}: {detail}")
+                    try:
+                        answer=data["choices"][0]["message"]["content"]
+                    except (KeyError,IndexError,TypeError):
+                        raise RuntimeError("OpenRouter вернул ответ неожиданного формата")
+                    if not isinstance(answer,str) or not answer.strip():
+                        raise RuntimeError("OpenRouter вернул пустой ответ")
+                    return answer.strip()
+            except (aiohttp.ClientError, asyncio.TimeoutError):
+                if attempt>=len(retry_delays):
+                    raise
+                log.warning("OpenRouter network/timeout error; retry %s",attempt+1)
+                await asyncio.sleep(retry_delays[attempt])
+    raise RuntimeError("OpenRouter недоступен после повторных попыток.")
+
+
+def ordinary_fallback(chat_id, content, has_image=False):
+    """Useful deterministic behavior when no AI provider is available."""
+    if has_image:
+        return ("Фото получил, но сейчас ИИ-сервис недоступен, поэтому я не могу "
+                "распознать его содержимое. Команды, хроника и поиск по текстовому архиву продолжают работать.")
+    query=re.sub(r"@\\w+"," ",content or "").strip()
+    matches=search_messages(chat_id,query,limit=3) if is_enabled(chat_id) and len(query)>=3 else []
+    if matches:
+        lines=["ИИ сейчас недоступен. Нашёл похожие записи в архиве:"]
+        for item in matches:
+            date=item.get("created_at") or "дата неизвестна"
+            lines.append(f"• {item['display_name']} ({date}): {item['message'][:220]}")
+        return "\\n".join(lines)
+    return ("Сейчас я работаю в обычном режиме без ИИ. Могу показать хронику (/lore), "
+            "портрет (/portrait), статистику (/stats), память (/memory) или помочь найти "
+            "старые сообщения по ключевым словам, если летопись включена.")
+
+
 
 def split_telegram_message(text,limit=3900):
     """Split long replies without cutting words or Markdown paragraphs when possible."""
@@ -404,8 +386,10 @@ async def respond(update,context):
         answer=await ask_ai(LORE_STYLE,prompt,images=image_bytes or None)
         for part in split_telegram_message(answer): await msg.reply_text(part)
     except Exception:
-        log.exception("reply failed")
-        await msg.reply_text("Похоже, в междумирье сейчас помехи. Попробуй позвать меня ещё раз позже.")
+        log.exception("AI reply failed; using ordinary bot mode")
+        answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes))
+        for part in split_telegram_message(answer):
+            await msg.reply_text(part)
 
 analysis_locks={}
 analysis_tasks={}
