@@ -63,3 +63,13 @@ def test_importer_filters_common_passwords_and_verification_codes():
     ]}
     rows = parse_export(data)
     assert [row["telegram_message_id"] for row in rows] == [5]
+
+
+
+def test_media_only_export_entries_are_preserved_as_markers():
+    rows = parse_export({"messages": [
+        {"id": 21, "type": "message", "media_type": "voice_message",
+         "from": "Путник", "from_id": "user21"},
+    ]})
+    assert len(rows) == 1
+    assert rows[0]["message"] == "[медиа: voice_message]"
