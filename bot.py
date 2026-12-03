@@ -232,18 +232,18 @@ def message_content(message):
     """Return text/captions plus safe media markers; never store media payloads or private metadata."""
     content = (message.text or message.caption or "").strip()
     kinds = (
-        ("photo", bool(message.photo)),
-        ("video", bool(message.video)),
-        ("voice message", bool(message.voice)),
-        ("audio", bool(message.audio)),
-        ("document", bool(message.document)),
-        ("sticker", bool(message.sticker)),
-        ("GIF", bool(message.animation)),
-        ("video note", bool(message.video_note)),
-        ("contact", bool(message.contact)),
-        ("location", bool(message.location)),
-        ("poll", bool(message.poll)),
-        ("dice", bool(message.dice)),
+        ("photo", bool(getattr(message, "photo", None))),
+        ("video", bool(getattr(message, "video", None))),
+        ("voice message", bool(getattr(message, "voice", None))),
+        ("audio", bool(getattr(message, "audio", None))),
+        ("document", bool(getattr(message, "document", None))),
+        ("sticker", bool(getattr(message, "sticker", None))),
+        ("GIF", bool(getattr(message, "animation", None))),
+        ("video note", bool(getattr(message, "video_note", None))),
+        ("contact", bool(getattr(message, "contact", None))),
+        ("location", bool(getattr(message, "location", None))),
+        ("poll", bool(getattr(message, "poll", None))),
+        ("dice", bool(getattr(message, "dice", None))),
     )
     media = next((label for label, present in kinds if present), None)
     if media and content:
