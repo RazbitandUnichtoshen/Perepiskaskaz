@@ -773,6 +773,19 @@ def register_private_contact(chat_id, created_at):
         )
 
 
+def set_private_contact_enabled(chat_id, enabled, created_at=None):
+    """Allow or suppress proactive private messages without disabling replies."""
+    with connect() as c:
+        c.execute(
+            "INSERT INTO private_contacts(chat_id,enabled,last_user_at,last_sent_at) "
+            "VALUES(?,?,?,NULL) "
+            "ON CONFLICT(chat_id) DO UPDATE SET enabled=excluded.enabled, "
+            "last_user_at=CASE WHEN excluded.last_user_at='' THEN private_contacts.last_user_at "
+            "ELSE excluded.last_user_at END",
+            (chat_id, int(bool(enabled)), created_at or ""),
+        )
+
+
 def get_private_contacts():
     with connect() as c:
         return [dict(row) for row in c.execute(
