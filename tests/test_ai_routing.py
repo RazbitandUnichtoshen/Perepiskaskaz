@@ -58,7 +58,7 @@ def test_ordinary_fallback_does_not_return_current_message_as_archive_hit(monkey
     ])
     answer = bot.ordinary_fallback(-100, "где находится дверь", seed=77)
     assert "Погоди" not in answer
-    assert "Зацепился" in answer or "дорог" in answer or "контекст" in answer
+    assert any(word in answer.lower() for word in ("уточни", "вопрос", "болотистой", "самое важное"))
 
 
 
@@ -70,7 +70,7 @@ def test_ordinary_fallback_can_search_saved_text(monkeypatch):
         {"display_name": "Путник", "created_at": "вчера", "message": "Нашли старую запись"}
     ])
     answer = bot.ordinary_fallback(-100, "@chronicle где артефакт")
-    assert "Нашёл похожие записи" in answer
+    assert "кажется, мы уже касались" in answer
     assert "Нашли старую запись" in answer
 
 
