@@ -32,7 +32,7 @@ def get_skaz_project_log(slug=None,limit=12):
   q+=" ORDER BY day_index DESC,id DESC LIMIT ?";args.append(max(1,min(int(limit),50)))
   return [dict(x) for x in c.execute(q,args).fetchall()]
 def advance_skaz_projects(day_index,adventure,snapshot,created_at):
- day=int(day_index);ensure_skaz_projects(day,created_at);active=get_skaz_projects("active",20)
+ day=int(day_index);ensure_skaz_projects(day,created_at);active=[p for p in get_skaz_projects("active",20) if int(p["start_day"])<=day]
  if not active:return []
  kind=(adventure or {}).get("kind","errand");chance=12 if kind in ("quiet","rest") else 38
  if _pick(day,"progress-chance",100)>=chance:return []

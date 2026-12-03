@@ -33,3 +33,11 @@ def test_projects_are_visible_in_context_and_report(tmp_path,monkeypatch):
  assert "ДОЛГОСРОЧНЫЕ ЛИЧНЫЕ ДЕЛА" in skaz_projects.format_projects_context()
  assert "этап 1 из 5" in skaz_projects.format_projects_context()
  assert "Что у меня сейчас на уме" in skaz_projects.format_projects_report()
+
+def test_projects_do_not_progress_before_their_start_day(tmp_path,monkeypatch):
+ setup_db(tmp_path,monkeypatch);import skaz_projects
+ monkeypatch.setattr(skaz_projects,"_pick",lambda *a:0)
+ skaz_projects.ensure_skaz_projects(12,"upgrade-day")
+ assert skaz_projects.advance_skaz_projects(11,{"kind":"work"},{"location":"Кагалот"},"old-day")==[]
+ project=next(p for p in skaz_projects.get_skaz_projects() if p["slug"]=="amulet_study")
+ assert project["progress"]==0 and project["start_day"]==12
