@@ -141,4 +141,4 @@ def test_mara_context_preserves_canon_boundaries():
         "initiatives": [],
     })
     assert "канонический персонаж" in context
-    assert "не придумывай ей биографию" in context
+    assert "Не придумывай ей биографию" in context

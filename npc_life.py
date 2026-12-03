@@ -103,8 +103,7 @@ def daily_npc_life(snapshot, created_at=None):
             item for item in relationships
             if item["last_day"] < day
             and item["npc_id"] in NPCS
-            and (not NPCS[item["npc_id"]].get("canonical")
-                 or snapshot.get("region") == "Кагалот")
+            and not NPCS[item["npc_id"]].get("canonical")
         ]
         if eligible:
             selected = eligible[_pick(day, "initiative-npc", len(eligible))]
