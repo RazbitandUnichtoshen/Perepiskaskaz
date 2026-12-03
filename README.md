@@ -44,8 +44,9 @@ python bot.py
 
 ```bash
 pkg update && pkg upgrade -y
-pkg install python git tmux nano -y
-git clone https://github.com/RazbitandUnichtoshen/Perepiskaskaz.git
+pkg install python git tmux nano gh -y
+gh auth login
+gh repo clone RazbitandUnichtoshen/Perepiskaskaz
 cd Perepiskaskaz
 python -m venv .venv
 source .venv/bin/activate
