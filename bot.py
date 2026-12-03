@@ -1174,6 +1174,7 @@ async def private_initiative_loop(app):
                 world_context=format_world_context(snapshot)
                 adventure_context=format_adventure_context(living_state["adventure"])
                 npc_context=format_npc_context(living_state["npc_life"])
+                project_context=format_projects_context(living_state.get("projects"), living_state.get("project_log"))
                 diary=get_skaz_diary(contact["chat_id"],limit=5)
                 diary_text="\\n".join(x.get("reply","")[:500] for x in diary) or "Личная летопись пока пуста."
                 preferred_name=get_preferred_name(contact["chat_id"])
@@ -1189,6 +1190,7 @@ async def private_initiative_loop(app):
                     f"ТЕКУЩЕЕ СОСТОЯНИЕ МИРА:\\n{world_context}\\n\\n"
                     f"ТВОЯ ПОВСЕДНЕВНАЯ ЖИЗНЬ СЕГОДНЯ:\\n{adventure_context}\\n\\n"
                     f"ТВОИ ЗНАКОМЫЕ И ИХ ДЕЛА:\\n{npc_context}\\n\\n"
+                    f"ТВОИ ДОЛГИЕ ДЕЛА И ПОСЛЕДНИЕ ПОДВИЖКИ:\\n{project_context}\\n\\n"
                     f"НЕДАВНИЕ ЗАПИСИ ТВОЕЙ ЛЕТОПИСИ:\\n{diary_text}"
                 )
                 answer=await ask_ai(build_skaz_system_prompt(),prompt)
