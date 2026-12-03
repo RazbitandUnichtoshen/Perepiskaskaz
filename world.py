@@ -1,144 +1,164 @@
-"""Persistent, explicitly non-canonical day-to-day simulation for Telegram Skaz."""
+"""Living, persistent bot-only world simulation for Telegram Skaz.
+
+Geography and events in this module are a separate roleplay layer. They are
+not additions to the canon of the Slomany Skaz books.
+"""
 import hashlib
-import random
 from datetime import datetime, timezone
 
 from storage import get_skaz_world_state, save_skaz_world_state
 
-# The season names are present in the book reference notes. Their exact lengths,
-# ordering mechanics and year numbering below belong only to the bot simulation.
 SEASONS = ("Распев", "Недожарье", "Осыпь", "Молчанка", "Пустые дни")
 DAYS_PER_SEASON = 30
 DAYS_PER_YEAR = DAYS_PER_SEASON * len(SEASONS)
 
 WEATHER = (
-    "мелкий колючий дождь",
-    "низкие серые тучи и сырой ветер",
-    "короткие просветы солнца между облаками",
-    "густой утренний туман, к полудню редеющий",
-    "порывистый ветер и морось",
-    "серый снег, который тает на тёмном камне",
-    "необычно тихое, почти неподвижное небо",
-    "дождь, который к вечеру становится сильнее",
+    "мелкий колючий дождь", "низкие серые тучи и сырой ветер",
+    "короткие просветы солнца между облаками", "густой утренний туман",
+    "порывистый ветер и морось", "серый снег, тающий на тёмном камне",
+    "необычно тихое, неподвижное небо", "дождь, усиливающийся к вечеру",
+    "сухой ветер с запахом пыли", "редкое ясное небо после долгой сырости",
 )
 
-EVENTS = (
-    "У Соляного ряда торговцы с утра спорят из-за пропавшего мешка соли.",
-    "На улице Скорняков кто-то оставил у порога пустой сундук; никто не признаётся, чей он.",
-    "В Квартале Охотников рано развесили новые шкуры, и весь переулок пахнет дымом.",
-    "У «Пинты» ищут потерявшегося серого кота. Сказ считает, что тот просто умнее хозяина.",
-    "На Малой Скобяной лавочник выставил старые вещи со странными ценниками.",
-    "В Нижнем крае дети рисуют мелом на стенах и спорят, кто нарисовал самый смешной знак.",
-    "У колодца на рынке разошёлся слух о телеге, которая якобы приехала без возницы.",
-    "Сегодня в городе непривычно мало криков торговцев; Сказу это кажется подозрительным.",
+# All locations below are roleplay geography, not assertions about book canon.
+LOCATIONS = (
+    {"name": "комната Сказа в Нижнем крае", "region": "Кагалот", "kind": "home", "nearby": "Соляной ряд, улица Скорняков, Нижний край"},
+    {"name": "Соляной ряд", "region": "Кагалот", "kind": "market", "nearby": "Нижний край, Малая Скобяная"},
+    {"name": "улица Скорняков", "region": "Кагалот", "kind": "street", "nearby": "Квартал Охотников, Соляной ряд"},
+    {"name": "Квартал Охотников", "region": "Кагалот", "kind": "district", "nearby": "улица Скорняков, городские ворота"},
+    {"name": "таверна «Пинта»", "region": "Кагалот", "kind": "tavern", "nearby": "Малая Скобяная, Нижний край"},
+    {"name": "Малая Скобяная", "region": "Кагалот", "kind": "market", "nearby": "Соляной ряд, «Пинта»"},
+    {"name": "Соляные ворота", "region": "окрестности Кагалота", "kind": "road", "nearby": "Кагалот, Серый тракт"},
+    {"name": "Серый тракт", "region": "за Кагалотом", "kind": "road", "nearby": "Соляные ворота, Долгий Брод"},
+    {"name": "Долгий Брод", "region": "за Кагалотом", "kind": "village", "nearby": "Серый тракт, Ветряные холмы"},
+    {"name": "Ветряные холмы", "region": "за Кагалотом", "kind": "wilds", "nearby": "Долгий Брод, Лес колокольцев"},
+    {"name": "Лес колокольцев", "region": "за Кагалотом", "kind": "forest", "nearby": "Ветряные холмы, старая почтовая дорога"},
+    {"name": "старая почтовая дорога", "region": "за Кагалотом", "kind": "road", "nearby": "Лес колокольцев, Мерев"},
+    {"name": "Мерев", "region": "дальние земли", "kind": "city", "nearby": "старая почтовая дорога, Тихая Заводь"},
+    {"name": "Тихая Заводь", "region": "дальние земли", "kind": "port", "nearby": "Мерев, речные поселения"},
+    {"name": "развалины Счётной башни", "region": "дальние земли", "kind": "ruins", "nearby": "старый тракт, Мерев"},
 )
 
 RESIDENTS = (
-    "Рем — переплётчик с лавкой у Нижнего края; ворчит, когда Сказ трогает бумагу мокрыми лапами.",
-    "Тирса — торговка горячим настоем неподалёку от Соляного ряда; знает городские слухи, но часто приукрашивает их.",
-    "Вель — ночной сторож возле складов; разговаривает мало, зато замечает, кто возвращается слишком поздно.",
+    "Рем — переплётчик у Нижнего края; ворчит, когда Сказ трогает бумагу мокрыми лапами.",
+    "Тирса — торговка горячим настоем у Соляного ряда; знает слухи, но приукрашивает их.",
+    "Вель — ночной сторож возле складов; мало говорит и замечает поздних прохожих.",
+    "Лиор — возчик с Серого тракта; меняет новости на горячую еду и не любит спешить.",
+    "Мара — хозяйка постоялого двора в Долгом Броде; помнит лица лучше имён.",
+    "Эннек — лодочник из Тихой Заводи; утверждает, что река иногда приносит вещи раньше людей.",
 )
 
-PLACES = (
-    "комната под крышей в Нижнем крае",
-    "Соляной ряд",
-    "улица Скорняков",
-    "Квартал Охотников",
-    "таверна «Пинта»",
-    "Малая Скобяная",
+LOCAL_EVENTS = (
+    "на рынке спорят из-за товара, который никто не помнит, чтобы заказывал",
+    "у ворот ищут возницу, оставившего телегу и исчезнувшего без следа",
+    "в трактире путешественник продаёт карту, на которой дороги меняются местами",
+    "ремесленники обсуждают необычный заказ, но никто не хочет называть заказчика",
+    "после ночного ветра на мостовой появились незнакомые следы",
+    "у переправы задержали телегу с пустыми клетками и мокрой соломой",
+    "в одном из дворов весь день играет музыка, хотя окна заколочены",
+    "на постоялом дворе спорят, кто первым видел огни на дальнем холме",
+    "торговец ищет пропавшую связку ключей и подозревает собственную память",
+    "у старой дороги кто-то развесил новые указатели, ведущие в разные стороны",
+    "в городе неожиданно подешевела соль, и торговцы явно этим недовольны",
+    "на пристани разгружают ящики без опознавательных знаков",
 )
 
+WORLD_NEWS = (
+    {"place": "Долгий Брод", "event": "в Долгом Броде закрыли старую переправу: вода подмыла одну из опор", "source": "возчик, ночевавший в «Пинте»", "confidence": "похоже на правду, но Сказ сам не проверял"},
+    {"place": "Мерев", "event": "в Мереве несколько дней ищут мастера, который не вернулся из поездки за город", "source": "письмо, которое обсуждали на постоялом дворе", "confidence": "пока только чужие слова"},
+    {"place": "Тихая Заводь", "event": "в Тихой Заводи задержали речной караван из-за странного груза без владельца", "source": "лодочник с нижнего течения", "confidence": "слух; подробности расходятся"},
+    {"place": "Лес колокольцев", "event": "у Леса колокольцев путники слышали звон там, где давно нет поселений", "source": "двое дорожных торговцев", "confidence": "непроверенный рассказ"},
+    {"place": "Соляные ворота", "event": "у Соляных ворот усилили досмотр телег после нескольких пропаж груза", "source": "разговор возчиков", "confidence": "вероятно, но причины неизвестны"},
+    {"place": "Ветряные холмы", "event": "в Ветряных холмах пастухи временно перегнали стада ниже из-за резкой перемены погоды", "source": "путник из Долгого Брода", "confidence": "обычная дорожная новость"},
+)
 
 def _aware(value):
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
     return value.astimezone(timezone.utc)
 
-
-def _stable_index(seed, day_index, label, size):
-    digest = hashlib.sha256(f"{seed}:{day_index}:{label}".encode("utf-8")).digest()
+def _index(seed, label, size):
+    digest = hashlib.sha256(f"{seed}:{label}".encode("utf-8")).digest()
     return int.from_bytes(digest[:8], "big") % size
-
 
 def _ensure_anchor(now):
     state = get_skaz_world_state()
     if state and state.get("anchor_utc"):
         return state
-    state = {
-        "anchor_utc": _aware(now).isoformat(),
-        "seed": "skaz-kagalot-world-v1",
-        "calendar_note": "Календарная механика ботовая, не книжный канон.",
-    }
+    state = {"anchor_utc": _aware(now).isoformat(), "seed": "skaz-living-world-v2",
+             "calendar_note": "Календарная механика ботовая, не книжный канон."}
     save_skaz_world_state(state, _aware(now).isoformat())
     return state
 
-
 def world_snapshot(now=None):
-    """Return a reproducible Kagalot day; one simulated day passes per real 24 hours."""
+    """Return a stable day state; location is not tied to a fixed hourly timetable."""
     now = _aware(now or datetime.now(timezone.utc))
     state = _ensure_anchor(now)
     try:
         anchor = _aware(datetime.fromisoformat(state["anchor_utc"]))
     except (KeyError, TypeError, ValueError):
-        state = {
-            "anchor_utc": now.isoformat(),
-            "seed": "skaz-kagalot-world-v1",
-            "calendar_note": "Календарная механика ботовая, не книжный канон.",
-        }
+        state = {"anchor_utc": now.isoformat(), "seed": "skaz-living-world-v2",
+                 "calendar_note": "Календарная механика ботовая, не книжный канон."}
         save_skaz_world_state(state, now.isoformat())
         anchor = now
     elapsed = max(0, int((now - anchor).total_seconds()))
-    day_index, seconds_in_day = divmod(elapsed, 86400)
+    day_index, seconds = divmod(elapsed, 86400)
     year = day_index // DAYS_PER_YEAR + 1
     day_of_year = day_index % DAYS_PER_YEAR
     season_index = day_of_year // DAYS_PER_SEASON
     day_of_season = day_of_year % DAYS_PER_SEASON + 1
-    hour = seconds_in_day // 3600
-    minute = (seconds_in_day % 3600) // 60
-
-    if hour < 6 or hour >= 23:
-        location = PLACES[0]
-    elif hour < 10:
-        location = PLACES[1]
-    elif hour < 14:
-        location = PLACES[2]
-    elif hour < 18:
-        location = PLACES[3]
-    elif hour < 22:
-        location = PLACES[4]
+    seed = state.get("seed", "skaz-living-world-v2")
+    # A varied route, with a home day now and then; no clock-based daily timetable.
+    roll = _index(seed, f"where:{day_index}", 100)
+    if roll < 24:
+        pool = [0, 1, 2, 3, 4, 5]
+    elif roll < 49:
+        pool = [6, 7, 8, 9, 10, 11]
+    elif roll < 64:
+        pool = [12, 13, 14]
     else:
-        location = PLACES[5]
-
-    seed = state.get("seed", "skaz-kagalot-world-v1")
-    season = SEASONS[season_index]
-    weather = WEATHER[_stable_index(seed, day_index, "weather", len(WEATHER))]
-    event = EVENTS[_stable_index(seed, day_index, "event", len(EVENTS))]
-    resident = RESIDENTS[_stable_index(seed, day_index, "resident", len(RESIDENTS))]
+        pool = list(range(len(LOCATIONS)))
+    location = LOCATIONS[pool[_index(seed, f"place:{day_index}", len(pool))]]
+    hour, minute = divmod(seconds // 60, 60)
+    weather = WEATHER[_index(seed, f"weather:{day_index}", len(WEATHER))]
+    event = LOCAL_EVENTS[_index(seed, f"event:{day_index}", len(LOCAL_EVENTS))]
+    resident = RESIDENTS[_index(seed, f"resident:{day_index}", len(RESIDENTS))]
+    news = WORLD_NEWS[_index(seed, f"news:{day_index // 2}", len(WORLD_NEWS))]
+    # A rumour reaches Skaz only through a plausible source, never as omniscience.
+    hears_news = _index(seed, f"hears:{day_index}", 100) < 62
+    news_known = dict(news) if hears_news else None
     return {
-        "day_index": day_index,
-        "year": year,
-        "season": season,
-        "day_of_season": day_of_season,
-        "time": f"{hour:02d}:{minute:02d}",
-        "location": location,
-        "weather": weather,
-        "event": event,
-        "resident": resident,
+        "day_index": day_index, "year": year, "season": SEASONS[season_index],
+        "day_of_season": day_of_season, "time": f"{hour:02d}:{minute:02d}",
+        "location": location["name"], "region": location["region"],
+        "nearby": location["nearby"], "weather": weather, "event": event,
+        "resident": resident, "news": news_known,
         "calendar_note": state.get("calendar_note", "Календарная механика ботовая, не книжный канон."),
     }
 
-
 def format_world_context(snapshot=None):
     s = snapshot or world_snapshot()
-    return (
-        "ТЕКУЩЕЕ СОСТОЯНИЕ МИРА СКАЗА (постоянная симуляция, не книжный канон):\n"
-        f"Место Сказа сейчас: {s['location']}.\n"
-        f"Местная дата: год {s['year']}, {s['season']}, день {s['day_of_season']}. "
-        f"Время: {s['time']}.\n"
-        f"Погода в Кагалоте: {s['weather']}. Это вымышленная погода мира Сказа, не прогноз для реального города.\n"
-        f"Сегодняшнее событие: {s['event']}\n"
-        f"Из знакомых Сказа сегодня может встретиться: {s['resident']}\n"
-        "Названия сезонов взяты из справочных заметок к книгам, но год, порядок, длина сезонов, "
-        "точная дата, часы, погода, расписание и все перечисленные ежедневные события/местные жители "
-        "относятся только к отдельной линии Telegram-Сказа. Не выдавай их за канон книг."
+    text = (
+        "ЖИВОЙ МИР TELEGRAM-СКАЗА (отдельная ботовая линия, не книжный канон):\n"
+        f"Местная дата: год {s['year']}, {s['season']}, день {s['day_of_season']}; время {s['time']}.\n"
+        f"Сказ сейчас находится: {s['location']} — {s['region']}.\n"
+        f"Поблизости: {s['nearby']}.\n"
+        f"Погода здесь: {s['weather']}.\n"
+        f"Местное происшествие: {s['event']}.\n"
+        f"Знакомый, которого он может знать или встретить: {s['resident']}\n"
     )
+    if s.get("news"):
+        n = s["news"]
+        text += (f"НОВОСТЬ, ДОШЕДШАЯ ДО СКАЗА: {n['event']}. "
+                 f"Источник: {n['source']}. Надёжность: {n['confidence']}. "
+                 "Это услышанная новость, не личное наблюдение; не утверждай, что Сказ знает больше сказанного.\n")
+    else:
+        text += "Сегодня Сказ пока не услышал достоверных новостей из дальних мест. Не заставляй его знать мировые события без источника.\n"
+    text += (
+        "Мир не подстраивается под вопрос пользователя: у Сказа бывают тихие дни, дела, поездки, "
+        "случайные встречи и периоды, когда он занят или не знает новостей. Не описывай каждый день "
+        "как обязательное приключение. География, календарная механика, погода, местные события и "
+        "новости этого модуля придуманы для Telegram-линии и не являются книжным каноном. "
+        "Не выдавай слух за подтверждённый факт."
+    )
+    return text
