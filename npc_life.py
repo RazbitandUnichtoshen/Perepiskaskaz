@@ -300,6 +300,26 @@ def format_npc_meetings():
     return "\n".join(lines)
 
 
+
+def format_npc_day_report(life):
+    """Summarize today's known acquaintance activity for the /life report."""
+    lines = []
+    encounter = life.get("encounter")
+    if encounter:
+        lines.append(
+            f"Сегодня я пересёкся с {encounter['npc_name']} в «{encounter['location']}»: {encounter['scene']}."
+        )
+    routines = life.get("daily_routines", [])
+    if routines:
+        lines.append("По привычному распорядку знакомые сегодня заняты своим:")
+        for routine in routines[:6]:
+            lines.append(f"• {routine['npc_name']}: {routine['activity']} — обычно в месте «{routine['place']}».")
+        lines.append("Это их обычные дела, а не утверждение, что я лично видел каждого сегодня.")
+    elif not encounter:
+        lines.append("Сегодня я никого из знакомых не встретил. У каждого, должно быть, свои заботы.")
+    return chr(10).join(lines)
+
+
 def format_npc_context(life):
     lines = [
         "ЗНАКОМСТВА И ОТНОШЕНИЯ СКАЗА (ботная повседневность; не переписывает книжные события):"

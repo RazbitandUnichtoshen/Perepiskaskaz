@@ -464,3 +464,22 @@ def test_daily_npc_life_exposes_routines_for_acquaintances(tmp_path, monkeypatch
     assert state["daily_routines"][0]["npc_id"] == "tirsa"
     assert state["daily_routines"][0]["place"]
     assert state["daily_routines"][0]["activity"]
+
+
+
+def test_life_report_includes_known_acquaintance_routines(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from living_world import advance_living_world, format_life_report
+
+    start = datetime(2026, 12, 3, 10, tzinfo=timezone.utc)
+    world.world_snapshot(start)
+    state = advance_living_world(start)
+    state["npc_life"]["daily_routines"] = [{
+        "npc_id": "rem", "npc_name": "Рем",
+        "activity": "перебирает книги", "place": "переплётная",
+        "day_index": state["snapshot"]["day_index"],
+    }]
+    report = format_life_report(state)
+    assert "По привычному распорядку знакомые сегодня заняты своим" in report
+    assert "Рем: перебирает книги" in report
+    assert "лично видел каждого" in report

@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta, timezone
 
 from adventures import daily_adventure
-from npc_life import daily_npc_life, npc_life_snapshot, format_acquaintances
+from npc_life import daily_npc_life, npc_life_snapshot, format_acquaintances, format_npc_day_report
 from storage import get_skaz_adventure, get_skaz_world_state, save_skaz_world_state
 from world import location_id_for_day, next_location_id, world_snapshot, world_snapshot_for_day
 from skaz_projects import advance_skaz_projects, ensure_skaz_projects, get_skaz_projects, get_skaz_project_log, format_projects_context
@@ -81,6 +81,7 @@ def format_life_report(state=None):
     if recent:
         lines.append("Последние дни:\n" + "\n".join(f"• {item}" for item in recent))
     lines.append(format_acquaintances())
+    lines.append(format_npc_day_report(state.get('npc_life', {})))
     lines.append(format_projects_context(state.get('projects'), state.get('project_log')))
     lines.append("Амулет пока держит окно открытым. Если я пропаду из беседы, это ещё не значит, что в моём мире остановилось время.")
     return "\n\n".join(lines)
