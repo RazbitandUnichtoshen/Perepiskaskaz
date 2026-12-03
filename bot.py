@@ -501,10 +501,10 @@ async def stats_cmd(update,context):
     first=stats.get("first_message") or "—"
     last=stats.get("last_message") or "—"
     await update.effective_message.reply_text(
-        f"Записей: {stats['messages']}\\n"
-        f"Участников: {stats['participants']}\\n"
-        f"Ожидают анализа: {stats['pending']}\\n"
-        f"Первая запись: {first}\\nПоследняя запись: {last}"
+        f"Записей: {stats['messages']}\n"
+        f"Участников: {stats['participants']}\n"
+        f"Ожидают анализа: {stats['pending']}\n"
+        f"Первая запись: {first}\nПоследняя запись: {last}"
     )
 
 
