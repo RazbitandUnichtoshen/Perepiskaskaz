@@ -138,18 +138,44 @@ def import_messages(chat, rows):
     return inserted
 
 
-def search_messages(chat, query, limit=8):
-    """Lightweight local lexical retrieval over imported and newly collected messages."""
+def _search_tokens(value):
+    """Normalize Russian/English query words and discard common filler."""
     import re
-    terms = list(dict.fromkeys(
-        token for token in re.findall(r"[а-яёa-z0-9]{3,}", (query or "").lower())
-    ))[:10]
+    stop = {
+        "это", "как", "что", "где", "когда", "кто", "или", "для", "при",
+        "про", "вот", "так", "там", "тут", "мне", "тебе", "ему", "она",
+        "они", "мы", "вы", "the", "and", "for", "with", "from", "that",
+        "this", "was", "were", "are", "you", "your",
+    }
+    tokens = []
+    for token in re.findall(r"[а-яёa-z0-9]{3,}", (value or "").lower()):
+        if token in stop:
+            continue
+        if re.search(r"[а-яё]", token):
+            for suffix in (
+                "иями", "ями", "ами", "ого", "ему", "ому", "ыми", "ими",
+                "иях", "ать", "ять", "ить", "ешь", "ете", "ишь", "ите",
+                "ов", "ев", "ей", "ам", "ям", "ах", "ях", "ом", "ем",
+                "ой", "ый", "ий", "ая", "яя", "ое", "ее", "ые", "ие",
+                "ую", "юю", "а", "я", "ы", "и", "у", "ю", "е", "о",
+            ):
+                if len(token) > len(suffix) + 2 and token.endswith(suffix):
+                    token = token[:-len(suffix)]
+                    break
+        if len(token) >= 3:
+            tokens.append(token)
+    return list(dict.fromkeys(tokens))[:10]
+
+
+def search_messages(chat, query, limit=8):
+    """Retrieve locally matching messages without sending the archive to an AI API."""
+    terms = _search_tokens(query)
     if not terms:
         return []
     with connect() as c:
         where = " OR ".join("instr(lower(message),?) > 0" for _ in terms)
         rows = c.execute(
-            f"SELECT * FROM messages WHERE chat_id=? AND ({where}) ORDER BY id DESC LIMIT 1500",
+            f"SELECT * FROM messages WHERE chat_id=? AND ({where}) ORDER BY id DESC LIMIT 2500",
             (chat, *terms),
         ).fetchall()
     ranked = []
