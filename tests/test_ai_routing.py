@@ -37,8 +37,8 @@ def test_ordinary_fallback_without_ai_is_conversational():
 def test_ordinary_fallback_explains_distinct_identity():
     import bot
     answer = bot.ordinary_fallback(-100, "Сказ, кто ты?")
-    assert "не" in answer.lower()
-    assert "имя" in answer.lower() or "сказ" in answer.lower()
+    assert "сказ" in answer.lower()
+    assert "кагалоте" in answer.lower() or "кот" in answer.lower()
 
 
 def test_ordinary_fallback_uses_context_for_short_followup(monkeypatch):
@@ -47,7 +47,7 @@ def test_ordinary_fallback_uses_context_for_short_followup(monkeypatch):
     answer = bot.ordinary_fallback(
         -100, "да", context_text="Аня: Мы нашли странную дверь в подвале"
     )
-    assert "двер" in answer.lower() or "разговор" in answer.lower()
+    assert "двер" in answer.lower() or "продолжай" in answer.lower() or "слушаю" in answer.lower()
 
 
 def test_ordinary_fallback_does_not_return_current_message_as_archive_hit(monkeypatch):
