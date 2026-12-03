@@ -62,7 +62,9 @@ def parse_export(data):
         except (KeyError, TypeError, ValueError):
             continue
         sender = str(item.get("from") or item.get("actor") or "Неизвестный участник")
-        created = str(item.get("date") or datetime.now(timezone.utc).isoformat())
+        created = str(item.get("date") or item.get("date_unixtime") or "")
+        if created.isdigit():
+            created = datetime.fromtimestamp(int(created), timezone.utc).isoformat()
         parsed.append({
             "telegram_message_id": message_id,
             "user_id": _user_id(item.get("from_id"), sender),
@@ -79,6 +81,7 @@ def main():
     parser.add_argument("json_file", type=Path, help="result.json из экспорта одного группового чата")
     parser.add_argument("--chat-id", type=int, required=True, help="ID группы в Telegram Bot API (обычно начинается с -100)")
     parser.add_argument("--confirm-consent", action="store_true", help="подтвердить согласие участников на импорт старой истории")
+    parser.add_argument("--expected-chat-name", help="дополнительная проверка названия экспортированной группы")
     parser.add_argument("--dry-run", action="store_true", help="только посчитать сообщения, не записывать в SQLite")
     args = parser.parse_args()
 
@@ -88,13 +91,22 @@ def main():
         parser.error(f"Файл не найден: {args.json_file}")
     data = json.loads(args.json_file.read_text(encoding="utf-8"))
     rows = parse_export(data)
+    export_name = str(data.get("name") or "")
+    if args.expected_chat_name and export_name.casefold() != args.expected_chat_name.casefold():
+        parser.error(
+            f"Название экспорта не совпадает: ожидалось {args.expected_chat_name!r}, "
+            f"в файле {export_name!r}. База не изменена."
+        )
     if args.dry_run:
-        print(f"Готово к импорту: {len(rows)} сообщений. База не изменена.")
+        authors = len({row["user_id"] for row in rows})
+        print(f"Экспорт: {export_name or 'название не указано'}")
+        print(f"Готово к импорту: {len(rows)} текстовых сообщений от {authors} отправителей. База не изменена.")
         return
     init_db()
     if not is_enabled(args.chat_id):
         parser.error("Сначала включите летопись в нужной группе командой /enable.")
     count = import_messages(args.chat_id, rows)
+    print(f"Экспорт: {export_name or 'название не указано'}")
     print(f"Импорт завершён: добавлено {count} новых сообщений; дубликаты пропущены.")
     print(f"База: {DB}")
 
