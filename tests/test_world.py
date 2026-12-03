@@ -72,3 +72,13 @@ def test_location_persists_and_moves_only_along_connected_route(tmp_path, monkey
     state = storage.get_skaz_world_state()
     assert state["location_day"] == 44
     assert state["route_history"]
+
+
+def test_skaz_home_is_a_permanent_attic_in_nizhny_krai(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "world-attic.db")
+    storage.init_db()
+    start = datetime(2026, 12, 3, 10, 0, tzinfo=timezone.utc)
+    snap = world.world_snapshot(start)
+    assert world.LOCATIONS[0]["kind"] == "home"
+    assert world.LOCATIONS[0]["name"] == "чердак старого дома в Нижнем крае"
+    assert snap["location"] == "чердак старого дома в Нижнем крае"

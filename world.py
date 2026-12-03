@@ -22,7 +22,7 @@ WEATHER = (
 
 # All locations below are roleplay geography, not assertions about book canon.
 LOCATIONS = (
-    {"name": "комната Сказа в Нижнем крае", "region": "Кагалот", "kind": "home", "nearby": "Соляной ряд, улица Скорняков, Нижний край"},
+    {"name": "чердак старого дома в Нижнем крае", "region": "Кагалот", "kind": "home", "nearby": "Соляной ряд, улица Скорняков, Нижний край"},
     {"name": "Соляной ряд", "region": "Кагалот", "kind": "market", "nearby": "Нижний край, Малая Скобяная"},
     {"name": "улица Скорняков", "region": "Кагалот", "kind": "street", "nearby": "Квартал Охотников, Соляной ряд"},
     {"name": "Квартал Охотников", "region": "Кагалот", "kind": "district", "nearby": "улица Скорняков, городские ворота"},
