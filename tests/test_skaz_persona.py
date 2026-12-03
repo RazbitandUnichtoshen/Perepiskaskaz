@@ -39,12 +39,14 @@ def test_skaz_diary_is_persistent_and_separate(tmp_path, monkeypatch):
     assert storage.get_skaz_diary(-1002) == []
 
 
-def test_skaz_diary_keeps_only_recent_bot_entries(tmp_path, monkeypatch):
-    monkeypatch.setattr(storage, "DB", tmp_path / "skaz-limit.db")
+def test_skaz_diary_keeps_all_bot_entries(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "skaz-diary.db")
     storage.init_db()
     for i in range(12):
+        # The legacy limit argument is accepted for compatibility but no longer
+        # truncates the permanent personal chronicle.
         storage.save_skaz_diary(-1001, f"История {i}", f"2026-12-03T12:{i:02d}:00Z", limit=10)
     entries = storage.get_skaz_diary(-1001, limit=30)
-    assert len(entries) == 10
-    assert entries[0]["reply"] == "История 2"
+    assert len(entries) == 12
+    assert entries[0]["reply"] == "История 0"
     assert entries[-1]["reply"] == "История 11"
