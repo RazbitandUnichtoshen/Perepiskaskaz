@@ -94,3 +94,38 @@ def test_successful_analysis_reschedules_messages_that_arrived_late(monkeypatch)
     bot._analysis_finished(chat_id, task)
 
     assert scheduled == [chat_id]
+
+
+def test_relevant_lore_finds_character_relationships(monkeypatch):
+    relationship_index = (
+        "# Карта связей и последовательности событий\n\n"
+        "## Персонажи\n\n"
+        "| Ильвен | эльф | Лесная Тень — сестра Ильвена; "
+        "Полслово; Китан | Канон, Книга 3 |"
+    )
+    monkeypatch.setattr(
+        bot, "LORE_DOCS",
+        [
+            ("08_RELATIONSHIPS_AND_TIMELINE.md", relationship_index),
+            ("other.md", "# Путешествие\n\nКитан идёт по дороге."),
+        ],
+    )
+    result = bot.relevant_lore("Кто сестра Ильвена?")
+    assert "Лесная Тень — сестра Ильвена" in result
+
+
+def test_relevant_lore_prefers_timeline_for_temporal_questions(monkeypatch):
+    timeline = (
+        "# Карта связей и последовательности событий\n\n"
+        "## Хронология\n\nТри года Китана между разрывом и приходом "
+        "в Кагалот остаются открытым вопросом."
+    )
+    monkeypatch.setattr(
+        bot, "LORE_DOCS",
+        [
+            ("08_RELATIONSHIPS_AND_TIMELINE.md", timeline),
+            ("book.md", "# Дорога\n\nКитан шёл по дороге и молчал."),
+        ],
+    )
+    result = bot.relevant_lore("Что происходило с Китаном в те три года?")
+    assert "остаются открытым вопросом" in result
