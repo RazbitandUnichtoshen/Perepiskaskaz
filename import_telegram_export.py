@@ -37,12 +37,13 @@ def _user_id(from_id, sender):
 
 def _looks_like_secret(text):
     patterns = (
-        r"\bsk-or-v1-[A-Za-z0-9_-]{20,}",
+        r"\bsk-[A-Za-z0-9_-]{20,}",
         r"\bgh[pousr]_[A-Za-z0-9]{20,}",
+        r"\b\d{5,12}:[A-Za-z0-9_-]{20,}\b",
         r"\bxox[baprs]-[A-Za-z0-9-]{15,}",
         r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----",
-        r"(?i)\\b(?:password|passwd|пароль|api[_ -]?key|access[_ -]?token)\\s*[:=]\\s*[^\\s,;]+",
-        r"(?i)\\b(?:otp|2fa|код подтверждения|verification code)\\s*[:#=]?\\s*\\d{4,8}\\b",
+        r"(?i)\b(?:password|passwd|пароль|api[_ -]?key|access[_ -]?token)\s*[:=]\s*[^\s,;]+",
+        r"(?i)\b(?:otp|2fa|код подтверждения|verification code)\s*[:#=]?\s*\d{4,8}\b",
         r"\b(?:\d[ -]*?){13,19}\b",
     )
     return any(re.search(pattern, text, re.IGNORECASE) for pattern in patterns)
