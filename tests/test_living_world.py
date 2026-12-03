@@ -116,7 +116,7 @@ def test_mara_is_canonical_and_not_assigned_an_invented_inn(tmp_path, monkeypatc
     assert mara["name"] == "Мара"
     assert "жена Гарта" in mara["role"]
     assert "постоялого двора" not in mara["role"]
-    assert "не установлено" in mara["detail"]
+    assert "не установлены" in mara["detail"]
     assert "mara" not in available_npcs({"region": "за Кагалотом"})
     assert "mara" in available_npcs({"region": "Кагалот"})
 

@@ -506,9 +506,11 @@ def resolve_skaz_npc_event(event_id, status="resolved"):
     if status not in ("resolved","dismissed"):
         raise ValueError("Unsupported NPC event status")
     with connect() as c:
-        c.execute("UPDATE skaz_npc_events SET status=? WHERE id=? AND status='pending'",
-                  (status,int(event_id)))
-        return c.rowcount > 0
+        cursor = c.execute(
+            "UPDATE skaz_npc_events SET status=? WHERE id=? AND status='pending'",
+            (status, int(event_id)),
+        )
+        return cursor.rowcount > 0
 
 
 def get_skaz_npc_relationships():
