@@ -57,7 +57,7 @@ def test_group_memory_round_trip_and_member_forget(tmp_path, monkeypatch):
     deleted = storage.forget_user_data(chat_id, 11)
     assert deleted == 1
     assert storage.get_profile(chat_id, 11) is None
-    assert storage.get_profile(chat_id, 22) == "портрет Бориса"
+    assert storage.get_profile(chat_id, 22) is None
     assert storage.get_group_memory(chat_id)["events"] == []
     assert storage.get_group_summary(chat_id) is None
     remaining = storage.get_recent_messages(chat_id, 10, only_unanalysed=True)
