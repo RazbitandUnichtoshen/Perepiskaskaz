@@ -37,6 +37,35 @@ cp .env.example .env
 python bot.py
 ```
 
+## Запуск на Android через Termux
+
+1. Установите Termux из F-Droid или официального GitHub-релиза Termux. Не используйте устаревшую сборку из Google Play.
+2. В Termux выполните:
+
+```bash
+pkg update && pkg upgrade -y
+pkg install python git tmux nano -y
+git clone https://github.com/RazbitandUnichtoshen/Perepiskaskaz.git
+cd Perepiskaskaz
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+nano .env
+```
+
+3. В файле `.env` заполните `TELEGRAM_BOT_TOKEN` и `OPENROUTER_API_KEY`, сохраните файл и запустите:
+
+```bash
+tmux new -s chronicle
+python bot.py
+```
+
+4. Чтобы оставить процесс в tmux работающим после выхода из окна, нажмите `Ctrl+B`, затем `D`. Вернуться к нему: `tmux attach -t chronicle`. Остановить бота: вернитесь в сессию и нажмите `Ctrl+C`.
+5. В настройках Android разрешите Termux работу в фоне и отключите для него оптимизацию батареи. Для длительной работы можно выполнить `termux-wake-lock`; для освобождения блокировки — `termux-wake-unlock`.
+
+Важно: tmux не защищает процесс от принудительного завершения Android или перезагрузки телефона. После перезапуска устройства бота нужно запустить снова. Файл `.env` остаётся только на телефоне — не отправляйте его в GitHub и никому не пересылайте.
+
 ## Команды
 - /start, /help — справка.
 - /enable — включить сбор новых сообщений (только администратор).
