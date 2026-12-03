@@ -274,7 +274,7 @@ async def respond(update,context):
     group_memory=json.dumps(get_group_memory(chat_id),ensure_ascii=False)[:3500]
     context_text="\n".join(f"{x['display_name']}: {x['message'][:400]}" for x in history[-18:])
     canon=relevant_lore(msg.text+" "+context_text)
-    prompt=f"СПРАВКА ИЗ КНИГ (используй только если относится к вопросу):\n{canon}\n\nХРОНИКА ЭТОЙ ГРУППЫ:\n{group_lore[:1800]}\n\nНЕДАВНИЙ РАЗГОВОР:\n{context_text}\n\nСООБЩЕНИЕ ({display(update.effective_user)}):\n{msg.text}\n\nОтветь по существу. Обычно 1–5 предложений."
+    prompt=f"СПРАВКА ИЗ КНИГ (используй только если относится к вопросу):\n{canon}\n\nХРОНИКА ЭТОЙ ГРУППЫ:\n{group_lore[:1800]}\n\nСТРУКТУРИРОВАННАЯ ПАМЯТЬ ГРУППЫ:\n{group_memory}\n\nНЕДАВНИЙ РАЗГОВОР:\n{context_text}\n\nСООБЩЕНИЕ ({display(update.effective_user)}):\n{msg.text}\n\nОтветь по существу. Обычно 1–5 предложений."
     try:
         answer=await ask_ai(LORE_STYLE,prompt)
         for part in split_telegram_message(answer): await msg.reply_text(part)
