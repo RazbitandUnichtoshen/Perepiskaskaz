@@ -9,6 +9,7 @@ from storage import (
     get_skaz_npc_events,
     get_skaz_npc_promises,
     get_skaz_npc_deeds,
+    get_skaz_npc_debts,
 )
 
 # Original residents belong only to the Telegram side story. Mara is different:
@@ -143,6 +144,14 @@ def format_npc_context(life):
             f"отношение: {item['bond']}; {trust_label} ({trust:+d}); последняя встреча: "
             f"{item.get('last_location') or 'место неизвестно'}."
         )
+        if trust <= -5:
+            lines.append("  Поведение: держит дистанцию, не обязан помогать или поддерживать разговор; примирение требует поступков.")
+        elif trust <= -2:
+            lines.append("  Поведение: помнит неприятное и может отвечать сдержанно; не изображай прежнюю близость.")
+        elif trust >= 5:
+            lines.append("  Поведение: доверяет заметно больше, охотнее делится мелочами и может предложить помощь, но не обязан соглашаться на всё.")
+        elif trust >= 2:
+            lines.append("  Поведение: становится теплее и охотнее поддерживает разговор.")
     if not life.get("relationships"):
         lines.append("У Сказа пока нет устойчивых знакомств.")
 
@@ -170,6 +179,13 @@ def format_npc_context(life):
             "Не выдумывай встречу только ради ответа."
         )
 
+    open_debts = get_skaz_npc_debts("open", limit=20)
+    if open_debts:
+        lines.append("НЕВОЗВРАЩЁННЫЕ ДОЛГИ:")
+        for debt in open_debts:
+            owner = "Сказ должен" if debt["debtor"] == "skaz" else "ему должны"
+            lines.append(f"- №{debt['id']}: {owner} {debt['npc_name']} — {debt['description']}.")
+    
     promises = life.get("promises", [])
     if promises:
         lines.append("ОБЕЩАНИЯ СКАЗА (не считай выполненными до подтверждения):")
@@ -227,6 +243,7 @@ def format_npc_profile(query):
     history = get_skaz_npc_history(npc_id, 12)
     deeds = get_skaz_npc_deeds(npc_id, 8)
     promises = [p for p in get_skaz_npc_promises("open", 30) if p["npc_id"] == npc_id]
+    debts = get_skaz_npc_debts("open", npc_id=npc_id, limit=20)
     pending = [
         event for event in get_skaz_npc_events("pending", 30)
         if event["npc_id"] == npc_id
@@ -257,6 +274,20 @@ def format_npc_profile(query):
         lines.append("Открытые обещания:")
         for promise in promises:
             lines.append(f"• №{promise['id']}: {promise['promise_text']} (/promise_done {promise['id']} или /promise_break {promise['id']})")
+    if debts:
+        lines.append("Невозвращённые долги:")
+        for debt in debts:
+            owner = "Сказ должен" if debt["debtor"] == "skaz" else "ему должны"
+            lines.append(f"• №{debt['id']}: {owner} {debt['npc_name']} — {debt['description']} (/debt_paid {debt['id']})")
+    trust = int(relation.get("trust", 0))
+    if trust <= -5:
+        lines.append("Настроение отношений: сильная обида или недоверие. Одного разговора может быть недостаточно для примирения.")
+    elif trust <= -2:
+        lines.append("Настроение отношений: осторожность; человек может помнить неприятный поступок.")
+    elif trust >= 5:
+        lines.append("Настроение отношений: устойчивое доверие.")
+    elif trust >= 2:
+        lines.append("Настроение отношений: доброжелательность растёт.")
     if deeds:
         lines.append("Последние поступки:")
         for deed in deeds:

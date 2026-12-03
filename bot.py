@@ -465,6 +465,53 @@ async def favor_cmd(update, context):
 async def favor_return_cmd(update, context):
     await _favor_command(update, context, "help_received")
 
+async def debt_cmd(update, context):
+    if len(context.args) < 2:
+        await update.effective_message.reply_text('Формат: /debt Рем [что Сказ должен Рему]. Записывается уже существующий долг.')
+        return
+    await _record_debt(update, context, 'skaz')
+
+async def debt_from_cmd(update, context):
+    if len(context.args) < 2:
+        await update.effective_message.reply_text('Формат: /debt_from Рем [что Рем должен Сказу]. Записывается уже существующий долг.')
+        return
+    await _record_debt(update, context, 'npc')
+
+async def _record_debt(update, context, debtor):
+    query = context.args[0].casefold()
+    matches = [(key, value) for key, value in NPCS.items() if query == key or query in value['name'].casefold()]
+    if len(matches) != 1:
+        await update.effective_message.reply_text('Не нашёл однозначного знакомого. Проверь /people.')
+        return
+    npc_id, npc = matches[0]
+    if npc.get('canonical'):
+        await update.effective_message.reply_text('Не буду записывать выдуманные долги каноническому персонажу.')
+        return
+    debt = create_skaz_npc_debt(npc_id, debtor, ' '.join(context.args[1:]), datetime.now(timezone.utc).isoformat())
+    if not debt:
+        await update.effective_message.reply_text('Сначала нужно хотя бы познакомиться.')
+        return
+    owner = 'Сказ теперь должен' if debtor == 'skaz' else f'{npc["name"]} должен Сказу'
+    await update.effective_message.reply_text(f'Записал: {owner} — {debt["description"]} (долг №{debt["id"]}). Отметить возврат: /debt_paid {debt["id"]}.')
+
+async def debts_cmd(update, context):
+    debts = get_skaz_npc_debts('open', limit=30)
+    if not debts:
+        await update.effective_message.reply_text('Невозвращённых долгов пока нет.')
+        return
+    lines = ['Невозвращённые долги:']
+    for debt in debts:
+        owner = 'Сказ должен' if debt['debtor'] == 'skaz' else f'{debt["npc_name"]} должен Сказу'
+        lines.append(f'• №{debt["id"]}: {owner} — {debt["description"]}')
+    await update.effective_message.reply_text('\n'.join(lines))
+
+async def debt_paid_cmd(update, context):
+    if not context.args or not context.args[0].isdigit():
+        await update.effective_message.reply_text('Формат: /debt_paid НОМЕР')
+        return
+    ok = settle_skaz_npc_debt(int(context.args[0]), datetime.now(timezone.utc).isoformat())
+    await update.effective_message.reply_text('Долг отмечен как возвращённый. Это останется в летописи.' if ok else 'Такого невозвращённого долга нет.')
+
 async def people_done_cmd(update,context):
     if not context.args or not context.args[0].isdigit():
         await update.effective_message.reply_text("Укажи номер незаконченного дела: /people_done 12")
@@ -481,7 +528,7 @@ async def chatid(update,context):
 
 
 async def help_cmd(update,context):
-    await update.effective_message.reply_text("/promise [номер просьбы] [обещание] — принять просьбу\n/promise_done [номер] — отметить выполненное обещание\n/promise_break [номер] — признать невыполненное обещание\n/favor [имя] [описание] — записать оказанную услугу\n/favor_return [имя] [описание] — записать полученную услугу\n/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; чужой доступен админу\n/lore — краткая хроника группы\n/memory — подробная память группы (админ)\n/world — моё местонахождение, погода, местные события и новости из дальних мест\n/people [имя] — история встреч и незаконченные дела\n/people_done [номер] — закрыть завершённое дело\n/chatid — показать ID чата для локального импорта архива\n/stats — статистика архива (админ)\n/analyze — обновить портреты и хронику (админ)\nЗовите меня «Сказ» или отвечайте на мои сообщения — я подключусь к разговору. Архив старой истории можно импортировать локально из Telegram Desktop.")
+    await update.effective_message.reply_text("/debt [имя] [описание] — записать долг Сказа знакомому\n/debt_from [имя] [описание] — записать долг знакомого Сказу\n/debts — список долгов\n/debt_paid [номер] — отметить возвращённый долг\n/promise [номер просьбы] [обещание] — принять просьбу\n/promise_done [номер] — отметить выполненное обещание\n/promise_break [номер] — признать невыполненное обещание\n/favor [имя] [описание] — записать оказанную услугу\n/favor_return [имя] [описание] — записать полученную услугу\n/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; чужой доступен админу\n/lore — краткая хроника группы\n/memory — подробная память группы (админ)\n/world — моё местонахождение, погода, местные события и новости из дальних мест\n/people [имя] — история встреч и незаконченные дела\n/people_done [номер] — закрыть завершённое дело\n/chatid — показать ID чата для локального импорта архива\n/stats — статистика архива (админ)\n/analyze — обновить портреты и хронику (админ)\nЗовите меня «Сказ» или отвечайте на мои сообщения — я подключусь к разговору. Архив старой истории можно импортировать локально из Telegram Desktop.")
 
 async def enable(update,context):
     if not await admin(update):
@@ -888,7 +935,7 @@ def main():
     init_db()
     log.info("Loaded %s lore files",len(LORE_DOCS))
     app=Application.builder().token(TOKEN).build()
-    for name,fn in [("start",start),("help",help_cmd),("world",world_cmd),("people",people_cmd),("people_done",people_done_cmd),("promise",promise_accept_cmd),("promise_done",promise_done_cmd),("promise_break",promise_break_cmd),("favor",favor_cmd),("favor_return",favor_return_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
+    for name,fn in [("start",start),("help",help_cmd),("world",world_cmd),("people",people_cmd),("people_done",people_done_cmd),("promise",promise_accept_cmd),("promise_done",promise_done_cmd),("promise_break",promise_break_cmd),("favor",favor_cmd),("favor_return",favor_return_cmd),("debt",debt_cmd),("debt_from",debt_from_cmd),("debts",debts_cmd),("debt_paid",debt_paid_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
         app.add_handler(CommandHandler(name,fn))
     app.add_handler(MessageHandler(build_message_filter(),on_message))
     app.run_polling(allowed_updates=Update.ALL_TYPES)
