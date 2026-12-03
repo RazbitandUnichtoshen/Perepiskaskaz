@@ -1,0 +1,103 @@
+"""Import a single-chat Telegram Desktop JSON export into the local SQLite archive.
+
+Run only after the group has agreed to historical import. The export stays local;
+this script does not upload it to GitHub or send it to OpenRouter.
+"""
+import argparse
+import hashlib
+import json
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+
+from storage import DB, import_messages, init_db, is_enabled
+
+
+def _text(value):
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, list):
+        parts = []
+        for item in value:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict) and isinstance(item.get("text"), str):
+                parts.append(item["text"])
+        return "".join(parts).strip()
+    return ""
+
+
+def _user_id(from_id, sender):
+    match = re.search(r"(\d+)$", str(from_id or ""))
+    if match:
+        return int(match.group(1))
+    digest = hashlib.sha256(str(sender or "unknown").encode("utf-8")).digest()
+    return int.from_bytes(digest[:8], "big") & 0x7FFFFFFFFFFFFFFF
+
+
+def _looks_like_secret(text):
+    patterns = (
+        r"\bsk-or-v1-[A-Za-z0-9_-]{20,}",
+        r"\bgh[pousr]_[A-Za-z0-9]{20,}",
+        r"\bxox[baprs]-[A-Za-z0-9-]{15,}",
+        r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----",
+        r"\b(?:\d[ -]*?){13,19}\b",
+    )
+    return any(re.search(pattern, text, re.IGNORECASE) for pattern in patterns)
+
+
+def parse_export(data):
+    """Parse Telegram Desktop's single-chat result.json format."""
+    if not isinstance(data, dict) or not isinstance(data.get("messages"), list):
+        raise ValueError("Ожидается JSON-экспорт одного чата Telegram Desktop (result.json).")
+    parsed = []
+    for item in data["messages"]:
+        if not isinstance(item, dict) or item.get("type") != "message":
+            continue
+        content = _text(item.get("text"))
+        if not content or _looks_like_secret(content):
+            continue
+        try:
+            message_id = int(item["id"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        sender = str(item.get("from") or item.get("actor") or "Неизвестный участник")
+        created = str(item.get("date") or datetime.now(timezone.utc).isoformat())
+        parsed.append({
+            "telegram_message_id": message_id,
+            "user_id": _user_id(item.get("from_id"), sender),
+            "display_name": sender[:120],
+            "message": content,
+            "created_at": created,
+        })
+    parsed.sort(key=lambda row: row["telegram_message_id"])
+    return parsed
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Локальный импорт истории Telegram Desktop JSON")
+    parser.add_argument("json_file", type=Path, help="result.json из экспорта одного группового чата")
+    parser.add_argument("--chat-id", type=int, required=True, help="ID группы в Telegram Bot API (обычно начинается с -100)")
+    parser.add_argument("--confirm-consent", action="store_true", help="подтвердить согласие участников на импорт старой истории")
+    parser.add_argument("--dry-run", action="store_true", help="только посчитать сообщения, не записывать в SQLite")
+    args = parser.parse_args()
+
+    if not args.confirm_consent:
+        parser.error("Перед импортом нужно подтвердить согласие участников: --confirm-consent")
+    if not args.json_file.is_file():
+        parser.error(f"Файл не найден: {args.json_file}")
+    data = json.loads(args.json_file.read_text(encoding="utf-8"))
+    rows = parse_export(data)
+    if args.dry_run:
+        print(f"Готово к импорту: {len(rows)} сообщений. База не изменена.")
+        return
+    init_db()
+    if not is_enabled(args.chat_id):
+        parser.error("Сначала включите летопись в нужной группе командой /enable.")
+    count = import_messages(args.chat_id, rows)
+    print(f"Импорт завершён: добавлено {count} новых сообщений; дубликаты пропущены.")
+    print(f"База: {DB}")
+
+
+if __name__ == "__main__":
+    main()
