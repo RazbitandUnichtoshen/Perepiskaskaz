@@ -52,3 +52,36 @@ def test_world_context_marks_bot_only_geography_and_rumours(tmp_path, monkeypatc
     context = world.format_world_context(snap)
     assert "не книжный канон" in context
     assert "Источник:" in context or "пока не услышал" in context
+
+def test_npc_encounters_are_persistent_and_do_not_farm_relationships(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from npc_life import daily_npc_life, NPCS, format_npc_context, format_acquaintances
+    life=None
+    chosen_day=None
+    for day in range(100):
+        candidate=daily_npc_life({"day_index":day,"location":"Соляной ряд"})
+        if candidate["encounter"]:
+            life=candidate; chosen_day=day; break
+    assert life is not None
+    npc_id=life["encounter"]["npc_id"]
+    assert npc_id in NPCS
+    before=next(x["encounters"] for x in life["relationships"] if x["npc_id"]==npc_id)
+    again=daily_npc_life({"day_index":chosen_day,"location":"другое место"})
+    after=next(x["encounters"] for x in again["relationships"] if x["npc_id"]==npc_id)
+    assert before==after
+    assert again["encounter"]["location"]=="Соляной ряд"
+    assert "СЕГОДНЯШНЯЯ ВСТРЕЧА" in format_npc_context(again)
+    assert "С кем Сказ уже знаком" in format_acquaintances()
+
+
+def test_npc_relationship_grows_only_after_distinct_days(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import record_skaz_npc_encounter, get_skaz_npc_relationships, get_skaz_npc_history
+    for day in (2,4,6,8,10):
+        record_skaz_npc_encounter(day,"rem","Рем","Нижний край","Поговорили",f"day-{day}")
+    record_skaz_npc_encounter(10,"rem","Рем","Соляной ряд","Другой текст","replay")
+    relation=get_skaz_npc_relationships()[0]
+    assert relation["encounters"]==5
+    assert relation["bond"]=="приятели"
+    assert len(get_skaz_npc_history("rem",20))==5
+
