@@ -5,6 +5,7 @@ from adventures import daily_adventure
 from npc_life import daily_npc_life, npc_life_snapshot, format_acquaintances
 from storage import get_skaz_adventure, get_skaz_world_state, save_skaz_world_state
 from world import location_id_for_day, next_location_id, world_snapshot, world_snapshot_for_day
+from skaz_projects import advance_skaz_projects, ensure_skaz_projects, get_skaz_projects, get_skaz_project_log, format_projects_context
 
 
 def _utc(value):
@@ -30,6 +31,7 @@ def advance_living_world(now=None):
     last_tick = int(state.get("life_tick_day", -1))
     first_day = max(0, last_tick + 1)
     advanced = 0
+    ensure_skaz_projects(target_day, now.isoformat())
 
     if first_day <= target_day:
         seed = state.get("seed", "skaz-living-world-v2")
@@ -39,6 +41,7 @@ def advance_living_world(now=None):
             event_time = anchor + timedelta(days=day, hours=12)
             daily_adventure(day, now=event_time, snapshot=daily_snapshot)
             daily_npc_life(daily_snapshot, event_time.isoformat())
+            advance_skaz_projects(day, get_skaz_adventure(day), daily_snapshot, event_time.isoformat())
             state = get_skaz_world_state() or state
             state["life_tick_day"] = day
             state["life_tick_at"] = now.isoformat()
@@ -53,6 +56,8 @@ def advance_living_world(now=None):
         "snapshot": current,
         "adventure": adventure,
         "npc_life": npc_life_snapshot(current),
+        "projects": get_skaz_projects(),
+        "project_log": get_skaz_project_log(limit=8),
         "advanced_days": advanced,
     }
 
@@ -76,5 +81,6 @@ def format_life_report(state=None):
     if recent:
         lines.append("Последние дни:\n" + "\n".join(f"• {item}" for item in recent))
     lines.append(format_acquaintances())
+    lines.append(format_projects_context(state.get('projects'), state.get('project_log')))
     lines.append("Амулет пока держит окно открытым. Если я пропаду из беседы, это ещё не значит, что в моём мире остановилось время.")
     return "\n\n".join(lines)

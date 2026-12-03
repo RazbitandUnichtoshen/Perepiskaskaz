@@ -31,6 +31,9 @@ def init_db():
         CREATE TABLE IF NOT EXISTS skaz_diary(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,reply TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_world_state(state_key TEXT PRIMARY KEY,state_json TEXT NOT NULL,updated_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_adventures(day_index INTEGER PRIMARY KEY,event_json TEXT NOT NULL,created_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS skaz_projects(slug TEXT PRIMARY KEY,title TEXT NOT NULL,description TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','completed')),progress INTEGER NOT NULL DEFAULT 0,target INTEGER NOT NULL,start_day INTEGER NOT NULL,last_progress_day INTEGER,completed_day INTEGER,milestone_json TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS idx_skaz_projects_status ON skaz_projects(status,start_day);
+        CREATE TABLE IF NOT EXISTS skaz_project_log(id INTEGER PRIMARY KEY AUTOINCREMENT,project_slug TEXT NOT NULL,day_index INTEGER NOT NULL,event_type TEXT NOT NULL CHECK(event_type IN ('milestone','completed')),description TEXT NOT NULL,created_at TEXT NOT NULL,UNIQUE(project_slug,day_index));
         CREATE TABLE IF NOT EXISTS skaz_shop_wallet(wallet_id TEXT PRIMARY KEY,coins INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_shop_inventory(item_id TEXT PRIMARY KEY,quantity INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS skaz_shop_purchases(id INTEGER PRIMARY KEY AUTOINCREMENT,item_id TEXT NOT NULL,item_name TEXT NOT NULL,quantity INTEGER NOT NULL,unit_price INTEGER NOT NULL,total_price INTEGER NOT NULL,created_at TEXT NOT NULL);
