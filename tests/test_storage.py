@@ -100,3 +100,4 @@ def test_archive_search_normalizes_russian_endings_and_ignores_filler(tmp_path, 
     assert len(found) == 1
     assert found[0]["telegram_message_id"] == 8001
     assert storage.search_messages(-100222, "что как где") == []
+    assert storage.search_messages(-100222, "МЫ ОБСУЖДАЛИ")
