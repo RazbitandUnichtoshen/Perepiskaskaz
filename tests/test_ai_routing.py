@@ -51,3 +51,36 @@ def test_ordinary_fallback_is_honest_about_images():
     answer = bot.ordinary_fallback(-100, "[photo]", has_image=True)
     assert "не могу" in answer
     assert "распознать" in answer
+
+
+
+def test_memory_merge_preserves_old_facts_and_combines_evidence():
+    from bot import merge_group_memory
+    previous = {
+        "events": [{"text": "Открыли старую таверну", "participants": ["Аня"],
+                    "status": "confirmed", "evidence_ids": ["10"]}]
+    }
+    incoming = {
+        "events": [{"text": "Открыли старую таверну", "participants": ["Борис"],
+                    "status": "tentative", "evidence_ids": ["11"]},
+                   {"text": "Нашли спрятанный ключ", "participants": ["Китан"],
+                    "status": "confirmed", "evidence_ids": ["12"]}]
+    }
+    merged = merge_group_memory(previous, incoming)
+    assert len(merged["events"]) == 2
+    tavern = merged["events"][0]
+    assert tavern["evidence_ids"] == ["10", "11"]
+    assert tavern["participants"] == ["Аня", "Борис"]
+    assert tavern["status"] == "confirmed"
+
+
+def test_memory_merge_caps_oldest_items_without_erasing_recent():
+    from bot import merge_group_memory
+    previous = {"events": [
+        {"text": f"Событие {i}", "participants": [], "status": "confirmed", "evidence_ids": []}
+        for i in range(65)
+    ]}
+    merged = merge_group_memory(previous, {"events": []}, per_category_limit=60)
+    assert len(merged["events"]) == 60
+    assert merged["events"][0]["text"] == "Событие 5"
+    assert merged["events"][-1]["text"] == "Событие 64"
