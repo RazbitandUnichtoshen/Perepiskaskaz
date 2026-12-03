@@ -407,7 +407,7 @@ async def update_encyclopedia(chat_id):
         prompt=f"Создай развлекательный портрет участника по сообщениям. Предыдущий:\n{old}\nНовые реплики:\n"+"\n".join("- "+m[:700] for m in messages[-20:])+"\nКоротко опиши только манеру общения и шуточный фэнтезийный образ. Можно учитывать добровольно сообщённые самим участником личные факты, если они важны для контекста. Не делай догадок, не приписывай ему чужие слова, отделяй самоописание от шуток, не ставь диагнозов и не включай адреса, контакты или секреты безопасности. Если безопасных наблюдений мало, оставь портрет нейтральным."
         save_profile(chat_id,uid,name,await ask_ai(LORE_STYLE,prompt,0.5))
     old=get_group_summary(chat_id) or "Хроника начинается."
-    prompt=f"Предыдущая хроника:\n{old}\nНовые сообщения:\n"+"\n".join(f"{r['display_name']}: {r['message'][:500]}" for r in rows[-70:])+"\nПродолжи летопись группы: сохраняй важные совместные события, договорённости, внутренние шутки и контекст личных историй, если участники сами добровольно ими поделились. Не делай догадок и не выдумывай события. Секреты безопасности не сохраняй."
+    prompt=f"Предыдущая хроника:\n{old}\nНовые сообщения:\n"+"\n".join(f"{r['display_name']}: {r['message'][:500]}" for r in rows[-70:])+"\nПродолжи общедоступную летопись группы: сохраняй совместные события, договорённости, внутренние шутки и общие темы. Личные истории упоминай только обобщённо, без интимных, медицинских, финансовых и иных чувствительных подробностей; подробный контекст хранится отдельно. Не делай догадок и не выдумывай события. Секреты безопасности не сохраняй."
     save_group_summary(chat_id,await ask_ai(LORE_STYLE,prompt,0.5))
     previous_memory_data=get_group_memory(chat_id)
     previous_memory=json.dumps(previous_memory_data,ensure_ascii=False)
@@ -445,7 +445,11 @@ async def update_encyclopedia(chat_id):
 
 async def portrait(update,context):
     target=update.effective_user
-    if update.effective_message.reply_to_message and update.effective_message.reply_to_message.from_user: target=update.effective_message.reply_to_message.from_user
+    if update.effective_message.reply_to_message and update.effective_message.reply_to_message.from_user:
+        target=update.effective_message.reply_to_message.from_user
+    if target.id != update.effective_user.id and not await admin(update):
+        await update.effective_message.reply_text("Чужой портрет может посмотреть только сам участник или администратор.")
+        return
     await update.effective_message.reply_text(get_profile(update.effective_chat.id,target.id) or "Портрет ещё не проявился. Нужны новые сообщения и включённая летопись.")
 
 async def lore_cmd(update,context):
@@ -462,6 +466,9 @@ async def analyze(update,context):
         await update.effective_message.reply_text("Не удалось обновить летопись из-за ошибки ИИ-сервиса. Записи сохранены; попробуй /analyze позже.")
 
 async def memory_cmd(update,context):
+    if not await admin(update):
+        await update.effective_message.reply_text("Подробная память группы доступна только администраторам.")
+        return
     memory=get_group_memory(update.effective_chat.id)
     labels={
         "events":"События",
