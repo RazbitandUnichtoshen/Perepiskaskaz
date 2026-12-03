@@ -50,3 +50,19 @@ def test_skaz_diary_keeps_all_bot_entries(tmp_path, monkeypatch):
     assert len(entries) == 12
     assert entries[0]["reply"] == "История 0"
     assert entries[-1]["reply"] == "История 11"
+
+
+def test_preferred_name_capture_and_validation():
+    assert bot.extract_preferred_name("Меня зовут Валера") == "Валера"
+    assert bot.extract_preferred_name("Зови меня Старый Кот, если не трудно") == "Старый Кот"
+    assert bot.extract_preferred_name("Обращайся ко мне Лис") == "Лис"
+    assert bot.extract_preferred_name("Валера", allow_bare=True) == "Валера"
+    assert bot.extract_preferred_name("Валера") is None
+    assert bot.extract_preferred_name("Да", allow_bare=True) is None
+    assert bot.extract_preferred_name("Меня зовут 123") is None
+
+
+def test_voice_guide_explains_non_intrusive_name_usage():
+    voice = bot.SKAZ_VOICE.casefold()
+    assert "имена и обращение" in voice
+    assert "не повторяй имя" in voice

@@ -21,6 +21,7 @@ def init_db():
         c.executescript("""
         CREATE TABLE IF NOT EXISTS settings(chat_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS private_contacts(chat_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1, last_user_at TEXT NOT NULL, last_sent_at TEXT);
+        CREATE TABLE IF NOT EXISTS user_preferences(user_id INTEGER PRIMARY KEY, preferred_name TEXT NOT NULL, updated_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, user_id INTEGER NOT NULL, display_name TEXT NOT NULL, message TEXT NOT NULL, telegram_message_id INTEGER, created_at TEXT, analysed INTEGER NOT NULL DEFAULT 0);
         CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id,id);
         CREATE INDEX IF NOT EXISTS idx_messages_pending ON messages(chat_id,analysed,id);
@@ -762,6 +763,41 @@ def settle_skaz_npc_debt(debt_id, created_at):
         c.execute('UPDATE skaz_npc_relationships SET trust=MAX(-10,MIN(10,trust+1)) WHERE npc_id=?', (row['npc_id'],))
         c.execute("INSERT INTO skaz_npc_deeds(npc_id,npc_name,deed_type,description,trust_delta,created_at) VALUES(?,?, 'debt_settled', ?,1,?)", (row['npc_id'],row['npc_name'],'Долг возвращён: '+str(int(debt_id)),str(created_at)))
     return True
+
+def get_preferred_name(user_id):
+    """Return a user's explicitly chosen form of address, shared across chats."""
+    with connect() as c:
+        row = c.execute(
+            "SELECT preferred_name FROM user_preferences WHERE user_id=?",
+            (int(user_id),),
+        ).fetchone()
+    return row["preferred_name"] if row else None
+
+
+def set_preferred_name(user_id, preferred_name, updated_at):
+    """Persist a name the user explicitly chose; never infer it from profile metadata."""
+    value = " ".join(str(preferred_name or "").split()).strip()[:48]
+    if not value:
+        raise ValueError("Preferred name cannot be empty")
+    with connect() as c:
+        c.execute(
+            "INSERT INTO user_preferences(user_id,preferred_name,updated_at) VALUES(?,?,?) "
+            "ON CONFLICT(user_id) DO UPDATE SET "
+            "preferred_name=excluded.preferred_name,updated_at=excluded.updated_at",
+            (int(user_id), value, str(updated_at)),
+        )
+    return value
+
+
+def clear_preferred_name(user_id):
+    """Forget a user's chosen form of address."""
+    with connect() as c:
+        cursor = c.execute(
+            "DELETE FROM user_preferences WHERE user_id=?",
+            (int(user_id),),
+        )
+        return cursor.rowcount > 0
+
 
 def register_private_contact(chat_id, created_at):
     """Remember a private chat only after its user has contacted the bot."""

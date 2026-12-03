@@ -159,3 +159,19 @@ def test_private_contact_can_pause_and_resume_proactive_messages(tmp_path, monke
     assert len(contacts) == 1
     assert contacts[0]["chat_id"] == chat_id
     assert contacts[0]["last_user_at"] == "2026-12-03T12:00:00+00:00"
+
+
+def test_preferred_names_are_persistent_editable_and_isolated(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "preferred_names.db")
+    storage.init_db()
+
+    assert storage.get_preferred_name(101) is None
+    assert storage.set_preferred_name(101, "Валера", "2026-12-04T00:00:00Z") == "Валера"
+    assert storage.get_preferred_name(101) == "Валера"
+    assert storage.get_preferred_name(202) is None
+
+    storage.set_preferred_name(101, "Старый Кот", "2026-12-04T00:01:00Z")
+    assert storage.get_preferred_name(101) == "Старый Кот"
+    assert storage.clear_preferred_name(101) is True
+    assert storage.clear_preferred_name(101) is False
+    assert storage.get_preferred_name(101) is None
