@@ -112,3 +112,16 @@ def test_memory_merge_caps_oldest_items_without_erasing_recent():
     assert len(merged["events"]) == 60
     assert merged["events"][0]["text"] == "Событие 5"
     assert merged["events"][-1]["text"] == "Событие 64"
+
+
+
+def test_skaz_name_mention_works_without_bot_username():
+    from bot import is_bot_mentioned
+    assert is_bot_mentioned("Сказ, ты здесь?", None)
+    assert is_bot_mentioned("эй, @SomeBot", "SomeBot")
+    assert not is_bot_mentioned("просто поговорили", None)
+
+
+def test_dialogue_session_default_is_three_minutes():
+    import bot
+    assert bot.DIALOGUE_SESSION_SECONDS >= 180
