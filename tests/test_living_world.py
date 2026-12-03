@@ -238,3 +238,23 @@ def test_npc_profile_lists_outstanding_debts(tmp_path, monkeypatch):
     profile = format_npc_profile('Рем')
     assert 'Невозвращённые долги' in profile
     assert f'/debt_paid {debt["id"]}' in profile
+
+def test_npc_initiatives_are_personalized_and_respect_trust_and_cooldown(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import record_skaz_npc_encounter, create_skaz_npc_event, get_skaz_npc_last_event_day
+    from npc_life import _initiative_options
+
+    record_skaz_npc_encounter(1, "rem", "Рем", "Нижний край", "Познакомились", "day-1")
+    assert any("водяной меткой" in option[2] for option in _initiative_options("rem", 6))
+    assert all(option[0] == "rumor" for option in _initiative_options("rem", -4))
+    assert all(option[0] != "offer" for option in _initiative_options("tirsa", 3))
+
+    event = create_skaz_npc_event("rem", "Рем", 4, "message", "Записка", "Текст", "day-4")
+    assert event
+    assert get_skaz_npc_last_event_day("rem") == 4
+
+
+def test_canonical_mara_has_no_independent_initiative_options():
+    from npc_life import NPCS, _initiative_options
+    assert NPCS["mara"]["canonical"] is True
+    assert _initiative_options("mara", 10) == []

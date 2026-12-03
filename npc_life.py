@@ -10,6 +10,7 @@ from storage import (
     get_skaz_npc_promises,
     get_skaz_npc_deeds,
     get_skaz_npc_debts,
+    get_skaz_npc_last_event_day,
 )
 
 # Original residents belong only to the Telegram side story. Mara is different:
@@ -84,6 +85,45 @@ def available_npcs(snapshot):
     return sorted(available)
 
 
+def _initiative_options(npc_id, trust):
+    """Character-specific actions; negative trust narrows what a resident shares."""
+    options = {
+        "rem": [
+            ("message", "Записка Рема: старая бумага", "Рем оставил записку: ему попался лист с необычной водяной меткой. Он подумал, что Сказу это может быть интересно."),
+            ("request", "Просьба Рема", "Рем ищет человека, который отнесёт свёрток в мастерскую на Нижнем крае. Сам он не хочет оставлять переплётную без присмотра. Согласие Сказа не предполагается."),
+            ("offer", "Предложение Рема", "Рем готов починить небольшую книгу или переплёт со скидкой, если Сказ принесёт подходящую нить. Это лишь предложение."),
+        ],
+        "tirsa": [
+            ("rumor", "Слух от Тирсы", "Тирса пересказала услышанное у Соляного ряда: кто-то будто бы спрашивал на рынке о старых дорогах. Она сама не знает, правда ли это."),
+            ("message", "Тирса зовёт на разговор", "Тирса передала, что приберегла любопытную новость. Взамен надеется услышать историю, которой ещё не знает."),
+            ("offer", "Обмен Тирсы", "Тирса предлагает обменять кружку горячего настоя на историю о дороге или странном месте. Решать Сказу."),
+        ],
+        "vel": [
+            ("message", "Записка Веля", "Вель оставил отметку у знакомого торговца: возле складов заметили следы телеги там, где ночью обычно никто не ездит. Он не считает это доказательством опасности."),
+            ("request", "Просьба Веля", "Вель попросил при случае обратить внимание на запертый складской проход. Сам сторож не может отойти от поста. Происшествие не подтверждено."),
+            ("rumor", "Наблюдение Веля", "Вель заметил, что возле складов несколько вечеров задерживался незнакомый возчик. Кто это — он не знает."),
+        ],
+        "lior": [
+            ("message", "Весть с Серого тракта", "Лиор передал, что скоро снова пойдёт по Серому тракту и может захватить для Сказа небольшой свёрток, если они встретятся до отправления."),
+            ("offer", "Предложение Лиора", "Лиор предлагает место в телеге до следующего дорожного привала за помощь с тяжёлым тюком. Условия ещё можно обсудить."),
+            ("rumor", "Дорожный слух Лиора", "Лиор слышал от другого возчика, что часть тракта размыло дождями. Сам он дорогу не проверял."),
+        ],
+        "ennek": [
+            ("message", "Записка Эннека", "Эннек оставил весть: течение принесло к пристани странную деревянную вещицу. Он подумал, что Сказу будет любопытно."),
+            ("request", "Просьба лодочника", "Эннек просит помочь перенести пару ящиков к лодке до следующего рейса. Плату он не обещает, но готов обсудить обмен."),
+            ("rumor", "Речная байка Эннека", "Эннек услышал от рыбаков, будто у тихой воды всплывают вещи, потерянные много лет назад. Сам он этого не видел."),
+        ],
+    }
+    choices = options.get(npc_id, [])
+    if trust <= -3:
+        return [item for item in choices if item[0] == "rumor"]
+    if trust < 2:
+        return [item for item in choices if item[0] in ("message", "rumor")]
+    if trust < 5:
+        return [item for item in choices if item[0] != "offer"]
+    return choices
+
+
 def daily_npc_life(snapshot, created_at=None):
     """Advance encounters and independent NPC initiatives once per simulated day."""
     day = int(snapshot["day_index"])
@@ -98,31 +138,30 @@ def daily_npc_life(snapshot, created_at=None):
         history = get_skaz_npc_history(npc_id, 1)
         encounter = history[-1] if history and history[-1]["day_index"] == day else None
 
-    # NPCs may take the initiative only after meeting Skaz at least once.
-    # These are persistent events, not automatic claims of friendship.
+    # Initiatives depend on actual acquaintance, trust and remembered history.
+    # Canon characters are excluded: their actions require book evidence.
     relationships = get_skaz_npc_relationships()
-    if relationships and _pick(day, "initiative-chance", 100) < 28:
-        eligible = [
-            item for item in relationships
-            if item["last_day"] < day
-            and item["npc_id"] in NPCS
-            and not NPCS[item["npc_id"]].get("canonical")
-        ]
-        if eligible:
-            selected = eligible[_pick(day, "initiative-npc", len(eligible))]
-            npc_id = selected["npc_id"]
-            npc = NPCS[npc_id]
-            kind = _pick(day, "initiative-kind", 3)
-            templates = (
-                ("message", "Записка от " + npc["name"],
-                 "Оставил короткую записку: хотел узнать, не заглянет ли Сказ при случае. Ничего срочного."),
-                ("request", "Просьба от " + npc["name"],
-                 "Передал через знакомого просьбу помочь с небольшим делом. Согласие Сказа пока не предполагается."),
-                ("rumor", "Новость от " + npc["name"],
-                 "Передал слух, который сам ещё не успел проверить. Это именно слух, не установленный факт."),
-            )
-            event_type, title, body = templates[kind]
-            create_skaz_npc_event(npc_id, npc["name"], day, event_type, title, body, created)
+    pending_by_npc = {event["npc_id"] for event in get_skaz_npc_events("pending", 30)}
+    eligible = [
+        item for item in relationships
+        if item["last_day"] < day
+        and item["npc_id"] in NPCS
+        and not NPCS[item["npc_id"]].get("canonical")
+        and int(item.get("trust", 0)) > -5
+        and item["npc_id"] not in pending_by_npc
+        and (
+            get_skaz_npc_last_event_day(item["npc_id"]) is None
+            or day - get_skaz_npc_last_event_day(item["npc_id"]) >= 5
+        )
+    ]
+    if eligible and _pick(day, "initiative-chance", 100) < 28:
+        selected = eligible[_pick(day, "initiative-npc", len(eligible))]
+        npc_id = selected["npc_id"]
+        options = _initiative_options(npc_id, int(selected.get("trust", 0)))
+        if options:
+            event_type, title, body = options[_pick(day, "initiative-kind", len(options))]
+            create_skaz_npc_event(npc_id, NPCS[npc_id]["name"], day,
+                                  event_type, title, body, created)
 
     return {
         "encounter": encounter,

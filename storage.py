@@ -511,6 +511,16 @@ def get_skaz_npc_events(status="pending", limit=8):
     return [dict(row) for row in rows]
 
 
+def get_skaz_npc_last_event_day(npc_id):
+    """Return the latest event day, including resolved events, for cooldowns."""
+    with connect() as c:
+        row = c.execute(
+            "SELECT MAX(day_index) AS last_day FROM skaz_npc_events WHERE npc_id=?",
+            (str(npc_id),),
+        ).fetchone()
+    return row["last_day"] if row and row["last_day"] is not None else None
+
+
 def resolve_skaz_npc_event(event_id, status="resolved"):
     if status not in ("resolved","dismissed"):
         raise ValueError("Unsupported NPC event status")
