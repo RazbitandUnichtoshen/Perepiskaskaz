@@ -136,3 +136,26 @@ def test_group_memory_revisions_and_evidence_lookup(tmp_path, monkeypatch):
     evidence = storage.get_messages_by_telegram_ids(chat_id, ["901", "999"])
     assert len(evidence) == 1
     assert evidence[0]["message"] == "Мы нашли старый ключ у таверны"
+
+
+def test_private_contact_can_pause_and_resume_proactive_messages(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "private_contacts.db")
+    storage.init_db()
+    chat_id = 12345
+
+    storage.register_private_contact(chat_id, "2026-12-03T10:00:00+00:00")
+    assert [row["chat_id"] for row in storage.get_private_contacts()] == [chat_id]
+
+    storage.set_private_contact_enabled(chat_id, False)
+    assert storage.get_private_contacts() == []
+
+    # Ordinary incoming messages update activity but must not silently opt
+    # someone back into proactive messages after they used /quiet.
+    storage.register_private_contact(chat_id, "2026-12-03T11:00:00+00:00")
+    assert storage.get_private_contacts() == []
+
+    storage.set_private_contact_enabled(chat_id, True, "2026-12-03T12:00:00+00:00")
+    contacts = storage.get_private_contacts()
+    assert len(contacts) == 1
+    assert contacts[0]["chat_id"] == chat_id
+    assert contacts[0]["last_user_at"] == "2026-12-03T12:00:00+00:00"
