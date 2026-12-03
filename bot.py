@@ -9,7 +9,7 @@ from storage import *
 from world import format_world_context, world_snapshot
 from adventures import daily_adventure, format_adventure_context
 from shop import is_shop_intent, process_purchase, format_shop_context, record_shop_visit
-from npc_life import daily_npc_life, format_npc_context, format_acquaintances, format_npc_profile
+from npc_life import daily_npc_life, format_npc_context, format_acquaintances, format_npc_profile, NPCS
 
 load_dotenv()
 TOKEN=os.getenv("TELEGRAM_BOT_TOKEN","").strip()
@@ -410,6 +410,61 @@ async def people_cmd(update,context):
     await update.effective_message.reply_text(format_acquaintances())
 
 
+async def promise_accept_cmd(update, context):
+    if not context.args or not context.args[0].isdigit():
+        await update.effective_message.reply_text("Формат: /promise НОМЕР [что именно обещаю]")
+        return
+    event_id = int(context.args[0])
+    promise_text = " ".join(context.args[1:]).strip() or "Помочь с просьбой, о которой договорились."
+    promise = create_skaz_npc_promise(event_id, promise_text, datetime.now(timezone.utc).isoformat())
+    if not promise:
+        await update.effective_message.reply_text("Не нашёл незакрытую просьбу. Возможно, она уже закрыта.")
+        return
+    await update.effective_message.reply_text(f"Записал обещание №{promise['id']} для {promise['npc_name']}: {promise['promise_text']}\nКогда выполнишь — /promise_done {promise['id']}. Если не выйдет — /promise_break {promise['id']}.")
+
+async def _resolve_promise_command(update, context, outcome):
+    if not context.args or not context.args[0].isdigit():
+        await update.effective_message.reply_text("Укажи номер обещания из /people ИМЯ.")
+        return
+    ok = resolve_skaz_npc_promise(int(context.args[0]), outcome, datetime.now(timezone.utc).isoformat())
+    if ok:
+        message = "Сказ сдержал слово. Доверие выросло." if outcome == "kept" else "Сказ не выполнил обещание. Это останется в памяти, доверие снизилось."
+        await update.effective_message.reply_text(message)
+    else:
+        await update.effective_message.reply_text("Такого открытого обещания нет.")
+
+async def promise_done_cmd(update, context):
+    await _resolve_promise_command(update, context, "kept")
+
+async def promise_break_cmd(update, context):
+    await _resolve_promise_command(update, context, "broken")
+
+async def _favor_command(update, context, deed_type):
+    if len(context.args) < 2:
+        await update.effective_message.reply_text("Формат: /favor Рем описание уже оказанной услуги")
+        return
+    query = context.args[0].casefold()
+    matches = [(key, value) for key, value in NPCS.items() if query == key or query in value['name'].casefold()]
+    if len(matches) != 1:
+        await update.effective_message.reply_text("Не нашёл однозначного знакомого. Проверь /people.")
+        return
+    npc_id, npc = matches[0]
+    if npc.get("canonical"):
+        await update.effective_message.reply_text("Не буду менять отношения с каноническим персонажем без подтверждённого события из книжного канона.")
+        return
+    description = " ".join(context.args[1:])
+    result = record_skaz_npc_favor(npc_id, deed_type, description, datetime.now(timezone.utc).isoformat())
+    if not result:
+        await update.effective_message.reply_text("Сначала нужно хотя бы познакомиться.")
+        return
+    await update.effective_message.reply_text(f"Записал услугу. Доверие {npc['name']}: {result['trust']:+d}.")
+
+async def favor_cmd(update, context):
+    await _favor_command(update, context, "helped")
+
+async def favor_return_cmd(update, context):
+    await _favor_command(update, context, "help_received")
+
 async def people_done_cmd(update,context):
     if not context.args or not context.args[0].isdigit():
         await update.effective_message.reply_text("Укажи номер незаконченного дела: /people_done 12")
@@ -426,7 +481,7 @@ async def chatid(update,context):
 
 
 async def help_cmd(update,context):
-    await update.effective_message.reply_text("/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; чужой доступен админу\n/lore — краткая хроника группы\n/memory — подробная память группы (админ)\n/world — моё местонахождение, погода, местные события и новости из дальних мест\n/people [имя] — история встреч и незаконченные дела\n/people_done [номер] — закрыть завершённое дело\n/chatid — показать ID чата для локального импорта архива\n/stats — статистика архива (админ)\n/analyze — обновить портреты и хронику (админ)\nЗовите меня «Сказ» или отвечайте на мои сообщения — я подключусь к разговору. Архив старой истории можно импортировать локально из Telegram Desktop.")
+    await update.effective_message.reply_text("/promise [номер просьбы] [обещание] — принять просьбу\n/promise_done [номер] — отметить выполненное обещание\n/promise_break [номер] — признать невыполненное обещание\n/favor [имя] [описание] — записать оказанную услугу\n/favor_return [имя] [описание] — записать полученную услугу\n/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; чужой доступен админу\n/lore — краткая хроника группы\n/memory — подробная память группы (админ)\n/world — моё местонахождение, погода, местные события и новости из дальних мест\n/people [имя] — история встреч и незаконченные дела\n/people_done [номер] — закрыть завершённое дело\n/chatid — показать ID чата для локального импорта архива\n/stats — статистика архива (админ)\n/analyze — обновить портреты и хронику (админ)\nЗовите меня «Сказ» или отвечайте на мои сообщения — я подключусь к разговору. Архив старой истории можно импортировать локально из Telegram Desktop.")
 
 async def enable(update,context):
     if not await admin(update):
@@ -833,7 +888,7 @@ def main():
     init_db()
     log.info("Loaded %s lore files",len(LORE_DOCS))
     app=Application.builder().token(TOKEN).build()
-    for name,fn in [("start",start),("help",help_cmd),("world",world_cmd),("people",people_cmd),("people_done",people_done_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
+    for name,fn in [("start",start),("help",help_cmd),("world",world_cmd),("people",people_cmd),("people_done",people_done_cmd),("promise",promise_accept_cmd),("promise_done",promise_done_cmd),("promise_break",promise_break_cmd),("favor",favor_cmd),("favor_return",favor_return_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
         app.add_handler(CommandHandler(name,fn))
     app.add_handler(MessageHandler(build_message_filter(),on_message))
     app.run_polling(allowed_updates=Update.ALL_TYPES)

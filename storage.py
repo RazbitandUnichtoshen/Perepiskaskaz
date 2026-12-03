@@ -35,13 +35,21 @@ def init_db():
         CREATE TABLE IF NOT EXISTS skaz_shop_visits(day_index INTEGER PRIMARY KEY,attendant TEXT NOT NULL,scene_json TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_npc_encounters(day_index INTEGER PRIMARY KEY,npc_id TEXT NOT NULL,npc_name TEXT NOT NULL,location TEXT NOT NULL,scene TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_skaz_npc_encounters_npc ON skaz_npc_encounters(npc_id,day_index);
-        CREATE TABLE IF NOT EXISTS skaz_npc_relationships(npc_id TEXT PRIMARY KEY,npc_name TEXT NOT NULL,encounters INTEGER NOT NULL DEFAULT 0,first_day INTEGER NOT NULL,last_day INTEGER NOT NULL,last_location TEXT NOT NULL,bond TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS skaz_npc_relationships(npc_id TEXT PRIMARY KEY,npc_name TEXT NOT NULL,encounters INTEGER NOT NULL DEFAULT 0,first_day INTEGER NOT NULL,last_day INTEGER NOT NULL,last_location TEXT NOT NULL,bond TEXT NOT NULL,trust INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS skaz_npc_events(id INTEGER PRIMARY KEY AUTOINCREMENT,npc_id TEXT NOT NULL,npc_name TEXT NOT NULL,day_index INTEGER NOT NULL,event_type TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL,UNIQUE(npc_id,day_index));
         CREATE INDEX IF NOT EXISTS idx_skaz_npc_events_status ON skaz_npc_events(status,day_index);
+        CREATE TABLE IF NOT EXISTS skaz_npc_promises(id INTEGER PRIMARY KEY AUTOINCREMENT,npc_id TEXT NOT NULL,npc_name TEXT NOT NULL,event_id INTEGER,promise_text TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at TEXT NOT NULL,resolved_at TEXT);
+        CREATE INDEX IF NOT EXISTS idx_skaz_npc_promises_status ON skaz_npc_promises(status,npc_id);
+        CREATE TABLE IF NOT EXISTS skaz_npc_deeds(id INTEGER PRIMARY KEY AUTOINCREMENT,npc_id TEXT NOT NULL,npc_name TEXT NOT NULL,deed_type TEXT NOT NULL,description TEXT NOT NULL,trust_delta INTEGER NOT NULL,created_at TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS idx_skaz_npc_deeds_npc ON skaz_npc_deeds(npc_id,id);
         CREATE INDEX IF NOT EXISTS idx_skaz_diary_chat ON skaz_diary(chat_id,id);
         CREATE TABLE IF NOT EXISTS memory_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,memory_json TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_memory_revisions_chat ON memory_revisions(chat_id,id);
         """)
+    with connect() as c:
+        columns = {row['name'] for row in c.execute('PRAGMA table_info(skaz_npc_relationships)')}
+        if 'trust' not in columns:
+            c.execute('ALTER TABLE skaz_npc_relationships ADD COLUMN trust INTEGER NOT NULL DEFAULT 0')
     # Group history may contain sensitive volunteered details. On POSIX hosts
     # (including Termux), keep the SQLite database readable only by its owner.
     if os.name == "posix":
@@ -464,7 +472,7 @@ def record_skaz_npc_encounter(day_index, npc_id, npc_name, location, scene, crea
             (int(day_index),str(npc_id),str(npc_name),str(location),str(scene),str(created_at)))
         if cursor.rowcount:
             c.execute("INSERT INTO skaz_npc_relationships(npc_id,npc_name,encounters,first_day,last_day,last_location,bond) "
-                "VALUES(?,?,1,?,?,?,?) ON CONFLICT(npc_id) DO UPDATE SET npc_name=excluded.npc_name,"
+                "VALUES(?,?,1,?,?,?,?,0) ON CONFLICT(npc_id) DO UPDATE SET npc_name=excluded.npc_name,"
                 "encounters=skaz_npc_relationships.encounters+1,last_day=excluded.last_day,"
                 "last_location=excluded.last_location,bond=excluded.bond",
                 (str(npc_id),str(npc_name),int(day_index),int(day_index),str(location),"знакомые"))
@@ -515,7 +523,7 @@ def resolve_skaz_npc_event(event_id, status="resolved"):
 
 def get_skaz_npc_relationships():
     with connect() as c:
-        rows=c.execute("SELECT npc_id,npc_name,encounters,first_day,last_day,last_location,bond FROM skaz_npc_relationships ORDER BY last_day DESC,npc_name").fetchall()
+        rows=c.execute("SELECT npc_id,npc_name,encounters,first_day,last_day,last_location,bond,trust FROM skaz_npc_relationships ORDER BY last_day DESC,npc_name").fetchall()
     return [dict(row) for row in rows]
 
 
@@ -523,4 +531,59 @@ def get_skaz_npc_history(npc_id, limit=10):
     with connect() as c:
         rows=c.execute("SELECT day_index,npc_id,npc_name,location,scene,created_at FROM skaz_npc_encounters WHERE npc_id=? ORDER BY day_index DESC LIMIT ?",
             (str(npc_id),max(1,min(int(limit),50)))).fetchall()
+    return [dict(row) for row in reversed(rows)]
+
+def create_skaz_npc_promise(event_id, promise_text, created_at):
+    """Accept a request explicitly and record the promise once."""
+    with connect() as c:
+        event = c.execute("SELECT id,npc_id,npc_name,status FROM skaz_npc_events WHERE id=?", (int(event_id),)).fetchone()
+        if not event or event["status"] not in ("pending", "accepted"):
+            return None
+        row = c.execute("SELECT id,npc_id,npc_name,event_id,promise_text,status,created_at,resolved_at FROM skaz_npc_promises WHERE event_id=? AND status='open'", (int(event_id),)).fetchone()
+        if row:
+            return dict(row)
+        cur = c.execute("INSERT INTO skaz_npc_promises(npc_id,npc_name,event_id,promise_text,status,created_at) VALUES(?,?,?,?, 'open', ?)", (event["npc_id"],event["npc_name"],int(event_id),str(promise_text)[:500],str(created_at)))
+        c.execute("UPDATE skaz_npc_events SET status='accepted' WHERE id=?", (int(event_id),))
+        row = c.execute("SELECT id,npc_id,npc_name,event_id,promise_text,status,created_at,resolved_at FROM skaz_npc_promises WHERE id=?", (cur.lastrowid,)).fetchone()
+    return dict(row) if row else None
+
+def get_skaz_npc_promises(status="open", limit=20):
+    with connect() as c:
+        rows = c.execute("SELECT id,npc_id,npc_name,event_id,promise_text,status,created_at,resolved_at FROM skaz_npc_promises WHERE status=? ORDER BY id DESC LIMIT ?", (str(status),max(1,min(int(limit),50)))).fetchall()
+    return [dict(row) for row in rows]
+
+def resolve_skaz_npc_promise(promise_id, outcome, created_at):
+    """Close a promise once; keeping or breaking it changes durable trust."""
+    if outcome not in ("kept", "broken"):
+        raise ValueError("Unsupported promise outcome")
+    delta = 2 if outcome == "kept" else -2
+    with connect() as c:
+        row = c.execute("SELECT npc_id,npc_name,status FROM skaz_npc_promises WHERE id=?", (int(promise_id),)).fetchone()
+        if not row or row["status"] != "open":
+            return False
+        c.execute("UPDATE skaz_npc_promises SET status=?,resolved_at=? WHERE id=? AND status='open'", (outcome,str(created_at),int(promise_id)))
+        if c.execute("SELECT changes()").fetchone()[0] != 1:
+            return False
+        c.execute("UPDATE skaz_npc_relationships SET trust=MAX(-10,MIN(10,trust+?)) WHERE npc_id=?", (delta,row["npc_id"]))
+        description = "Сказ сдержал обещание." if outcome == "kept" else "Сказ не выполнил обещание."
+        c.execute("INSERT INTO skaz_npc_deeds(npc_id,npc_name,deed_type,description,trust_delta,created_at) VALUES(?,?,?,?,?,?)", (row["npc_id"],row["npc_name"],outcome,description,delta,str(created_at)))
+    return True
+
+def record_skaz_npc_favor(npc_id, deed_type, description, created_at):
+    """Record an explicitly completed favor and apply a small trust change."""
+    if deed_type not in ("helped", "help_received"):
+        raise ValueError("Unsupported favor type")
+    with connect() as c:
+        row = c.execute("SELECT npc_name FROM skaz_npc_relationships WHERE npc_id=?", (str(npc_id),)).fetchone()
+        if not row:
+            return None
+        delta = 1
+        c.execute("INSERT INTO skaz_npc_deeds(npc_id,npc_name,deed_type,description,trust_delta,created_at) VALUES(?,?,?,?,?,?)", (str(npc_id),row["npc_name"],deed_type,str(description)[:500],delta,str(created_at)))
+        c.execute("UPDATE skaz_npc_relationships SET trust=MAX(-10,MIN(10,trust+?)) WHERE npc_id=?", (delta,str(npc_id)))
+        result = c.execute("SELECT npc_id,npc_name,trust FROM skaz_npc_relationships WHERE npc_id=?", (str(npc_id),)).fetchone()
+    return dict(result) if result else None
+
+def get_skaz_npc_deeds(npc_id, limit=10):
+    with connect() as c:
+        rows = c.execute("SELECT id,npc_id,npc_name,deed_type,description,trust_delta,created_at FROM skaz_npc_deeds WHERE npc_id=? ORDER BY id DESC LIMIT ?", (str(npc_id),max(1,min(int(limit),30)))).fetchall()
     return [dict(row) for row in reversed(rows)]

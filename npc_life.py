@@ -7,6 +7,8 @@ from storage import (
     record_skaz_npc_encounter,
     create_skaz_npc_event,
     get_skaz_npc_events,
+    get_skaz_npc_promises,
+    get_skaz_npc_deeds,
 )
 
 # Original residents belong only to the Telegram side story. Mara is different:
@@ -165,6 +167,12 @@ def format_npc_context(life):
             "Не выдумывай встречу только ради ответа."
         )
 
+    promises = get_skaz_npc_promises("open", 10)
+    if promises:
+        lines.append("ОБЕЩАНИЯ СКАЗА (не считай выполненными до подтверждения):")
+        for promise in promises:
+            lines.append(f"- №{promise['id']} для {promise['npc_name']}: {promise['promise_text']} (закрыть: /promise_done {promise['id']} или /promise_break {promise['id']}).")
+
     initiatives = life.get("initiatives", [])
     if initiatives:
         lines.append("ИНИЦИАТИВА ЖИТЕЛЕЙ (события уже записаны, не выдумывай их исход):")
@@ -214,13 +222,15 @@ def format_npc_profile(query):
         )
 
     history = get_skaz_npc_history(npc_id, 12)
+    deeds = get_skaz_npc_deeds(npc_id, 8)
+    promises = [p for p in get_skaz_npc_promises("open", 30) if p["npc_id"] == npc_id]
     pending = [
         event for event in get_skaz_npc_events("pending", 30)
         if event["npc_id"] == npc_id
     ]
     lines = [
         f"{npc['name']} — {npc['role']}.",
-        f"Отношения: {relation['bond']}. Встреч: {relation['encounters']}.",
+        f"Отношения: {relation['bond']}. Встреч: {relation['encounters']}. Доверие: {relation.get('trust', 0):+d}.",
         f"Первая встреча: день {relation['first_day']}; последняя: день {relation['last_day']}, {relation['last_location']}.",
         "История встреч:",
     ]
@@ -240,6 +250,14 @@ def format_npc_profile(query):
             )
     else:
         lines.append("Незаконченных дел пока нет.")
+    if promises:
+        lines.append("Открытые обещания:")
+        for promise in promises:
+            lines.append(f"• №{promise['id']}: {promise['promise_text']} (/promise_done {promise['id']} или /promise_break {promise['id']})")
+    if deeds:
+        lines.append("Последние поступки:")
+        for deed in deeds:
+            lines.append(f"• {deed['description']} (доверие {deed['trust_delta']:+d})")
     if npc.get("canonical"):
         lines.append(
             "Важно: это канонический персонаж. Ботовая летопись не устанавливает "

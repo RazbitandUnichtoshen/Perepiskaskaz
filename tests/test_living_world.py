@@ -173,3 +173,33 @@ def test_people_profile_does_not_invent_mara_history(tmp_path, monkeypatch):
     assert "жена Гарта" in profile
     assert "пока нет записанных встреч" in profile
     assert "дальнейшую судьбу" not in profile or "не устанавливает" in profile
+
+
+def test_promises_are_explicit_and_change_trust_once(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import (record_skaz_npc_encounter, create_skaz_npc_event,
+                         create_skaz_npc_promise, resolve_skaz_npc_promise,
+                         get_skaz_npc_relationships, get_skaz_npc_promises)
+    record_skaz_npc_encounter(1, "rem", "Рем", "Нижний край", "Познакомились", "day-1")
+    event = create_skaz_npc_event("rem", "Рем", 2, "request", "Просьба", "Помочь", "day-2")
+    promise = create_skaz_npc_promise(event["id"], "Принесу крепкую нить", "promise")
+    assert promise["status"] == "open"
+    assert get_skaz_npc_promises("open")[0]["promise_text"] == "Принесу крепкую нить"
+    assert resolve_skaz_npc_promise(promise["id"], "kept", "done") is True
+    assert resolve_skaz_npc_promise(promise["id"], "kept", "again") is False
+    assert get_skaz_npc_relationships()[0]["trust"] == 2
+    assert get_skaz_npc_promises("kept")[0]["status"] == "kept"
+
+
+def test_broken_promise_and_favors_affect_trust(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import (record_skaz_npc_encounter, create_skaz_npc_event,
+                         create_skaz_npc_promise, resolve_skaz_npc_promise,
+                         record_skaz_npc_favor, get_skaz_npc_relationships, get_skaz_npc_deeds)
+    record_skaz_npc_encounter(1, "rem", "Рем", "Нижний край", "Познакомились", "day-1")
+    event = create_skaz_npc_event("rem", "Рем", 2, "request", "Просьба", "Помочь", "day-2")
+    promise = create_skaz_npc_promise(event["id"], "Помочь", "promise")
+    assert resolve_skaz_npc_promise(promise["id"], "broken", "broken") is True
+    assert record_skaz_npc_favor("rem", "helped", "Починил стол", "favor")["trust"] == -1
+    assert record_skaz_npc_favor("rem", "help_received", "Рем помог", "return")["trust"] == 0
+    assert len(get_skaz_npc_deeds("rem")) == 3
