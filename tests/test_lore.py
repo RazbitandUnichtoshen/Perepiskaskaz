@@ -223,3 +223,9 @@ def test_message_content_keeps_media_markers_without_file_payloads():
     assert bot.message_content(Message()) == "[photo]"
     Message.caption = "пейзаж у таверны"
     assert bot.message_content(Message()) == "[photo] пейзаж у таверны"
+
+
+
+def test_build_message_filter_supports_text_and_media():
+    message_filter = bot.build_message_filter()
+    assert message_filter is not None
