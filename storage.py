@@ -78,6 +78,18 @@ def count_unanalysed(chat):
         ).fetchone()[0]
 
 
+def get_chat_stats(chat):
+    with connect() as c:
+        row = c.execute(
+            "SELECT COUNT(*) AS messages, COUNT(DISTINCT user_id) AS participants, "
+            "MIN(created_at) AS first_message, MAX(created_at) AS last_message, "
+            "SUM(CASE WHEN analysed=0 THEN 1 ELSE 0 END) AS pending "
+            "FROM messages WHERE chat_id=?",
+            (chat,),
+        ).fetchone()
+    return dict(row)
+
+
 def mark_analysed(ids):
     ids = list(ids)
     if not ids:
