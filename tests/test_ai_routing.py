@@ -167,3 +167,12 @@ def test_proactive_join_is_rare(monkeypatch):
     message = "Кстати, как думаете, почему в старой таверне никто не зажигает лампы?"
     monkeypatch.setattr(bot.random, "random", lambda: 0.5)
     assert not bot.should_proactively_join("group", message, 1000, None)
+
+
+def test_skaz_system_prompt_loads_dedicated_natural_voice_guide():
+    import bot
+    prompt = bot.build_skaz_system_prompt()
+    assert "РУКОВОДСТВО ПО ЖИВОЙ РЕЧИ" in prompt
+    assert "Чередуй короткие и средние предложения" in prompt
+    assert "Не заканчивай каждый ответ вопросом" in prompt
+    assert "Основной язык — естественный современный русский" in prompt
