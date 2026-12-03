@@ -252,9 +252,9 @@ def test_relevant_lore_prioritizes_character_dossier_and_full_book_context(monke
         bot,
         "LORE_DOCS",
         [
-            ("books/book1.md", "# Глава 4. Ухо и имя\\n\\nБрен принял Китана в гильдию."),
-            ("characters/bren.md", "# Брен\\n\\nБрен — старший гильдии, наставник Китана."),
-            ("other.md", "# Случайная заметка\\n\\nКитан шёл по дороге."),
+            ("books/book1.md", "# Глава 4. Ухо и имя\n\nБрен принял Китана в гильдию."),
+            ("characters/bren.md", "# Брен\n\nБрен — старший гильдии, наставник Китана."),
+            ("other.md", "# Случайная заметка\n\nБрен упоминается в чужом рассказе без подробностей."),
         ],
     )
     result = bot.relevant_lore("Расскажи про Брена")
