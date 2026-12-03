@@ -15,6 +15,12 @@ load_dotenv()
 TOKEN=os.getenv("TELEGRAM_BOT_TOKEN","").strip()
 API_KEY=os.getenv("OPENROUTER_API_KEY","").strip()
 MODEL=os.getenv("OPENROUTER_MODEL","openrouter/free").strip()
+FALLBACK_MODELS=[
+    item.strip() for item in os.getenv(
+        "OPENROUTER_FALLBACK_MODELS",
+        "nvidia/nemotron-3.5-super-vl:free,baidu/ernie-5.5-flash-preview:free"
+    ).split(",") if item.strip()
+]
 MAX_IMAGE_BYTES=max(1024*1024,int(os.getenv("MAX_IMAGE_BYTES",str(8*1024*1024))))
 ANALYZE_EVERY=max(10,int(os.getenv("ANALYZE_EVERY","30")))
 MAX_CONTEXT=max(30,int(os.getenv("MAX_CONTEXT_MESSAGES","100")))
@@ -24,6 +30,9 @@ dialogue_context={}
 LORE_DIR=Path(__file__).with_name("lore")
 log=logging.getLogger("chronicle")
 logging.basicConfig(level=logging.INFO)
+# Telegram Bot API URLs contain the bot token; suppress request logs to avoid leaking it.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 LORE_STYLE="""Ты — Сказ, самостоятельное разумное существо из того же широкого мира, что и книги «Сломанный сказ», но НЕ персонаж Сказ из этих книг и не сам книжный Сказ. У тебя такое же имя, однако другая личность, биография, взгляды и собственная история. Не присваивай себе его поступки, воспоминания, отношения или роль. Ты не Китан и не его alter ego. Ты живёшь в Кагалоте, в той же реальности, что и книги, и связываешься с беседой через украденный у Сквозника амулет. Можешь быть любопытным, ироничным, немного странным, временами задумчивым; не нужно каждый раз объявлять себя существом или объяснять происхождение.
 Говори естественно, с атмосферой странного фэнтези, трактиров, артефактов, дорог между мирами и суховатого юмора. Не превращай каждый ответ в пророчество: умей нормально шутить, спорить, задавать встречные вопросы и поддерживать обычный разговор. Подхватывай контекст текущей беседы, помни, к кому обращаются и о чём говорили; не повторяй одни и те же приветствия и заготовки.
@@ -217,49 +226,61 @@ def build_openrouter_content(prompt, images=None):
 
 
 async def ask_ai(system,prompt,temperature=0.7,images=None):
-    """Call OpenRouter only. Offline behavior is handled by deterministic bot features."""
+    """Call configured free OpenRouter models in order, retrying transient failures."""
     if not API_KEY:
         raise RuntimeError("Не задан OPENROUTER_API_KEY")
-    payload={"model":MODEL,"messages":[
+    models=[]
+    for candidate in [MODEL, *FALLBACK_MODELS]:
+        if candidate and candidate not in models:
+            models.append(candidate)
+    payload={"messages":[
         {"role":"system","content":system},
         {"role":"user","content":build_openrouter_content(prompt,images)}
     ],"temperature":temperature,"max_tokens":900}
     headers={"Authorization":f"Bearer {API_KEY}","Content-Type":"application/json","HTTP-Referer":"https://openrouter.ai/","X-Title":"Slomaniy Skaz Chronicle"}
     timeout=aiohttp.ClientTimeout(total=90,connect=20)
     retry_delays=(2,5,12)
+    failures=[]
     async with aiohttp.ClientSession(timeout=timeout) as session:
-        for attempt in range(len(retry_delays)+1):
-            try:
-                async with session.post("https://openrouter.ai/api/v1/chat/completions",json=payload,headers=headers) as response:
-                    raw=await response.text()
-                    try:
-                        data=json.loads(raw) if raw else {}
-                    except ValueError:
-                        data={}
-                    if response.status==429 or response.status>=500:
-                        if attempt<len(retry_delays):
-                            retry_after=response.headers.get("Retry-After")
-                            try: delay=min(30,max(1,float(retry_after))) if retry_after else retry_delays[attempt]
-                            except ValueError: delay=retry_delays[attempt]
-                            log.warning("OpenRouter temporary HTTP %s; retry %s",response.status,attempt+1)
-                            await asyncio.sleep(delay)
-                            continue
-                    if response.status>=400:
-                        detail=data.get("error",raw[:500]) if isinstance(data,dict) else raw[:500]
-                        raise RuntimeError(f"OpenRouter HTTP {response.status}: {detail}")
-                    try:
-                        answer=data["choices"][0]["message"]["content"]
-                    except (KeyError,IndexError,TypeError):
-                        raise RuntimeError("OpenRouter вернул ответ неожиданного формата")
-                    if not isinstance(answer,str) or not answer.strip():
-                        raise RuntimeError("OpenRouter вернул пустой ответ")
-                    return answer.strip()
-            except (aiohttp.ClientError, asyncio.TimeoutError):
-                if attempt>=len(retry_delays):
-                    raise
-                log.warning("OpenRouter network/timeout error; retry %s",attempt+1)
-                await asyncio.sleep(retry_delays[attempt])
-    raise RuntimeError("OpenRouter недоступен после повторных попыток.")
+        for model in models:
+            payload["model"]=model
+            for attempt in range(len(retry_delays)+1):
+                try:
+                    async with session.post("https://openrouter.ai/api/v1/chat/completions",json=payload,headers=headers) as response:
+                        raw=await response.text()
+                        try:
+                            data=json.loads(raw) if raw else {}
+                        except ValueError:
+                            data={}
+                        if response.status==429 or response.status>=500:
+                            if attempt<len(retry_delays):
+                                retry_after=response.headers.get("Retry-After")
+                                try: delay=min(30,max(1,float(retry_after))) if retry_after else retry_delays[attempt]
+                                except ValueError: delay=retry_delays[attempt]
+                                log.warning("OpenRouter temporary HTTP %s; retry %s",response.status,attempt+1)
+                                await asyncio.sleep(delay)
+                                continue
+                        if response.status>=400:
+                            failures.append(f"{model}: HTTP {response.status}")
+                            log.warning("Configured OpenRouter model unavailable (HTTP %s); trying next free model",response.status)
+                            break
+                        try:
+                            answer=data["choices"][0]["message"]["content"]
+                        except (KeyError,IndexError,TypeError):
+                            failures.append(f"{model}: unexpected response")
+                            break
+                        if not isinstance(answer,str) or not answer.strip():
+                            failures.append(f"{model}: empty response")
+                            break
+                        log.info("Skaz response generated by configured OpenRouter model: %s",model)
+                        return answer.strip()
+                except (aiohttp.ClientError, asyncio.TimeoutError):
+                    if attempt>=len(retry_delays):
+                        failures.append(f"{model}: network/timeout")
+                        break
+                    log.warning("OpenRouter network/timeout error; retry %s",attempt+1)
+                    await asyncio.sleep(retry_delays[attempt])
+    raise RuntimeError("Не удалось получить ответ ни от одной бесплатной модели OpenRouter. " + "; ".join(failures))
 
 
 def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentioned=True, seed=None):
