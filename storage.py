@@ -26,6 +26,8 @@ def init_db():
         CREATE TABLE IF NOT EXISTS profiles(chat_id INTEGER NOT NULL,user_id INTEGER NOT NULL,display_name TEXT NOT NULL,profile TEXT NOT NULL,PRIMARY KEY(chat_id,user_id));
         CREATE TABLE IF NOT EXISTS group_lore(chat_id INTEGER PRIMARY KEY,summary TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS group_memory(chat_id INTEGER PRIMARY KEY,memory_json TEXT NOT NULL,updated_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS memory_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,memory_json TEXT NOT NULL,created_at TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS idx_memory_revisions_chat ON memory_revisions(chat_id,id);
         """)
     # Group history may contain sensitive volunteered details. On POSIX hosts
     # (including Termux), keep the SQLite database readable only by its owner.
@@ -209,30 +211,67 @@ def search_messages(chat, query, limit=8):
 
 def get_group_memory(chat):
     import json
+    empty = {key: [] for key in ("events", "running_jokes", "shared_facts", "open_threads", "participant_facts", "relationships", "preferences", "personal_context")}
     with connect() as c:
         row = c.execute(
             "SELECT memory_json FROM group_memory WHERE chat_id=?", (chat,)
         ).fetchone()
     if not row:
-        return {key: [] for key in ("events", "running_jokes", "shared_facts", "open_threads", "participant_facts", "relationships", "preferences", "personal_context")}
+        return empty
     try:
         value = json.loads(row["memory_json"])
     except (TypeError, ValueError):
-        return {key: [] for key in ("events", "running_jokes", "shared_facts", "open_threads", "participant_facts", "relationships", "preferences", "personal_context")}
+        return empty
     if not isinstance(value, dict):
-        return {key: [] for key in ("events", "running_jokes", "shared_facts", "open_threads", "participant_facts", "relationships", "preferences", "personal_context")}
-    return value
+        return empty
+    return {key: value.get(key, []) if isinstance(value.get(key, []), list) else [] for key in empty}
 
 
 def save_group_memory(chat, memory, updated_at):
+    """Save a snapshot and retain prior versions whenever memory actually changes."""
     import json
+    encoded = json.dumps(memory, ensure_ascii=False, sort_keys=True)
     with connect() as c:
+        row = c.execute(
+            "SELECT memory_json FROM group_memory WHERE chat_id=?", (chat,)
+        ).fetchone()
+        if row is None or row["memory_json"] != encoded:
+            c.execute(
+                "INSERT INTO memory_revisions(chat_id,memory_json,created_at) VALUES(?,?,?)",
+                (chat, encoded, updated_at),
+            )
         c.execute(
             "INSERT INTO group_memory(chat_id,memory_json,updated_at) VALUES(?,?,?) "
             "ON CONFLICT(chat_id) DO UPDATE SET "
             "memory_json=excluded.memory_json,updated_at=excluded.updated_at",
-            (chat, json.dumps(memory, ensure_ascii=False), updated_at),
+            (chat, encoded, updated_at),
         )
+
+
+def get_messages_by_telegram_ids(chat, telegram_ids):
+    """Fetch source messages referenced by structured-memory evidence IDs."""
+    ids = list(dict.fromkeys(int(x) for x in telegram_ids if str(x).isdigit()))[:100]
+    if not ids:
+        return []
+    result = []
+    with connect() as c:
+        for offset in range(0, len(ids), 80):
+            batch = ids[offset:offset + 80]
+            placeholders = ",".join("?" for _ in batch)
+            rows = c.execute(
+                f"SELECT * FROM messages WHERE chat_id=? AND telegram_message_id IN ({placeholders})",
+                [chat, *batch],
+            ).fetchall()
+            result.extend(dict(row) for row in rows)
+    by_id = {row["telegram_message_id"]: row for row in result}
+    return [by_id[mid] for mid in ids if mid in by_id]
+
+
+def get_memory_revision_count(chat):
+    with connect() as c:
+        return c.execute(
+            "SELECT COUNT(*) FROM memory_revisions WHERE chat_id=?", (chat,)
+        ).fetchone()[0]
 
 
 def forget_user_data(chat, user):
