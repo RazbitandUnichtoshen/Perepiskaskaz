@@ -523,7 +523,7 @@ def create_skaz_npc_meeting(event_id, created_at):
             "FROM skaz_npc_events WHERE id=?",
             (int(event_id),),
         ).fetchone()
-        if not event or event["event_type"] != "meeting" or event["status"] != "pending":
+        if not event or event["event_type"] != "meeting":
             return None
         existing = c.execute(
             "SELECT id,event_id,npc_id,npc_name,scheduled_day,location,status,last_checked_day,created_at,resolved_at "
@@ -532,7 +532,7 @@ def create_skaz_npc_meeting(event_id, created_at):
         ).fetchone()
         if existing:
             return dict(existing)
-        if not event["location"]:
+        if event["status"] != "pending" or not event["location"]:
             return None
         cur = c.execute(
             "INSERT INTO skaz_npc_meetings(event_id,npc_id,npc_name,scheduled_day,location,status,last_checked_day,created_at) "
