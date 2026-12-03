@@ -144,3 +144,26 @@ def test_fallback_describes_skaz_in_first_person():
     answer = bot.ordinary_fallback(-100, "Сказ, чем занимаешься?")
     assert any(phrase in answer.lower() for phrase in ("сижу", "сейчас дома", "отдыхаю"))
     assert "за окном мой чёрный кот" not in answer.lower()
+
+
+def test_proactive_join_is_limited_to_group_chats(monkeypatch):
+    import bot
+    monkeypatch.setattr(bot.random, "random", lambda: 0.0)
+    message = "Кстати, как думаете, почему в старой таверне никто не зажигает лампы?"
+    assert bot.should_proactively_join("supergroup", message, 1000, None)
+    assert not bot.should_proactively_join("private", message, 1000, None)
+
+
+def test_proactive_join_respects_cooldown_and_short_messages(monkeypatch):
+    import bot
+    monkeypatch.setattr(bot.random, "random", lambda: 0.0)
+    message = "Кстати, как думаете, почему в старой таверне никто не зажигает лампы?"
+    assert not bot.should_proactively_join("group", message, 1000, 500)
+    assert not bot.should_proactively_join("group", "Привет!", 1000, None)
+
+
+def test_proactive_join_is_rare(monkeypatch):
+    import bot
+    message = "Кстати, как думаете, почему в старой таверне никто не зажигает лампы?"
+    monkeypatch.setattr(bot.random, "random", lambda: 0.5)
+    assert not bot.should_proactively_join("group", message, 1000, None)
