@@ -253,6 +253,14 @@ def message_content(message):
     return content
 
 
+def build_message_filter():
+    media_filters = (filters.PHOTO | filters.VIDEO | filters.VOICE | filters.AUDIO |
+                     filters.Document.ALL | filters.Sticker.ALL | filters.ANIMATION |
+                     filters.VIDEO_NOTE | filters.CONTACT | filters.LOCATION |
+                     filters.POLL | filters.Dice.ALL)
+    return (filters.TEXT & ~filters.COMMAND) | filters.CAPTION | media_filters
+
+
 def is_bot_mentioned(text, username):
     if not text or not username:
         return False
@@ -521,11 +529,7 @@ def main():
     app=Application.builder().token(TOKEN).build()
     for name,fn in [("start",start),("help",help_cmd),("chatid",chatid),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
         app.add_handler(CommandHandler(name,fn))
-    media_filters = (filters.PHOTO | filters.VIDEO | filters.VOICE | filters.AUDIO |
-                     filters.Document.ALL | filters.Sticker.ALL | filters.ANIMATION |
-                     filters.VIDEO_NOTE | filters.CONTACT | filters.LOCATION |
-                     filters.POLL | filters.Dice.ALL)
-    app.add_handler(MessageHandler(((filters.TEXT & ~filters.COMMAND) | filters.CAPTION | media_filters),on_message))
+    app.add_handler(MessageHandler(build_message_filter(),on_message))
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
 if __name__=="__main__": main()
