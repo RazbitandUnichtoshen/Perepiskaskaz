@@ -374,9 +374,10 @@ async def update_encyclopedia(chat_id):
         prompt=f"Создай развлекательный портрет участника по сообщениям. Предыдущий:\n{old}\nНовые реплики:\n"+"\n".join("- "+m[:700] for m in messages[-20:])+"\nКоротко опиши манеру общения и шуточный фэнтезийный образ. Только наблюдения из текста."
         save_profile(chat_id,uid,name,await ask_ai(LORE_STYLE,prompt,0.5))
     old=get_group_summary(chat_id) or "Хроника начинается."
-    prompt=f"Предыдущая хроника:\n{old}\nНовые сообщения:\n"+"\n".join(f"{r['display_name']}: {r['message'][:500]}" for r in rows[-70:])+"\nПродолжи летопись: темы, события, повторяющиеся шутки и мемы группы. Не выдумывай события."
+    prompt=f"Предыдущая хроника:\n{old}\nНовые сообщения:\n"+"\n".join(f"{r['display_name']}: {r['message'][:500]}" for r in rows[-70:])+"\nПродолжи летопись, сохраняя только общие события самой группы, повторяющиеся безобидные шутки и совместные планы. Не включай личные признания, чувствительные сведения, адреса, контакты, частные конфликты и персональные детали. Не выдумывай события."
     save_group_summary(chat_id,await ask_ai(LORE_STYLE,prompt,0.5))
-    previous_memory=json.dumps(get_group_memory(chat_id),ensure_ascii=False)
+    previous_memory_data=get_group_memory(chat_id)
+    previous_memory=json.dumps(previous_memory_data,ensure_ascii=False)
     evidence_rows="\n".join(
         f"[msg:{r['telegram_message_id']}] {r['display_name']}: {r['message'][:500]}"
         for r in rows[-70:]
@@ -396,6 +397,10 @@ async def update_encyclopedia(chat_id):
     )
     raw_memory=await ask_ai(LORE_STYLE,memory_prompt,0.2)
     valid_ids={str(r["telegram_message_id"]) for r in rows if r["telegram_message_id"] is not None}
+    for category in ("events", "running_jokes", "shared_facts", "open_threads"):
+        for item in previous_memory_data.get(category, []):
+            if isinstance(item, dict):
+                valid_ids.update(str(x) for x in item.get("evidence_ids", []))
     memory=parse_group_memory(raw_memory,valid_ids)
     save_group_memory(chat_id,memory,datetime.now(timezone.utc).isoformat())
     mark_analysed([r["id"] for r in rows])
