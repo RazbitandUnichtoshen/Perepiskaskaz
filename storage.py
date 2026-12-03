@@ -32,6 +32,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS skaz_shop_wallet(wallet_id TEXT PRIMARY KEY,coins INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_shop_inventory(item_id TEXT PRIMARY KEY,quantity INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS skaz_shop_purchases(id INTEGER PRIMARY KEY AUTOINCREMENT,item_id TEXT NOT NULL,item_name TEXT NOT NULL,quantity INTEGER NOT NULL,unit_price INTEGER NOT NULL,total_price INTEGER NOT NULL,created_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS skaz_shop_visits(day_index INTEGER PRIMARY KEY,attendant TEXT NOT NULL,scene_json TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_skaz_diary_chat ON skaz_diary(chat_id,id);
         CREATE TABLE IF NOT EXISTS memory_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,memory_json TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_memory_revisions_chat ON memory_revisions(chat_id,id);
@@ -435,3 +436,22 @@ def buy_skaz_shop_item(item_id, item_name, quantity, unit_price, created_at):
         remaining = row["coins"] - total
     return {"ok": True, "coins": remaining, "total": total, "quantity": quantity,
             "item_id": item_id, "item_name": item_name}
+
+
+def get_skaz_shop_visit(day_index):
+    import json
+    with connect() as c:
+        row=c.execute("SELECT scene_json FROM skaz_shop_visits WHERE day_index=?",(int(day_index),)).fetchone()
+    if not row:return None
+    try:value=json.loads(row["scene_json"])
+    except (TypeError,ValueError):return None
+    return value if isinstance(value,dict) else None
+
+def save_skaz_shop_visit(day_index,scene,created_at):
+    import json
+    encoded=json.dumps(scene,ensure_ascii=False,sort_keys=True)
+    with connect() as c:
+        c.execute("INSERT OR IGNORE INTO skaz_shop_visits(day_index,attendant,scene_json,created_at) VALUES(?,?,?,?)",
+          (int(day_index),str(scene.get("attendant","closed")),encoded,str(created_at)))
+        row=c.execute("SELECT scene_json FROM skaz_shop_visits WHERE day_index=?",(int(day_index),)).fetchone()
+    return json.loads(row["scene_json"])

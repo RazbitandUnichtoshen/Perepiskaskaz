@@ -108,32 +108,46 @@ def world_snapshot(now=None):
     season_index = day_of_year // DAYS_PER_SEASON
     day_of_season = day_of_year % DAYS_PER_SEASON + 1
     seed = state.get("seed", "skaz-living-world-v2")
-    # A varied route, with a home day now and then; no clock-based daily timetable.
-    roll = _index(seed, f"where:{day_index}", 100)
-    if roll < 24:
-        pool = [0, 1, 2, 3, 4, 5]
-    elif roll < 49:
-        pool = [6, 7, 8, 9, 10, 11]
-    elif roll < 64:
-        pool = [12, 13, 14]
-    else:
-        pool = list(range(len(LOCATIONS)))
-    location = LOCATIONS[pool[_index(seed, f"place:{day_index}", len(pool))]]
-    hour, minute = divmod(seconds // 60, 60)
-    weather = WEATHER[_index(seed, f"weather:{day_index}", len(WEATHER))]
-    event = LOCAL_EVENTS[_index(seed, f"event:{day_index}", len(LOCAL_EVENTS))]
-    resident = RESIDENTS[_index(seed, f"resident:{day_index}", len(RESIDENTS))]
-    news = WORLD_NEWS[_index(seed, f"news:{day_index // 2}", len(WORLD_NEWS))]
-    # A rumour reaches Skaz only through a plausible source, never as omniscience.
-    hears_news = _index(seed, f"hears:{day_index}", 100) < 62
-    news_known = dict(news) if hears_news else None
+    adjacency = {
+        0:(1,2,4),1:(0,2,3,5),2:(0,1,3,4),3:(2,6),4:(0,2,5),
+        5:(1,4,6),6:(3,5,7,8),7:(6,8,9),8:(6,7,9),9:(8,10),
+        10:(9,11),11:(10,12,13,14),12:(11,13,14),13:(11,12),14:(11,12),
+    }
+    location_id=int(state.get("location_id",0))
+    location_day=int(state.get("location_day",-1))
+    route_history=list(state.get("route_history",[]))[-20:]
+    if location_day < 0:
+        location_day=0
+        route_history.append({"day":0,"location":LOCATIONS[location_id]["name"]})
+    while location_day < day_index:
+        next_day=location_day+1
+        if _index(seed,f"travel:{next_day}",100) < 58:
+            choices=adjacency.get(location_id,())
+            if choices:
+                location_id=choices[_index(seed,f"destination:{next_day}",len(choices))]
+        location_day=next_day
+        route_history.append({"day":location_day,"location":LOCATIONS[location_id]["name"]})
+        route_history=route_history[-20:]
+    if state.get("location_day") != location_day or state.get("location_id") != location_id or state.get("route_history") != route_history:
+        state["location_day"]=location_day
+        state["location_id"]=location_id
+        state["route_history"]=route_history
+        save_skaz_world_state(state,now.isoformat())
+    location=LOCATIONS[location_id]
+    hour,minute=divmod(seconds//60,60)
+    weather=WEATHER[_index(seed,f"weather:{day_index}",len(WEATHER))]
+    event=LOCAL_EVENTS[_index(seed,f"event:{day_index}",len(LOCAL_EVENTS))]
+    resident=RESIDENTS[_index(seed,f"resident:{day_index}",len(RESIDENTS))]
+    news=WORLD_NEWS[_index(seed,f"news:{day_index // 2}",len(WORLD_NEWS))]
+    hears_news=_index(seed,f"hears:{day_index}",100) < 62
+    news_known=dict(news) if hears_news else None
     return {
-        "day_index": day_index, "year": year, "season": SEASONS[season_index],
-        "day_of_season": day_of_season, "time": f"{hour:02d}:{minute:02d}",
-        "location": location["name"], "region": location["region"],
-        "nearby": location["nearby"], "weather": weather, "event": event,
-        "resident": resident, "news": news_known,
-        "calendar_note": state.get("calendar_note", "Календарная механика ботовая, не книжный канон."),
+        "day_index":day_index,"year":year,"season":SEASONS[season_index],
+        "day_of_season":day_of_season,"time":f"{hour:02d}:{minute:02d}",
+        "location":location["name"],"region":location["region"],
+        "nearby":location["nearby"],"weather":weather,"event":event,
+        "resident":resident,"news":news_known,"route_history":route_history,
+        "calendar_note":state.get("calendar_note","Календарная механика ботовая, не книжный канон."),
     }
 
 def format_world_context(snapshot=None):
@@ -144,8 +158,9 @@ def format_world_context(snapshot=None):
         f"Сказ сейчас находится: {s['location']} — {s['region']}.\n"
         f"Поблизости: {s['nearby']}.\n"
         f"Погода здесь: {s['weather']}. Это вымышленная погода, не прогноз для реального города.\n"
-        f"Местное происшествие: {s['event']}.\n"
-        f"Знакомый, которого он может знать или встретить: {s['resident']}\n"
+        f"Местное происшествие в городе или округе: {s['event']}. Оно не обязательно происходит рядом со Сказом.\n"
+        f"Один из людей, о которых он может знать: {s['resident']}\n"
+        f"Недавний маршрут: {', '.join(x['location'] for x in s.get('route_history', [])[-5:])}.\n"
     )
     if s.get("news"):
         n = s["news"]
