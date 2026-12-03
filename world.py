@@ -124,7 +124,7 @@ def world_snapshot(now=None):
         if _index(seed,f"travel:{next_day}",100) < 58:
             choices=adjacency.get(location_id,())
             if choices:
-                location_id=choices[_index(seed,f"destination:{next_day}",len(choices))]
+                location_id=choices[_index(seed,f"destination:{next_day}:{location_id}",len(choices))]
         location_day=next_day
         route_history.append({"day":location_day,"location":LOCATIONS[location_id]["name"]})
         route_history=route_history[-20:]
