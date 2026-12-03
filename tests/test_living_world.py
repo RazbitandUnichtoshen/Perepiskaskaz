@@ -217,3 +217,24 @@ def test_debts_are_persistent_and_settled_once(tmp_path, monkeypatch):
     assert get_skaz_npc_debts('settled')[0]['id'] == debt['id']
     assert get_skaz_npc_relationships()[0]['trust'] == 1
     assert get_skaz_npc_deeds('rem')[-1]['deed_type'] == 'debt_settled'
+
+def test_npc_context_changes_tone_with_recorded_trust(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from npc_life import format_npc_context
+    life = {'relationships': [{'npc_id': 'rem', 'npc_name': 'Рем', 'encounters': 2, 'bond': 'знакомые', 'trust': -3, 'last_location': 'Нижний край'}], 'initiatives': [], 'promises': []}
+    context = format_npc_context(life)
+    assert 'помнит неприятное' in context
+    life['relationships'][0]['trust'] = 6
+    context = format_npc_context(life)
+    assert 'доверяет заметно больше' in context
+
+
+def test_npc_profile_lists_outstanding_debts(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import record_skaz_npc_encounter, create_skaz_npc_debt
+    from npc_life import format_npc_profile
+    record_skaz_npc_encounter(1, 'rem', 'Рем', 'Нижний край', 'Познакомились', 'day-1')
+    debt = create_skaz_npc_debt('rem', 'skaz', 'вернуть книгу', 'debt')
+    profile = format_npc_profile('Рем')
+    assert 'Невозвращённые долги' in profile
+    assert f'/debt_paid {debt["id"]}' in profile
