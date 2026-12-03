@@ -296,7 +296,9 @@ def _analysis_finished(chat_id, completed):
     if analysis_tasks.get(chat_id) is completed:
         analysis_tasks.pop(chat_id, None)
     try:
-        if count_unanalysed(chat_id)>=ANALYZE_EVERY:
+        # Never spin in a tight retry loop when OpenRouter is unavailable.
+        # A later message or an explicit /analyze can retry the saved batch.
+        if completed.result() is True and count_unanalysed(chat_id)>=ANALYZE_EVERY:
             schedule_analysis(chat_id)
     except Exception:
         log.exception("could not reschedule pending analysis for chat %s",chat_id)
