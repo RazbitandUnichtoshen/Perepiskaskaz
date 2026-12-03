@@ -31,7 +31,8 @@ def test_ordinary_fallback_without_ai_is_conversational():
     import bot
     answer = bot.ordinary_fallback(-100, "Сказ, привет")
     assert answer
-    assert any(word in answer.lower() for word in ("привет", "здравств", "рад"))\n    assert "живые голоса" not in answer.lower()
+    assert any(word in answer.lower() for word in ("привет", "здравств", "рад"))
+    assert "живые голоса" not in answer.lower()
 
 
 def test_ordinary_fallback_explains_distinct_identity():
@@ -59,7 +60,8 @@ def test_ordinary_fallback_does_not_return_current_message_as_archive_hit(monkey
     ])
     answer = bot.ordinary_fallback(-100, "где находится дверь", seed=77)
     assert "Погоди" not in answer
-    assert any(word in answer.lower() for word in ("не хочу отвечать", "не уверен", "подробност"))\n    assert "могу попробовать разобраться" not in answer.lower()
+    assert any(word in answer.lower() for word in ("не хочу отвечать", "не уверен", "подробност"))
+    assert "могу попробовать разобраться" not in answer.lower()
 
 
 
