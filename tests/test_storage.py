@@ -1,0 +1,30 @@
+from pathlib import Path
+import storage
+
+
+def test_storage_round_trip(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "test.db")
+    storage.init_db()
+
+    chat_id = -100123
+    user_id = 42
+    assert storage.is_enabled(chat_id) is False
+
+    storage.set_enabled(chat_id, True)
+    assert storage.is_enabled(chat_id) is True
+
+    storage.save_message(chat_id, user_id, "Путник", "Проверочная реплика", 7, "2026-12-03T12:00:00+00:00")
+    assert storage.count_unanalysed(chat_id) == 1
+
+    rows = storage.get_recent_messages(chat_id, 10, only_unanalysed=True)
+    assert len(rows) == 1
+    assert rows[0]["message"] == "Проверочная реплика"
+
+    storage.save_profile(chat_id, user_id, "Путник", "Портрет")
+    assert storage.get_profile(chat_id, user_id) == "Портрет"
+
+    storage.save_group_summary(chat_id, "Первая запись летописи")
+    assert storage.get_group_summary(chat_id) == "Первая запись летописи"
+
+    storage.mark_analysed([rows[0]["id"]])
+    assert storage.count_unanalysed(chat_id) == 0
