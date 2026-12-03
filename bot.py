@@ -14,6 +14,8 @@ MODEL=os.getenv("OPENROUTER_MODEL","openrouter/free").strip()
 MAX_IMAGE_BYTES=max(1024*1024,int(os.getenv("MAX_IMAGE_BYTES",str(8*1024*1024))))
 ANALYZE_EVERY=max(10,int(os.getenv("ANALYZE_EVERY","30")))
 MAX_CONTEXT=max(30,int(os.getenv("MAX_CONTEXT_MESSAGES","100")))
+DIALOGUE_SESSION_SECONDS=max(30,int(os.getenv("DIALOGUE_SESSION_SECONDS","180")))
+dialogue_sessions={}
 LORE_DIR=Path(__file__).with_name("lore")
 log=logging.getLogger("chronicle")
 logging.basicConfig(level=logging.INFO)
@@ -397,12 +399,20 @@ async def on_message(update,context):
         if count_unanalysed(chat.id)>=ANALYZE_EVERY: schedule_analysis(chat.id)
     mentioned=is_bot_mentioned(content,context.bot.username)
     replying=bool(msg.reply_to_message and msg.reply_to_message.from_user and msg.reply_to_message.from_user.id==context.bot.id)
-    if mentioned or replying: await respond(update,context)
+    now=time.monotonic()
+    session_key=(chat.id,user.id)
+    active=dialogue_sessions.get(session_key,0)>now
+    if mentioned or replying or active:
+        dialogue_sessions[session_key]=now+DIALOGUE_SESSION_SECONDS
+        await respond(update,context)
+    else:
+        dialogue_sessions.pop(session_key,None)
 
 async def respond(update,context):
     msg=update.effective_message; chat_id=update.effective_chat.id
     await context.bot.send_chat_action(chat_id,"typing")
     history=get_recent_messages(chat_id,18) if is_enabled(chat_id) else []
+    history=[item for item in history if item.get("telegram_message_id") != msg.message_id]
     group_lore=get_group_summary(chat_id) or "Хроника пока не написана."
     group_memory=json.dumps(get_group_memory(chat_id),ensure_ascii=False)[:7000]
     context_text="\n".join(f"{x['display_name']}: {x['message'][:400]}" for x in history[-18:])
