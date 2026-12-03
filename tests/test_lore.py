@@ -169,3 +169,19 @@ def test_cancel_analysis_stops_pending_worker():
         bot.analysis_tasks.pop(chat_id, None)
 
     asyncio.run(scenario())
+
+
+def test_message_content_accepts_text_and_media_caption():
+    class Message:
+        text = None
+        caption = "  подпись к фотографии  "
+
+    assert bot.message_content(Message()) == "подпись к фотографии"
+    Message.text = " обычный текст "
+    assert bot.message_content(Message()) == "обычный текст"
+
+
+def test_bot_mention_requires_exact_username():
+    assert bot.is_bot_mentioned("Эй, @TavernBot, ответь", "tavernbot")
+    assert not bot.is_bot_mentioned("Эй, @tavernbot_extra", "tavernbot")
+    assert not bot.is_bot_mentioned("tavernbot без собачки", "tavernbot")
