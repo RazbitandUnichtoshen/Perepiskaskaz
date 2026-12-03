@@ -28,4 +28,4 @@ def test_telegram_split_respects_limit_and_preserves_text():
     chunks = bot.split_telegram_message(text, limit=120)
     assert len(chunks) > 1
     assert all(0 < len(chunk) <= 120 for chunk in chunks)
-    assert "".join(chunks).replace(" ", "") == text.replace(" ", "").replace("\n", "")
+    assert " ".join(chunks).split() == text.split()
