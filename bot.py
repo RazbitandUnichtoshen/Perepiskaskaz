@@ -232,14 +232,14 @@ def ordinary_fallback(chat_id, content, has_image=False):
     if has_image:
         return ("Фото получил, но сейчас ИИ-сервис недоступен, поэтому я не могу "
                 "распознать его содержимое. Команды, хроника и поиск по текстовому архиву продолжают работать.")
-    query=re.sub(r"@\\w+"," ",content or "").strip()
+    query=re.sub(r"@\w+"," ",content or "").strip()
     matches=search_messages(chat_id,query,limit=3) if is_enabled(chat_id) and len(query)>=3 else []
     if matches:
         lines=["ИИ сейчас недоступен. Нашёл похожие записи в архиве:"]
         for item in matches:
             date=item.get("created_at") or "дата неизвестна"
             lines.append(f"• {item['display_name']} ({date}): {item['message'][:220]}")
-        return "\\n".join(lines)
+        return "\n".join(lines)
     return ("Сейчас я работаю в обычном режиме без ИИ. Могу показать хронику (/lore), "
             "портрет (/portrait), статистику (/stats), память (/memory) или помочь найти "
             "старые сообщения по ключевым словам, если летопись включена.")
