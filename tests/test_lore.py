@@ -129,3 +129,22 @@ def test_relevant_lore_prefers_timeline_for_temporal_questions(monkeypatch):
     )
     result = bot.relevant_lore("Что происходило с Китаном в те три года?")
     assert "остаются открытым вопросом" in result
+
+
+def test_group_memory_parser_filters_unknown_evidence_and_limits_fields():
+    raw = """{
+      "events": [{"text": "Встреча в таверне", "participants": ["Аня"],
+                  "status": "confirmed", "evidence_ids": ["10", "999"]}],
+      "running_jokes": [{"text": "Старая шутка", "status": "joke"}],
+      "shared_facts": [], "open_threads": []
+    }"""
+    result = bot.parse_group_memory(raw, {"10"})
+    assert result["events"][0]["evidence_ids"] == ["10"]
+    assert result["events"][0]["status"] == "confirmed"
+    assert result["running_jokes"][0]["status"] == "joke"
+
+
+def test_group_memory_parser_rejects_non_json():
+    import pytest
+    with pytest.raises(ValueError):
+        bot.parse_group_memory("not json", set())
