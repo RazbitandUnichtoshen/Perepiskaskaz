@@ -5,3 +5,8 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Local Telegram Desktop exports; never commit chat history
+result.json
+telegram-export/
+exports/
