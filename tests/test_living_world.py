@@ -352,3 +352,60 @@ def test_meeting_invitation_shows_accept_and_decline_commands(tmp_path, monkeypa
         "meetings": [], "meeting_outcomes": []
     })
     assert f"/meet_accept {event['id']}" in context
+
+
+def test_world_snapshot_for_past_day_reconstructs_the_same_route(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from world import world_snapshot_for_day
+    start = datetime(2026, 12, 3, 10, tzinfo=timezone.utc)
+    world.world_snapshot(start)
+    for day in range(12):
+        expected = world.world_snapshot(start + timedelta(days=day))
+        historical = world_snapshot_for_day(day)
+        assert historical["location"] == expected["location"]
+        assert historical["weather"] == expected["weather"]
+        assert historical["event"] == expected["event"]
+
+
+def test_living_world_catches_up_each_missed_day_once(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from living_world import advance_living_world
+    from storage import get_skaz_adventure, get_skaz_world_state
+    start = datetime(2026, 12, 3, 10, tzinfo=timezone.utc)
+
+    first = advance_living_world(start)
+    assert first["advanced_days"] == 1
+    assert get_skaz_adventure(0) is not None
+
+    later = advance_living_world(start + timedelta(days=3))
+    assert later["advanced_days"] == 3
+    assert all(get_skaz_adventure(day) is not None for day in range(4))
+    assert get_skaz_world_state()["life_tick_day"] == 3
+
+    replay = advance_living_world(start + timedelta(days=3))
+    assert replay["advanced_days"] == 0
+    assert replay["adventure"] == later["adventure"]
+    assert get_skaz_world_state()["life_tick_day"] == 3
+
+
+def test_life_report_reads_calendar_and_recent_personal_events(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from living_world import advance_living_world, format_life_report
+    start = datetime(2026, 12, 3, 10, tzinfo=timezone.utc)
+    state = advance_living_world(start + timedelta(days=2))
+    report = format_life_report(state)
+    assert "год 1" in report
+    assert "Местное время" in report
+    assert "Сегодняшнее дело" in report
+    assert "Последние дни" in report
+    assert "Амулет" in report
+
+
+def test_read_only_npc_life_snapshot_does_not_create_new_events(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from npc_life import npc_life_snapshot
+    snap = world.world_snapshot(datetime(2026, 12, 3, 10, tzinfo=timezone.utc))
+    before = storage.get_skaz_npc_events()
+    npc_life_snapshot(snap)
+    after = storage.get_skaz_npc_events()
+    assert before == after

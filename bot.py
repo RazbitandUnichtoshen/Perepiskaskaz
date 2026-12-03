@@ -8,9 +8,10 @@ from telegram import Update
 from telegram.ext import Application, CommandHandler, MessageHandler, ContextTypes, filters
 from storage import *
 from world import format_world_context, world_snapshot
-from adventures import daily_adventure, format_adventure_context
+from adventures import format_adventure_context
+from living_world import advance_living_world, format_life_report
 from shop import is_shop_intent, process_purchase, format_shop_context, record_shop_visit
-from npc_life import daily_npc_life, format_npc_context, format_acquaintances, format_npc_profile, format_npc_meetings, accept_npc_meeting, decline_npc_meeting, NPCS
+from npc_life import format_npc_context, format_acquaintances, format_npc_profile, format_npc_meetings, accept_npc_meeting, decline_npc_meeting, NPCS
 
 load_dotenv()
 TOKEN=os.getenv("TELEGRAM_BOT_TOKEN","").strip()
@@ -502,7 +503,7 @@ async def admin(update):
 async def start(update,context):
     if update.effective_chat and update.effective_chat.type == "private" and update.effective_user:
         register_private_contact(update.effective_chat.id, datetime.now(timezone.utc).isoformat())
-    await update.effective_message.reply_text("Я — Сказ. Живу в Кагалоте, а с вами связываюсь через одну занятную вещицу, которую лучше не спрашивать, где я взял. Могу рассказывать о городе, своих делах и местных слухах. /world — где я, что происходит в Кагалоте и за его пределами; /help — команды. Если не хочешь получать от меня сообщения первым, используй /quiet; вернуть их можно командой /wake.")
+    await update.effective_message.reply_text("Я — Сказ. Живу в Кагалоте. Однажды стащил у Сквозника амулет, а он вдруг открыл мне окно в какой-то другой мир. Похоже, через него я могу с вами разговаривать. У меня тут своя жизнь, между прочим: дни идут, знакомые попадаются, дела случаются. /world — где я сейчас; /life — что творится в моей жизни; /help — остальные команды. И да, если не хочешь, чтобы я писал первым, есть /quiet.")
  
 async def quiet_cmd(update, context):
     if not update.effective_chat or update.effective_chat.type != "private":
@@ -548,12 +549,20 @@ async def name_reset_cmd(update, context):
 
 
 async def world_cmd(update,context):
-    s=world_snapshot()
-    parts=[f"Я сейчас в {s['location']}.", f"Погода тут — {s['weather']}.", f"В городе сегодня {s['event']}."]
+    state=advance_living_world()
+    s=state["snapshot"]
+    parts=[f"У нас сейчас год {s['year']}, сезон «{s['season']}», день {s['day_of_season']}; местное время {s['time']}.",
+           f"Я сейчас в {s['location']}.", f"Погода тут — {s['weather']}.", f"В городе сегодня {s['event']}.",
+           f"За день у меня было вот что: {state['adventure']['summary']}"]
     if s.get("news"):
         n=s["news"]
         parts.append(f"Ещё до меня дошла новость: {n['event']}. Рассказал {n['source']}; сам я этого не проверял.")
     await update.effective_message.reply_text(" ".join(parts))
+
+async def life_cmd(update, context):
+    state = advance_living_world()
+    await update.effective_message.reply_text(format_life_report(state))
+
 
 async def people_cmd(update,context):
     if context.args:
@@ -710,7 +719,7 @@ async def chatid(update,context):
 
 
 async def help_cmd(update,context):
-    await update.effective_message.reply_text("/quiet — не писать первым в личной переписке\n/wake — снова разрешить редкие личные сообщения\n/name [имя] — узнать или изменить обращение\n/name_reset — забыть сохранённое обращение\n/debt [имя] [описание] — записать долг Сказа знакомому\n/debt_from [имя] [описание] — записать долг знакомого Сказу\n/debts — список долгов\n/debt_paid [номер] — отметить возвращённый долг\n/promise [номер просьбы] [обещание] — принять просьбу\n/promise_done [номер] — отметить выполненное обещание\n/promise_break [номер] — признать невыполненное обещание\n/favor [имя] [описание] — записать оказанную услугу\n/favor_return [имя] [описание] — записать полученную услугу\n/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; чужой доступен админу\n/lore — краткая хроника группы\n/memory — подробная память группы (админ)\n/world — моё местонахождение, погода, местные события и новости из дальних мест\n/people [имя] — история встреч и незаконченные дела\n/people_done [номер] — закрыть завершённое дело\n/meetings — принятые встречи\n/meet_accept [номер] — согласиться на встречу\n/meet_decline [номер] — отказаться от встречи\n/chatid — показать ID чата для локального импорта архива\n/stats — статистика архива (админ)\n/analyze — обновить портреты и хронику (админ)\nЗовите меня «Сказ» или отвечайте на мои сообщения — я подключусь к разговору. Архив старой истории можно импортировать локально из Telegram Desktop.")
+    await update.effective_message.reply_text("/quiet — не писать первым в личной переписке\n/wake — снова разрешить редкие личные сообщения\n/name [имя] — узнать или изменить обращение\n/name_reset — забыть сохранённое обращение\n/debt [имя] [описание] — записать долг Сказа знакомому\n/debt_from [имя] [описание] — записать долг знакомого Сказу\n/debts — список долгов\n/debt_paid [номер] — отметить возвращённый долг\n/promise [номер просьбы] [обещание] — принять просьбу\n/promise_done [номер] — отметить выполненное обещание\n/promise_break [номер] — признать невыполненное обещание\n/favor [имя] [описание] — записать оказанную услугу\n/favor_return [имя] [описание] — записать полученную услугу\n/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; чужой доступен админу\n/lore — краткая хроника группы\n/memory — подробная память группы (админ)\n/world — моё местонахождение, погода, местные события и новости из дальних мест\n/life — мой календарь, сегодняшние дела и последние дни\n/people [имя] — история встреч и незаконченные дела\n/people_done [номер] — закрыть завершённое дело\n/meetings — принятые встречи\n/meet_accept [номер] — согласиться на встречу\n/meet_decline [номер] — отказаться от встречи\n/chatid — показать ID чата для локального импорта архива\n/stats — статистика архива (админ)\n/analyze — обновить портреты и хронику (админ)\nЗовите меня «Сказ» или отвечайте на мои сообщения — я подключусь к разговору. Архив старой истории можно импортировать локально из Telegram Desktop.")
 
 async def enable(update,context):
     if not await admin(update):
@@ -804,11 +813,12 @@ async def respond(update,context):
             return
     recalled=search_messages(chat_id,content,limit=8) if is_enabled(chat_id) else []
     skaz_diary=get_skaz_diary(chat_id,limit=8)
-    world_snapshot_now=world_snapshot()
+    living_state=advance_living_world()
+    world_snapshot_now=living_state["snapshot"]
     world_state_context=format_world_context(world_snapshot_now)
-    adventure=daily_adventure(world_snapshot_now["day_index"], snapshot=world_snapshot_now)
+    adventure=living_state["adventure"]
     adventure_context=format_adventure_context(adventure)
-    npc_life=daily_npc_life(world_snapshot_now, datetime.now(timezone.utc).isoformat())
+    npc_life=living_state["npc_life"]
     npc_context=format_npc_context(npc_life)
     shop_context=""
     if is_shop_intent(content):
@@ -1152,8 +1162,11 @@ async def private_initiative_loop(app):
                 # Aim for about one spontaneous note per day, with at least an 18-hour gap.
                 if random.random() > 0.12:
                     continue
-                snapshot=world_snapshot()
+                living_state=advance_living_world()
+                snapshot=living_state["snapshot"]
                 world_context=format_world_context(snapshot)
+                adventure_context=format_adventure_context(living_state["adventure"])
+                npc_context=format_npc_context(living_state["npc_life"])
                 diary=get_skaz_diary(contact["chat_id"],limit=5)
                 diary_text="\\n".join(x.get("reply","")[:500] for x in diary) or "Личная летопись пока пуста."
                 preferred_name=get_preferred_name(contact["chat_id"])
@@ -1167,6 +1180,8 @@ async def private_initiative_loop(app):
                     "Не начинай каждый раз одинаково.\\n\\n"
                     f"ПРЕДПОЧТИТЕЛЬНОЕ ОБРАЩЕНИЕ СОБЕСЕДНИКА: {preferred_name or 'не установлено'}. Используй имя редко и естественно.\\n\\n"
                     f"ТЕКУЩЕЕ СОСТОЯНИЕ МИРА:\\n{world_context}\\n\\n"
+                    f"ТВОЯ ПОВСЕДНЕВНАЯ ЖИЗНЬ СЕГОДНЯ:\\n{adventure_context}\\n\\n"
+                    f"ТВОИ ЗНАКОМЫЕ И ИХ ДЕЛА:\\n{npc_context}\\n\\n"
                     f"НЕДАВНИЕ ЗАПИСИ ТВОЕЙ ЛЕТОПИСИ:\\n{diary_text}"
                 )
                 answer=await ask_ai(build_skaz_system_prompt(),prompt)
@@ -1182,16 +1197,29 @@ async def private_initiative_loop(app):
                 log.exception("Private proactive message failed for chat %s",contact["chat_id"])
 
 
-async def start_private_initiative(app):
+async def living_world_loop(app):
+    """Advance the fictional calendar and personal life even between conversations."""
+    while True:
+        try:
+            state = advance_living_world()
+            if state["advanced_days"]:
+                log.info("Skaz's living world advanced by %s day(s)", state["advanced_days"])
+        except Exception:
+            log.exception("Skaz's living-world heartbeat failed")
+        await asyncio.sleep(900)
+
+
+async def start_background_loops(app):
     app.create_task(private_initiative_loop(app), name="skaz-private-initiative")
+    app.create_task(living_world_loop(app), name="skaz-living-world")
 
 
 def main():
     if not TOKEN: raise SystemExit("Добавь TELEGRAM_BOT_TOKEN в переменные окружения")
     init_db()
     log.info("Loaded %s lore files",len(LORE_DOCS))
-    app=Application.builder().token(TOKEN).post_init(start_private_initiative).build()
-    for name,fn in [("start",start),("help",help_cmd),("quiet",quiet_cmd),("wake",wake_cmd),("name",name_cmd),("name_reset",name_reset_cmd),("world",world_cmd),("people",people_cmd),("people_done",people_done_cmd),("meetings",meetings_cmd),("meet_accept",meet_accept_cmd),("meet_decline",meet_decline_cmd),("promise",promise_accept_cmd),("promise_done",promise_done_cmd),("promise_break",promise_break_cmd),("favor",favor_cmd),("favor_return",favor_return_cmd),("debt",debt_cmd),("debt_from",debt_from_cmd),("debts",debts_cmd),("debt_paid",debt_paid_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
+    app=Application.builder().token(TOKEN).post_init(start_background_loops).build()
+    for name,fn in [("start",start),("help",help_cmd),("quiet",quiet_cmd),("wake",wake_cmd),("name",name_cmd),("name_reset",name_reset_cmd),("world",world_cmd),("life",life_cmd),("people",people_cmd),("people_done",people_done_cmd),("meetings",meetings_cmd),("meet_accept",meet_accept_cmd),("meet_decline",meet_decline_cmd),("promise",promise_accept_cmd),("promise_done",promise_done_cmd),("promise_break",promise_break_cmd),("favor",favor_cmd),("favor_return",favor_return_cmd),("debt",debt_cmd),("debt_from",debt_from_cmd),("debts",debts_cmd),("debt_paid",debt_paid_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
         app.add_handler(CommandHandler(name,fn))
     app.add_handler(MessageHandler(build_message_filter(),on_message))
     # Keep the bot alive through temporary Telegram/VPN/mobile-network outages.

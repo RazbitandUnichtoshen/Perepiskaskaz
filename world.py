@@ -81,6 +81,65 @@ def _index(seed, label, size):
     digest = hashlib.sha256(f"{seed}:{label}".encode("utf-8")).digest()
     return int.from_bytes(digest[:8], "big") % size
 
+
+_WORLD_ADJACENCY = {
+    0:(1,2,4),1:(0,2,3,5),2:(0,1,3,4),3:(2,6),4:(0,2,5),
+    5:(1,4,6),6:(3,5,7,8),7:(6,8,9),8:(6,7,9),9:(8,10),
+    10:(9,11),11:(10,12,13,14),12:(11,13,14),13:(11,12),14:(11,12),
+}
+
+
+def next_location_id(location_id, next_day, seed=None):
+    """Advance one deterministic step along an existing road connection."""
+    if seed is None:
+        state = get_skaz_world_state() or {}
+        seed = state.get("seed", "skaz-living-world-v2")
+    location_id = int(location_id)
+    if _index(seed, f"travel:{int(next_day)}", 100) < 58:
+        choices = _WORLD_ADJACENCY.get(location_id, ())
+        if choices:
+            return choices[_index(seed, f"destination:{int(next_day)}:{location_id}", len(choices))]
+    return location_id
+
+
+def location_id_for_day(day_index, seed=None):
+    """Reconstruct the persistent route from the original home to a given day."""
+    if seed is None:
+        state = get_skaz_world_state() or {}
+        seed = state.get("seed", "skaz-living-world-v2")
+    location_id = 0
+    for next_day in range(1, max(0, int(day_index)) + 1):
+        location_id = next_location_id(location_id, next_day, seed)
+    return location_id
+
+
+def world_snapshot_for_day(day_index, location_id=None):
+    """Build a stable noon snapshot for a past/current day without changing the clock."""
+    state = get_skaz_world_state() or {}
+    seed = state.get("seed", "skaz-living-world-v2")
+    day_index = max(0, int(day_index))
+    if location_id is None:
+        location_id = location_id_for_day(day_index, seed)
+    location = LOCATIONS[int(location_id)]
+    year = day_index // DAYS_PER_YEAR + 1
+    day_of_year = day_index % DAYS_PER_YEAR
+    season_index = day_of_year // DAYS_PER_SEASON
+    day_of_season = day_of_year % DAYS_PER_SEASON + 1
+    weather = WEATHER[_index(seed, f"weather:{day_index}", len(WEATHER))]
+    event = LOCAL_EVENTS[_index(seed, f"event:{day_index}", len(LOCAL_EVENTS))]
+    resident = RESIDENTS[_index(seed, f"resident:{day_index}", len(RESIDENTS))]
+    news = WORLD_NEWS[_index(seed, f"news:{day_index // 2}", len(WORLD_NEWS))]
+    news_known = dict(news) if _index(seed, f"hears:{day_index}", 100) < 62 else None
+    return {
+        "day_index": day_index, "year": year,
+        "season": SEASONS[season_index], "day_of_season": day_of_season,
+        "time": "12:00", "location": location["name"], "region": location["region"],
+        "nearby": location["nearby"], "weather": weather, "event": event,
+        "resident": resident, "news": news_known,
+        "route_history": [{"day": day_index, "location": location["name"]}],
+        "calendar_note": state.get("calendar_note", "Календарная механика ботовая, не книжный канон."),
+    }
+
 def _ensure_anchor(now):
     state = get_skaz_world_state()
     if state and state.get("anchor_utc"):
@@ -108,11 +167,7 @@ def world_snapshot(now=None):
     season_index = day_of_year // DAYS_PER_SEASON
     day_of_season = day_of_year % DAYS_PER_SEASON + 1
     seed = state.get("seed", "skaz-living-world-v2")
-    adjacency = {
-        0:(1,2,4),1:(0,2,3,5),2:(0,1,3,4),3:(2,6),4:(0,2,5),
-        5:(1,4,6),6:(3,5,7,8),7:(6,8,9),8:(6,7,9),9:(8,10),
-        10:(9,11),11:(10,12,13,14),12:(11,13,14),13:(11,12),14:(11,12),
-    }
+    adjacency = _WORLD_ADJACENCY
     location_id=int(state.get("location_id",0))
     location_day=int(state.get("location_day",-1))
     route_history=list(state.get("route_history",[]))[-20:]

@@ -4,6 +4,7 @@ import hashlib
 from storage import (
     get_skaz_npc_relationships,
     get_skaz_npc_history,
+    get_skaz_npc_encounter,
     record_skaz_npc_encounter,
     create_skaz_npc_event,
     get_skaz_npc_events,
@@ -178,6 +179,20 @@ def daily_npc_life(snapshot, created_at=None):
     return {
         "encounter": encounter,
         "meeting_outcomes": meeting_outcomes,
+        "meetings": get_skaz_npc_meetings("waiting", 10),
+        "relationships": get_skaz_npc_relationships(),
+        "initiatives": get_skaz_npc_events("pending", 5),
+        "promises": get_skaz_npc_promises("open", 10),
+        "debts": get_skaz_npc_debts("open", limit=20),
+    }
+
+
+def npc_life_snapshot(snapshot):
+    """Read the current state of Skaz's acquaintances without creating new events."""
+    day = int(snapshot["day_index"])
+    return {
+        "encounter": get_skaz_npc_encounter(day),
+        "meeting_outcomes": [],
         "meetings": get_skaz_npc_meetings("waiting", 10),
         "relationships": get_skaz_npc_relationships(),
         "initiatives": get_skaz_npc_events("pending", 5),

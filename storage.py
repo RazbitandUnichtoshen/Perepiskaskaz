@@ -472,6 +472,17 @@ def save_skaz_shop_visit(day_index,scene,created_at):
     return json.loads(row["scene_json"])
 
 
+def get_skaz_npc_encounter(day_index):
+    """Read the one encounter recorded for a simulated day, without mutating life."""
+    with connect() as c:
+        row = c.execute(
+            "SELECT day_index,npc_id,npc_name,location,scene,created_at "
+            "FROM skaz_npc_encounters WHERE day_index=?",
+            (int(day_index),),
+        ).fetchone()
+    return dict(row) if row else None
+
+
 def record_skaz_npc_encounter(day_index, npc_id, npc_name, location, scene, created_at):
     """Persist one encounter per simulated day and update affinity exactly once."""
     with connect() as c:
