@@ -116,3 +116,22 @@ def test_chat_stats_report_archive_range_and_pending_count(tmp_path, monkeypatch
     assert stats["pending"] == 2
     assert stats["first_message"].startswith("2025-01-01")
     assert stats["last_message"].startswith("2025-01-02")
+
+
+
+def test_group_memory_revisions_and_evidence_lookup(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "memory_revisions.db")
+    storage.init_db()
+    chat_id = -100991
+    storage.save_message(chat_id, 7, "Китан", "Мы нашли старый ключ у таверны", 901, "2025-02-01T10:00:00")
+    first = {"events": [{"text": "Нашли старый ключ", "participants": ["Китан"],
+                         "status": "confirmed", "evidence_ids": ["901"]}]}
+    storage.save_group_memory(chat_id, first, "2025-02-01T10:01:00")
+    storage.save_group_memory(chat_id, first, "2025-02-01T10:02:00")
+    second = {"events": first["events"], "preferences": [{"text": "Любят загадки"}]}
+    storage.save_group_memory(chat_id, second, "2025-02-02T10:00:00")
+
+    assert storage.get_memory_revision_count(chat_id) == 2
+    evidence = storage.get_messages_by_telegram_ids(chat_id, ["901", "999"])
+    assert len(evidence) == 1
+    assert evidence[0]["message"] == "Мы нашли старый ключ у таверны"
