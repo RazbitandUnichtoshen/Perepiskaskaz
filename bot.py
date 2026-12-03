@@ -1,4 +1,5 @@
-import os, asyncio, logging
+import os, asyncio, logging, re
+from pathlib import Path
 from datetime import datetime, timezone
 import aiohttp
 from dotenv import load_dotenv
@@ -7,138 +8,158 @@ from telegram.ext import Application, CommandHandler, MessageHandler, ContextTyp
 from storage import *
 
 load_dotenv()
-TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
-MODEL = os.getenv("OPENROUTER_MODEL", "openrouter/free").strip()
-ANALYZE_EVERY = max(10, int(os.getenv("ANALYZE_EVERY", "30")))
-MAX_CONTEXT = max(30, int(os.getenv("MAX_CONTEXT_MESSAGES", "100")))
-log = logging.getLogger("chronicle")
+TOKEN=os.getenv("TELEGRAM_BOT_TOKEN","").strip()
+API_KEY=os.getenv("OPENROUTER_API_KEY","").strip()
+MODEL=os.getenv("OPENROUTER_MODEL","openrouter/free").strip()
+ANALYZE_EVERY=max(10,int(os.getenv("ANALYZE_EVERY","30")))
+MAX_CONTEXT=max(30,int(os.getenv("MAX_CONTEXT_MESSAGES","100")))
+LORE_DIR=Path(__file__).with_name("lore")
+log=logging.getLogger("chronicle")
 logging.basicConfig(level=logging.INFO)
 
-LORE_STYLE = """Ты — летописец и собеседник из мира книг «Сломанный сказ». Поддерживай атмосферу странного фэнтези: трактиры, артефакты, дороги между мирами, суховатый юмор, ощущение древней истории за обычными словами.
-Не утверждай, что вымышленные события реально происходили. Не выдумывай канон книг: если не знаешь деталь, обходи её или говори загадочно, но не выдавай догадку за факт. Не копируй дословно большие фрагменты книг.
-В общении будь живым участником беседы, а не постоянно говорящим пафосными загадками. Подстраивайся под тон группы, отвечай естественно, иногда с иронией. Не превращай каждый ответ в монолог.
-Портреты — только развлекательные впечатления по переписке, не диагнозы и не утверждения о реальной личности. Не делай выводов о здоровье, политике, религии, этничности, сексуальности и других чувствительных характеристиках. Не унижай участников. Различай факты, шутки и предположения."""
+LORE_STYLE="""Ты — летописец и собеседник из мира книг «Сломанный сказ». Говори естественно, с атмосферой странного фэнтези, трактиров, артефактов, дорог между мирами и суховатого юмора. Не превращай каждый ответ в пророчество: умей нормально шутить и поддерживать бытовой разговор.
+Приоритет источников: файлы CANON и SERIES BIBLE — установленный канон; CONTINUITY — детали непрерывности; планы и черновики — только планы, не свершившиеся события. Если источники расходятся, не выдумывай решение: отметь неопределённость или не затрагивай её. Не выдавай план будущей арки за уже произошедшее. Не придумывай факты о мире. Большие фрагменты книг дословно не цитируй.
+Портреты участников — развлекательные образы по сообщениям, не диагнозы и не утверждения об их реальной личности. Не делай выводов о чувствительных характеристиках и не унижай людей. Различай факты, шутки и предположения."""
 
-async def ask_ai(system, prompt, temperature=0.75):
-    if not API_KEY:
-        raise RuntimeError("Не задан OPENROUTER_API_KEY в .env")
-    payload = {"model": MODEL, "messages":[{"role":"system","content":system},{"role":"user","content":prompt}], "temperature":temperature}
-    headers = {"Authorization":f"Bearer {API_KEY}","Content-Type":"application/json","HTTP-Referer":"https://openrouter.ai/","X-Title":"Slomaniy Skaz Chronicle"}
-    timeout = aiohttp.ClientTimeout(total=90)
+def load_lore():
+    docs=[]
+    if LORE_DIR.exists():
+        for p in sorted(LORE_DIR.rglob("*.md")):
+            try: docs.append((str(p.relative_to(LORE_DIR)),p.read_text(encoding="utf-8")))
+            except OSError: log.exception("Cannot read lore file %s",p)
+    return docs
+
+LORE_DOCS=load_lore()
+
+def relevant_lore(query, limit=10500):
+    words=set(re.findall(r"[а-яёa-z0-9]{3,}",query.lower()))
+    ranked=[]
+    for name,content in LORE_DOCS:
+        sections=re.split(r"(?=^#{1,3} )",content,flags=re.M)
+        for section in sections:
+            if not section.strip(): continue
+            tokens=set(re.findall(r"[а-яёa-z0-9]{3,}",section.lower()))
+            score=len(words & tokens)
+            if name.startswith(("01_","05_")): score+=2
+            if score: ranked.append((score,name,section.strip()))
+    ranked.sort(key=lambda x:x[0],reverse=True)
+    out=[]; used=0; seen=set()
+    for score,name,section in ranked:
+        key=(name,section[:100])
+        if key in seen: continue
+        piece=f"[{name}]\n{section}"
+        if used+len(piece)>limit: continue
+        out.append(piece); used+=len(piece); seen.add(key)
+    return "\n\n---\n\n".join(out) if out else "В локальной базе нет точного ответа на этот вопрос. Не выдумывай канон."
+
+async def ask_ai(system,prompt,temperature=0.7):
+    if not API_KEY: raise RuntimeError("Не задан OPENROUTER_API_KEY")
+    payload={"model":MODEL,"messages":[{"role":"system","content":system},{"role":"user","content":prompt}],"temperature":temperature,"max_tokens":900}
+    headers={"Authorization":f"Bearer {API_KEY}","Content-Type":"application/json","HTTP-Referer":"https://openrouter.ai/","X-Title":"Slomaniy Skaz Chronicle"}
+    timeout=aiohttp.ClientTimeout(total=90)
     async with aiohttp.ClientSession(timeout=timeout) as s:
         async with s.post("https://openrouter.ai/api/v1/chat/completions",json=payload,headers=headers) as r:
-            data = await r.json()
-            if r.status >= 400: raise RuntimeError(f"OpenRouter HTTP {r.status}: {data}")
+            data=await r.json()
+            if r.status>=400: raise RuntimeError(f"OpenRouter HTTP {r.status}: {data}")
             return data["choices"][0]["message"]["content"].strip()
 
 def display(user):
-    name = " ".join(x for x in [user.first_name,user.last_name] if x) or "Путник"
+    name=" ".join(x for x in [user.first_name,user.last_name] if x) or "Путник"
     return f"@{user.username}" if user.username else name
 
 async def admin(update):
-    m = await update.effective_chat.get_member(update.effective_user.id)
+    m=await update.effective_chat.get_member(update.effective_user.id)
     return m.status in ("administrator","creator")
 
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.effective_message.reply_text("Я — летописец этой таверны. Могу поддержать разговор в духе «Сломанного сказа», вести хронику и составлять игровые портреты по переписке. Сбор сообщений включается администратором командой /enable только после уведомления участников. Команды: /help")
+async def start(update,context):
+    await update.effective_message.reply_text("Я — летописец этой таверны. Знаю записи о Кагалоте, Кitanе и его спутниках. Могу поддержать разговор, вести хронику и составлять игровые портреты. Сбор новых сообщений включает администратор командой /enable после предупреждения группы. /help — команды.")
 
-async def help_cmd(update, context):
-    await update.effective_message.reply_text(
-        "/enable — включить сбор новых сообщений (админ; сначала предупредите группу)\n"
-        "/disable — остановить сбор\n/portrait — ваш портрет; ответьте этой командой на сообщение другого участника\n"
-        "/lore — хроника группы\n/analyze — обновить портреты и хронику (админ)\n"
-        "Чтобы поговорить со мной, ответьте на моё сообщение или упомяните меня. Я не читаю старую историю."
-    )
+async def help_cmd(update,context):
+    await update.effective_message.reply_text("/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; ответьте командой на сообщение участника\n/lore — хроника группы\n/analyze — обновить портреты и хронику (админ)\nЗадайте мне вопрос ответом на моё сообщение или упомяните меня. Старую историю я не читаю.")
 
-async def enable(update, context):
+async def enable(update,context):
     if not await admin(update):
-        await update.effective_message.reply_text("Эту печать может поставить только администратор.")
-        return
-    set_enabled(update.effective_chat.id, True)
-    await update.effective_message.reply_text("Печать летописи поставлена. С этого момента сохраняются только новые текстовые сообщения. Пусть каждый знает, что его слова попадут в хронику.")
+        await update.effective_message.reply_text("Эту печать может поставить только администратор."); return
+    set_enabled(update.effective_chat.id,True)
+    await update.effective_message.reply_text("Печать летописи поставлена. С этого момента сохраняются новые текстовые сообщения. Убедитесь, что участники предупреждены.")
 
-async def disable(update, context):
+async def disable(update,context):
     if not await admin(update):
-        await update.effective_message.reply_text("Снять печать может только администратор.")
-        return
-    set_enabled(update.effective_chat.id, False)
+        await update.effective_message.reply_text("Снять печать может только администратор."); return
+    set_enabled(update.effective_chat.id,False)
     await update.effective_message.reply_text("Летопись остановлена. Новые сообщения больше не сохраняются.")
 
-async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    msg, user, chat = update.effective_message, update.effective_user, update.effective_chat
+async def on_message(update,context):
+    msg,user,chat=update.effective_message,update.effective_user,update.effective_chat
     if not msg or not user or user.is_bot or not msg.text: return
     if is_enabled(chat.id):
         save_message(chat.id,user.id,display(user),msg.text,msg.message_id,datetime.now(timezone.utc).isoformat())
-        if count_unanalysed(chat.id) >= ANALYZE_EVERY:
-            asyncio.create_task(safe_analyze(chat.id))
-    me = context.bot.username
-    mentioned = bool(me and f"@{me.lower()}" in msg.text.lower())
-    replying = bool(msg.reply_to_message and msg.reply_to_message.from_user and msg.reply_to_message.from_user.id == context.bot.id)
-    if mentioned or replying:
-        await respond(update, context)
+        if count_unanalysed(chat.id)>=ANALYZE_EVERY: asyncio.create_task(safe_analyze(chat.id))
+    me=context.bot.username
+    mentioned=bool(me and f"@{me.lower()}" in msg.text.lower())
+    replying=bool(msg.reply_to_message and msg.reply_to_message.from_user and msg.reply_to_message.from_user.id==context.bot.id)
+    if mentioned or replying: await respond(update,context)
 
-async def respond(update, context):
-    msg = update.effective_message
-    chat_id = update.effective_chat.id
+async def respond(update,context):
+    msg=update.effective_message; chat_id=update.effective_chat.id
     await context.bot.send_chat_action(chat_id,"typing")
-    history = get_recent_messages(chat_id, 18) if is_enabled(chat_id) else []
-    lore = get_group_summary(chat_id) or "Хроника пока не написана."
-    context_text = "\n".join(f"{x['display_name']}: {x['message'][:500]}" for x in history[-18:])
-    prompt = f"Хроника группы:\n{lore[:2500]}\n\nНедавний разговор:\n{context_text}\n\nСообщение собеседника ({display(update.effective_user)}):\n{msg.text}\n\nОтветь непосредственно на его сообщение. Обычно 1–5 предложений. Не пересказывай хронику без необходимости."
+    history=get_recent_messages(chat_id,18) if is_enabled(chat_id) else []
+    group_lore=get_group_summary(chat_id) or "Хроника пока не написана."
+    context_text="\n".join(f"{x['display_name']}: {x['message'][:400]}" for x in history[-18:])
+    canon=relevant_lore(msg.text+" "+context_text)
+    prompt=f"СПРАВКА ИЗ КНИГ (используй только если относится к вопросу):\n{canon}\n\nХРОНИКА ЭТОЙ ГРУППЫ:\n{group_lore[:1800]}\n\nНЕДАВНИЙ РАЗГОВОР:\n{context_text}\n\nСООБЩЕНИЕ ({display(update.effective_user)}):\n{msg.text}\n\nОтветь по существу. Обычно 1–5 предложений."
     try:
-        answer = await ask_ai(LORE_STYLE,prompt)
-        for i in range(0,len(answer),3900):
-            await msg.reply_text(answer[i:i+3900])
+        answer=await ask_ai(LORE_STYLE,prompt)
+        for i in range(0,len(answer),3900): await msg.reply_text(answer[i:i+3900])
     except Exception:
         log.exception("reply failed")
-        await msg.reply_text("Похоже, в междумирье сейчас помехи. Попробуй позвать меня ещё раз чуть позже.")
+        await msg.reply_text("Похоже, в междумирье сейчас помехи. Попробуй позвать меня ещё раз позже.")
 
+analysis_locks={}
 async def safe_analyze(chat_id):
-    try: await update_encyclopedia(chat_id)
-    except Exception: log.exception("analysis failed")
+    lock=analysis_locks.setdefault(chat_id,asyncio.Lock())
+    if lock.locked(): return
+    async with lock:
+        try: await update_encyclopedia(chat_id)
+        except Exception: log.exception("analysis failed")
 
 async def update_encyclopedia(chat_id):
-    rows = get_recent_messages(chat_id,MAX_CONTEXT,only_unanalysed=True)
-    if len(rows) < 5: return
+    rows=get_recent_messages(chat_id,MAX_CONTEXT,only_unanalysed=True)
+    if len(rows)<5: return
     grouped={}
     for r in rows: grouped.setdefault((r["user_id"],r["display_name"]),[]).append(r["message"])
     for (uid,name),messages in grouped.items():
         old=get_profile(chat_id,uid) or "Портрета пока нет."
-        prompt=f"Предыдущий портрет:\n{old}\n\nНовые реплики {name}:\n" + "\n".join("- "+m[:900] for m in messages[-30:]) + "\n\nОбнови короткий портрет: наблюдения по переписке, манера общения, шуточный фэнтезийный образ. Не выдумывай биографию."
-        result=await ask_ai(LORE_STYLE,prompt,0.55)
-        save_profile(chat_id,uid,name,result)
-    old_lore=get_group_summary(chat_id) or "Хроника начинается."
-    prompt=f"Предыдущая хроника:\n{old_lore}\n\nНовые сообщения:\n"+"\n".join(f"{r['display_name']}: {r['message'][:600]}" for r in rows[-80:])+"\n\nПродолжи летопись: темы, повторяющиеся шутки, события и внутренние мемы. Сохраняй атмосферу странного фэнтези, но не превращай обычные разговоры в выдуманные факты."
-    save_group_summary(chat_id,await ask_ai(LORE_STYLE,prompt,0.55))
+        prompt=f"Создай развлекательный портрет участника по сообщениям. Предыдущий:\n{old}\nНовые реплики:\n"+"\n".join("- "+m[:700] for m in messages[-20:])+"\nКоротко опиши манеру общения и шуточный фэнтезийный образ. Только наблюдения из текста."
+        save_profile(chat_id,uid,name,await ask_ai(LORE_STYLE,prompt,0.5))
+    old=get_group_summary(chat_id) or "Хроника начинается."
+    prompt=f"Предыдущая хроника:\n{old}\nНовые сообщения:\n"+"\n".join(f"{r['display_name']}: {r['message'][:500]}" for r in rows[-70:])+"\nПродолжи летопись: темы, события, повторяющиеся шутки и мемы группы. Не выдумывай события."
+    save_group_summary(chat_id,await ask_ai(LORE_STYLE,prompt,0.5))
     mark_analysed([r["id"] for r in rows])
 
-async def portrait(update, context):
+async def portrait(update,context):
     target=update.effective_user
-    if update.effective_message.reply_to_message and update.effective_message.reply_to_message.from_user:
-        target=update.effective_message.reply_to_message.from_user
-    profile=get_profile(update.effective_chat.id,target.id)
-    await update.effective_message.reply_text(profile or "Портрет ещё не проявился. Нужны новые сообщения и включённая летопись.")
+    if update.effective_message.reply_to_message and update.effective_message.reply_to_message.from_user: target=update.effective_message.reply_to_message.from_user
+    await update.effective_message.reply_text(get_profile(update.effective_chat.id,target.id) or "Портрет ещё не проявился. Нужны новые сообщения и включённая летопись.")
 
-async def lore_cmd(update, context):
+async def lore_cmd(update,context):
     await update.effective_message.reply_text(get_group_summary(update.effective_chat.id) or "Книга пока чиста. Летопись появится после накопления сообщений и анализа.")
 
-async def analyze(update, context):
+async def analyze(update,context):
     if not await admin(update):
-        await update.effective_message.reply_text("Эта команда доступна только администраторам.")
-        return
+        await update.effective_message.reply_text("Эта команда доступна только администраторам."); return
     await update.effective_message.reply_text("Перелистываю записи…")
     await safe_analyze(update.effective_chat.id)
-    await update.effective_message.reply_text("Готово. Если записей пока мало, новые портреты могли не появиться.")
+    await update.effective_message.reply_text("Готово. Если записей пока мало, новых записей в энциклопедии может не быть.")
 
 def main():
-    if not TOKEN: raise SystemExit("Добавь TELEGRAM_BOT_TOKEN в .env")
+    if not TOKEN: raise SystemExit("Добавь TELEGRAM_BOT_TOKEN в переменные окружения")
     init_db()
+    log.info("Loaded %s lore files",len(LORE_DOCS))
     app=Application.builder().token(TOKEN).build()
     for name,fn in [("start",start),("help",help_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("analyze",analyze)]:
         app.add_handler(CommandHandler(name,fn))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND,on_message))
-    log.info("Chronicle bot started")
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
 if __name__=="__main__": main()
