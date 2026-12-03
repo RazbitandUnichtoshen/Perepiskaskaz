@@ -175,7 +175,7 @@ def get_group_memory(chat):
     except (TypeError, ValueError):
         return {key: [] for key in ("events", "running_jokes", "shared_facts", "open_threads", "participant_facts", "relationships", "preferences", "personal_context")}
     if not isinstance(value, dict):
-        return {"events": [], "running_jokes": [], "shared_facts": [], "open_threads": []}
+        return {key: [] for key in ("events", "running_jokes", "shared_facts", "open_threads", "participant_facts", "relationships", "preferences", "personal_context")}
     return value
 
 
