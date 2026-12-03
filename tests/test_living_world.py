@@ -418,7 +418,7 @@ def test_quiet_days_reduce_random_encounters(tmp_path, monkeypatch):
     import npc_life
     from storage import get_skaz_npc_history
 
-    monkeypatch.setattr(npc_life, "_pick", lambda *args: 20)
+    monkeypatch.setattr(npc_life, "_pick", lambda seed, label, size: 20 if label == "encounter-chance" else 0)
     quiet = npc_life.daily_npc_life(
         {"day_index": 20, "location": "Соляной ряд", "region": "Кагалот"},
         adventure={"kind": "quiet"},
