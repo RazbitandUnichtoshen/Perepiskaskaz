@@ -392,6 +392,7 @@ def test_life_report_reads_calendar_and_recent_personal_events(tmp_path, monkeyp
     setup_db(tmp_path, monkeypatch)
     from living_world import advance_living_world, format_life_report
     start = datetime(2026, 12, 3, 10, tzinfo=timezone.utc)
+    world.world_snapshot(start)  # establish the calendar before simulating elapsed days
     state = advance_living_world(start + timedelta(days=2))
     report = format_life_report(state)
     assert "год 1" in report
