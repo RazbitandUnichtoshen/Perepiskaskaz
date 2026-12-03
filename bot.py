@@ -73,10 +73,10 @@ def relevant_lore(query, limit=10500):
     for score,name,heading,chunk in ranked:
         key=(name,chunk[:120])
         if key in seen: continue
-        piece=f"[{name} — {heading}]\\n{chunk}"
+        piece=f"[{name} — {heading}]\n{chunk}"
         if used+len(piece)>limit: continue
         out.append(piece); used+=len(piece); seen.add(key)
-    return "\\n\\n---\\n\\n".join(out) if out else "В локальной базе нет точного ответа на этот вопрос. Не выдумывай канон."
+    return "\n\n---\n\n".join(out) if out else "В локальной базе нет точного ответа на этот вопрос. Не выдумывай канон."
 
 async def ask_ai(system,prompt,temperature=0.7):
     if not API_KEY:
