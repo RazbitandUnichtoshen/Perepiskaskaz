@@ -236,7 +236,7 @@ def message_content(message):
 def is_bot_mentioned(text, username):
     if not text or not username:
         return False
-    return re.search(rf"(?<![\\w])@{re.escape(username)}(?![\\w])", text, re.IGNORECASE) is not None
+    return re.search(rf"(?<![\w])@{re.escape(username)}(?![\w])", text, re.IGNORECASE) is not None
 
 
 def display(user):
