@@ -78,13 +78,13 @@ Telegram Desktop умеет экспортировать историю отде
 4. В каталоге проекта проверьте файл без записи в базу:
 
 ```bash
-python import_telegram_export.py /путь/к/result.json --chat-id -1001234567890 --confirm-consent --expected-chat-name "Название группы" --expected-chat-name "Название группы" --dry-run
+python import_telegram_export.py /путь/к/result.json --chat-id -1001234567890 --confirm-consent --expected-chat-name "Название группы" --dry-run
 ```
 
 5. Если число сообщений выглядит правильно, повторите команду без `--dry-run`:
 
 ```bash
-python import_telegram_export.py /путь/к/result.json --chat-id -1001234567890 --confirm-consent
+python import_telegram_export.py /путь/к/result.json --chat-id -1001234567890 --confirm-consent --expected-chat-name "Название группы"
 ```
 
 Импортёр пропускает служебные события, пустые сообщения, явные шаблоны ключей/токенов и дубликаты по ID сообщения. Импортированные записи сразу доступны локальному поиску, но не запускают массовую отправку старого архива в ИИ. Новые сообщения продолжают обрабатываться обычным способом. Фото и видео не импортируются как файлы; текстовые подписи сохраняются.
