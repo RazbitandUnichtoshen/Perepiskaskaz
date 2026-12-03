@@ -67,6 +67,65 @@ NPCS = {
     },
 }
 
+
+NPC_ROUTINES = {
+ "rem": (
+  ("перебирает книги и проверяет, не повело ли переплёты от сырости","переплётная у Нижнего края"),
+  ("ходит за клеем, нитями и плотной бумагой","Малая Скобяная"),
+  ("чинит старый переплёт и ворчит на торопливого заказчика","переплётная у Нижнего края"),
+  ("сортирует обрезки кожи и бумаги","переплётная у Нижнего края"),
+  ("закрывает мелкие заказы и сверяет записи покупателей","переплётная у Нижнего края"),
+  ("выбирается на рынок за припасами и новостями","Соляной ряд"),
+ ),
+ "tirsa": (
+  ("торгует горячим настоем и выслушивает утренние новости","Соляной ряд"),
+  ("пополняет запасы трав и сушёных ягод","Малая Скобяная"),
+  ("спорит с поставщиком о цене","Соляной ряд"),
+  ("обменивается новостями с соседними торговцами","Соляной ряд"),
+  ("готовит новую смесь для настоя","свой двор у Соляного ряда"),
+  ("торгует до позднего часа","Соляной ряд"),
+ ),
+ "vel": (
+  ("обходит складские двери и проверяет запоры","склады Нижнего края"),
+  ("принимает смену и сверяет, всё ли на месте","склады Нижнего края"),
+  ("чинит фонарь и проверяет масло для обхода","караульное помещение у складов"),
+  ("наблюдает за поздними телегами","склады Нижнего края"),
+  ("проверяет следы у задней стены","задний проход складов"),
+  ("отсыпается после ночного дежурства","комната сторожа у складов"),
+ ),
+ "lior": (
+  ("ведёт телегу по Серому тракту и берёт попутный груз","Серый тракт"),
+  ("даёт лошади передышку у дорожного навеса","привал на Сером тракте"),
+  ("проверяет колёса и упряжь","дорожный двор у Долгого Брода"),
+  ("торгуется за овёс и чинит ремень","Долгий Брод"),
+  ("возвращается с короткого рейса","Серый тракт"),
+  ("ищет попутчиков на следующий отрезок пути","у Соляных ворот"),
+ ),
+ "ennek": (
+  ("проверяет швартовы и осматривает днище лодки","пристань Тихой Заводи"),
+  ("перевозит небольшие грузы через тихую воду","переправа Тихой Заводи"),
+  ("чинит сети и перебирает речные снасти","лодочный сарай Тихой Заводи"),
+  ("сверяет уровень воды и береговые колья","берег Тихой Заводи"),
+  ("разгружает ящики","пристань Тихой Заводи"),
+  ("слушает течение и присматривает за снастями","пристань Тихой Заводи"),
+ ),
+}
+
+
+def _daily_routines(day_index, relationships):
+    """Stable daily routines for acquaintances; never invent canon character whereabouts."""
+    result = []
+    for relationship in relationships:
+        npc_id = relationship.get("npc_id")
+        schedule = NPC_ROUTINES.get(npc_id)
+        if not schedule:
+            continue
+        activity, place = schedule[(int(day_index) + _pick(npc_id, "routine-offset", len(schedule))) % len(schedule)]
+        result.append({"npc_id": npc_id, "npc_name": relationship["npc_name"],
+                       "activity": activity, "place": place, "day_index": int(day_index)})
+    return result
+
+
 SCENES = (
     "перекинулись парой слов и обменялись местными новостями",
     "вместе переждали непогоду под одним навесом",
@@ -135,13 +194,16 @@ def _initiative_options(npc_id, trust, meeting_location=''):
     return choices
 
 
-def daily_npc_life(snapshot, created_at=None):
+def daily_npc_life(snapshot, created_at=None, adventure=None):
     """Advance encounters and independent NPC initiatives once per simulated day."""
     day = int(snapshot["day_index"])
     created = created_at or f"world-day-{day}"
     encounter = None
     available = available_npcs(snapshot)
-    if available and _pick(day, "encounter-chance", 100) < 54:
+    quiet_day = (adventure or {}).get("kind") in ("quiet", "rest")
+    encounter_chance = 16 if quiet_day else 54
+    initiative_chance = 10 if quiet_day else 28
+    if available and _pick(day, "encounter-chance", 100) < encounter_chance:
         npc_id = available[_pick(day, "npc", len(available))]
         npc = NPCS[npc_id]
         scene = SCENES[_pick(day, "scene", len(SCENES))]
@@ -165,7 +227,7 @@ def daily_npc_life(snapshot, created_at=None):
             or day - get_skaz_npc_last_event_day(item["npc_id"]) >= 5
         )
     ]
-    if eligible and _pick(day, "initiative-chance", 100) < 28:
+    if eligible and _pick(day, "initiative-chance", 100) < initiative_chance:
         selected = eligible[_pick(day, "initiative-npc", len(eligible))]
         npc_id = selected["npc_id"]
         options = _initiative_options(npc_id, int(selected.get("trust", 0)), snapshot["location"])
@@ -176,11 +238,13 @@ def daily_npc_life(snapshot, created_at=None):
                                   location=snapshot["location"])
 
     meeting_outcomes = advance_skaz_npc_meetings(day, snapshot["location"], created)
+    relationships = get_skaz_npc_relationships()
     return {
         "encounter": encounter,
         "meeting_outcomes": meeting_outcomes,
         "meetings": get_skaz_npc_meetings("waiting", 10),
-        "relationships": get_skaz_npc_relationships(),
+        "relationships": relationships,
+        "daily_routines": _daily_routines(day, relationships),
         "initiatives": get_skaz_npc_events("pending", 5),
         "promises": get_skaz_npc_promises("open", 10),
         "debts": get_skaz_npc_debts("open", limit=20),
@@ -195,6 +259,7 @@ def npc_life_snapshot(snapshot):
         "meeting_outcomes": [],
         "meetings": get_skaz_npc_meetings("waiting", 10),
         "relationships": get_skaz_npc_relationships(),
+        "daily_routines": _daily_routines(day, get_skaz_npc_relationships()),
         "initiatives": get_skaz_npc_events("pending", 5),
         "promises": get_skaz_npc_promises("open", 10),
         "debts": get_skaz_npc_debts("open", limit=20),
@@ -257,6 +322,14 @@ def format_npc_context(life):
             lines.append("  Поведение: становится теплее и охотнее поддерживает разговор.")
     if not life.get("relationships"):
         lines.append("У Сказа пока нет устойчивых знакомств.")
+
+
+    routines = life.get("daily_routines", [])
+    if routines:
+        lines.append("СЕГОДНЯШНИЕ ЗАНЯТИЯ ЗНАКОМЫХ (внутренняя справка; Сказ не видел всё это лично):")
+        for routine in routines[:8]:
+            lines.append(f"- {routine['npc_name']}: {routine['activity']}; обычное место на сегодня — {routine['place']}.")
+        lines.append("Не приписывай Сказу знание деталей, которых он не мог узнать. Если он далеко, это не означает, что он следит за знакомым.")
 
     encounter = life.get("encounter")
     if encounter:

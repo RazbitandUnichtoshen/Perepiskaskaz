@@ -39,8 +39,8 @@ def advance_living_world(now=None):
         for day in range(first_day, target_day + 1):
             daily_snapshot = world_snapshot_for_day(day, location_id)
             event_time = anchor + timedelta(days=day, hours=12)
-            daily_adventure(day, now=event_time, snapshot=daily_snapshot)
-            daily_npc_life(daily_snapshot, event_time.isoformat())
+            daily_event = daily_adventure(day, now=event_time, snapshot=daily_snapshot)
+            daily_npc_life(daily_snapshot, event_time.isoformat(), daily_event)
             advance_skaz_projects(day, get_skaz_adventure(day), daily_snapshot, event_time.isoformat())
             state = get_skaz_world_state() or state
             state["life_tick_day"] = day

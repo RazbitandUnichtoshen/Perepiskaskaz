@@ -410,3 +410,57 @@ def test_read_only_npc_life_snapshot_does_not_create_new_events(tmp_path, monkey
     npc_life_snapshot(snap)
     after = storage.get_skaz_npc_events()
     assert before == after
+
+
+
+def test_quiet_days_reduce_random_encounters(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    import npc_life
+    from storage import get_skaz_npc_history
+
+    monkeypatch.setattr(npc_life, "_pick", lambda *args: 20)
+    quiet = npc_life.daily_npc_life(
+        {"day_index": 20, "location": "Соляной ряд", "region": "Кагалот"},
+        adventure={"kind": "quiet"},
+    )
+    assert quiet["encounter"] is None
+    assert get_skaz_npc_history("rem", 10) == []
+
+    ordinary = npc_life.daily_npc_life(
+        {"day_index": 21, "location": "Соляной ряд", "region": "Кагалот"},
+        adventure={"kind": "discovery"},
+    )
+    assert ordinary["encounter"] is not None
+
+
+def test_acquaintance_routines_are_stable_and_exclude_canon_people(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import record_skaz_npc_encounter
+    from npc_life import npc_life_snapshot, format_npc_context
+
+    record_skaz_npc_encounter(3, "rem", "Рем", "Нижний край", "Поговорили", "day-3")
+    record_skaz_npc_encounter(4, "mara", "Мара", "Кагалот", "Коротко поговорили", "day-4")
+    snapshot = {"day_index": 8, "location": "Соляной ряд", "region": "Кагалот"}
+    first = npc_life_snapshot(snapshot)
+    second = npc_life_snapshot(snapshot)
+    assert first["daily_routines"] == second["daily_routines"]
+    assert {item["npc_id"] for item in first["daily_routines"]} == {"rem"}
+    context = format_npc_context(first)
+    routine_block = context.split("СЕГОДНЯШНИЕ ЗАНЯТИЯ ЗНАКОМЫХ", 1)[1]
+    assert "Рем" in routine_block
+    assert "Мара" not in routine_block
+
+
+def test_daily_npc_life_exposes_routines_for_acquaintances(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import record_skaz_npc_encounter
+    from npc_life import daily_npc_life
+
+    record_skaz_npc_encounter(1, "tirsa", "Тирса", "Соляной ряд", "Познакомились", "day-1")
+    state = daily_npc_life(
+        {"day_index": 2, "location": "Соляной ряд", "region": "Кагалот"},
+        adventure={"kind": "quiet"},
+    )
+    assert state["daily_routines"][0]["npc_id"] == "tirsa"
+    assert state["daily_routines"][0]["place"]
+    assert state["daily_routines"][0]["activity"]
