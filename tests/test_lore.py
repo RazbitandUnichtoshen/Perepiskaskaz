@@ -59,3 +59,38 @@ def test_relevant_lore_ranks_specific_passage_above_generic_mentions(monkeypatch
     )
     result = bot.relevant_lore("Какая цена у Полслова?")
     assert result.index("Цена Полслова") < result.index("Путешествие")
+
+
+def test_failed_analysis_does_not_immediately_retry(monkeypatch):
+    class CompletedTask:
+        def result(self):
+            return False
+
+    chat_id = -100500
+    task = CompletedTask()
+    bot.analysis_tasks[chat_id] = task
+    scheduled = []
+    monkeypatch.setattr(bot, "count_unanalysed", lambda _chat: bot.ANALYZE_EVERY)
+    monkeypatch.setattr(bot, "schedule_analysis", lambda chat: scheduled.append(chat))
+
+    bot._analysis_finished(chat_id, task)
+
+    assert scheduled == []
+    assert chat_id not in bot.analysis_tasks
+
+
+def test_successful_analysis_reschedules_messages_that_arrived_late(monkeypatch):
+    class CompletedTask:
+        def result(self):
+            return True
+
+    chat_id = -100501
+    task = CompletedTask()
+    bot.analysis_tasks[chat_id] = task
+    scheduled = []
+    monkeypatch.setattr(bot, "count_unanalysed", lambda _chat: bot.ANALYZE_EVERY)
+    monkeypatch.setattr(bot, "schedule_analysis", lambda chat: scheduled.append(chat))
+
+    bot._analysis_finished(chat_id, task)
+
+    assert scheduled == [chat_id]
