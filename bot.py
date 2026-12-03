@@ -260,7 +260,9 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
             "Сказ — моё имя. Я не книжный тёзка и чужими приключениями не хвастаюсь. Своих, впрочем, тоже пока не все рассказываю.",
             "Существо с именем Сказ. Не автор, не герой чужой истории и уж точно не Китан. А вот кем именно меня считать — вопрос занятный."
         ))
-    matches = search_messages(chat_id, query, limit=3) if is_enabled(chat_id) and len(query) >= 3 else []
+    matches = search_messages(chat_id, query, limit=5) if is_enabled(chat_id) and len(query) >= 3 else []
+    if seed is not None:
+        matches = [item for item in matches if item.get("telegram_message_id") != seed]
     if matches:
         best = matches[0]
         date = best.get("created_at") or "дата неизвестна"
@@ -271,6 +273,14 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
             "Могу попробовать разобраться. Уточни одну вещь: что здесь для тебя самое важное?",
             "Вопрос услышал. Мне пока не хватает деталей, чтобы ответить уверенно. Расскажешь чуть больше?",
             "Тут есть несколько дорог, и я не хочу наугад отправлять тебя по самой болотистой. Дай немного контекста."
+        ))
+    recent_lines = [line.strip() for line in (context_text or "").splitlines() if line.strip()]
+    if recent_lines and (len(query.split()) <= 3 or re.fullmatch(r"(да|нет|ага|неа|возможно|точно|пожалуй)[.!?]*", lowered)):
+        topic = recent_lines[-1][:180]
+        return random.choice((
+            f"Я уловил нить разговора: «{topic}». Ты это продолжаешь или уже повернул к другой теме?",
+            f"Если держаться того, о чём вы говорили — «{topic}», — я бы сначала уточнил, что именно тебя смущает.",
+            f"Кажется, разговор ещё не закончен: «{topic}». Продолжай, я слушаю."
         ))
     if query and len(query) > 2:
         return random.choice((
