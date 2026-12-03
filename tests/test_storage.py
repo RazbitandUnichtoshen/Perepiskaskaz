@@ -83,3 +83,20 @@ def test_imported_messages_are_idempotent_and_searchable(tmp_path, monkeypatch):
     assert len(found) == 1
     assert found[0]["telegram_message_id"] == 7001
     assert found[0]["analysed"] == 1
+
+
+
+def test_archive_search_normalizes_russian_endings_and_ignores_filler(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "search.db")
+    storage.init_db()
+    storage.import_messages(-100222, [{
+        "telegram_message_id": 8001,
+        "user_id": 1,
+        "display_name": "Китан",
+        "message": "Мы обсуждали странную лампу цвета синего пламени",
+        "created_at": "2025-01-01T10:00:00",
+    }])
+    found = storage.search_messages(-100222, "что мы обсуждали про лампу?")
+    assert len(found) == 1
+    assert found[0]["telegram_message_id"] == 8001
+    assert storage.search_messages(-100222, "что как где") == []
