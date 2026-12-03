@@ -24,3 +24,30 @@ def test_openrouter_content_supports_multiple_images():
     assert len(payload) == 3
     assert payload[1]["image_url"]["url"].endswith(base64.b64encode(b"one").decode("ascii"))
     assert payload[2]["image_url"]["url"].endswith(base64.b64encode(b"two").decode("ascii"))
+
+
+
+def test_ordinary_fallback_without_ai(monkeypatch):
+    import bot
+    monkeypatch.setattr(bot, "is_enabled", lambda chat_id: False)
+    answer = bot.ordinary_fallback(-100, "Привет")
+    assert "обычном режиме без ИИ" in answer
+    assert "/lore" in answer
+
+
+def test_ordinary_fallback_can_search_saved_text(monkeypatch):
+    import bot
+    monkeypatch.setattr(bot, "is_enabled", lambda chat_id: True)
+    monkeypatch.setattr(bot, "search_messages", lambda chat_id, query, limit: [
+        {"display_name": "Путник", "created_at": "вчера", "message": "Нашли старую запись"}
+    ])
+    answer = bot.ordinary_fallback(-100, "@chronicle где артефакт")
+    assert "Нашёл похожие записи" in answer
+    assert "Нашли старую запись" in answer
+
+
+def test_ordinary_fallback_is_honest_about_images():
+    import bot
+    answer = bot.ordinary_fallback(-100, "[photo]", has_image=True)
+    assert "не могу" in answer
+    assert "распознать" in answer
