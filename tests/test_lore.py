@@ -200,3 +200,26 @@ def test_group_memory_parser_supports_all_categories_and_caps_at_30():
     assert set(result) == set(categories)
     assert all(len(result[key]) == 30 for key in categories)
     assert result["personal_context"][0]["evidence_ids"] == ["5"]
+
+
+
+def test_message_content_keeps_media_markers_without_file_payloads():
+    class Message:
+        text = None
+        caption = None
+        photo = [object()]
+        video = None
+        voice = None
+        audio = None
+        document = None
+        sticker = None
+        animation = None
+        video_note = None
+        contact = None
+        location = None
+        poll = None
+        dice = None
+
+    assert bot.message_content(Message()) == "[photo]"
+    Message.caption = "пейзаж у таверны"
+    assert bot.message_content(Message()) == "[photo] пейзаж у таверны"
