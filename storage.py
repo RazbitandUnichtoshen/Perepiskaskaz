@@ -83,7 +83,7 @@ def get_chat_stats(chat):
         row = c.execute(
             "SELECT COUNT(*) AS messages, COUNT(DISTINCT user_id) AS participants, "
             "MIN(created_at) AS first_message, MAX(created_at) AS last_message, "
-            "SUM(CASE WHEN analysed=0 THEN 1 ELSE 0 END) AS pending "
+            "COALESCE(SUM(CASE WHEN analysed=0 THEN 1 ELSE 0 END),0) AS pending "
             "FROM messages WHERE chat_id=?",
             (chat,),
         ).fetchone()
