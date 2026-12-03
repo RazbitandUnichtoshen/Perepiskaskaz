@@ -101,3 +101,18 @@ def test_archive_search_normalizes_russian_endings_and_ignores_filler(tmp_path, 
     assert found[0]["telegram_message_id"] == 8001
     assert storage.search_messages(-100222, "что как где") == []
     assert storage.search_messages(-100222, "МЫ ОБСУЖДАЛИ")
+
+
+
+def test_chat_stats_report_archive_range_and_pending_count(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "stats.db")
+    storage.init_db()
+    chat_id = -100333
+    storage.save_message(chat_id, 1, "Аня", "Первое", 1, "2025-01-01T10:00:00+00:00")
+    storage.save_message(chat_id, 2, "Борис", "Второе", 2, "2025-01-02T10:00:00+00:00")
+    stats = storage.get_chat_stats(chat_id)
+    assert stats["messages"] == 2
+    assert stats["participants"] == 2
+    assert stats["pending"] == 2
+    assert stats["first_message"].startswith("2025-01-01")
+    assert stats["last_message"].startswith("2025-01-02")
