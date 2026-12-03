@@ -229,8 +229,28 @@ def split_telegram_message(text,limit=3900):
     return chunks
 
 def message_content(message):
-    """Return text or a media caption, without attempting to store media itself."""
-    return (message.text or message.caption or "").strip()
+    """Return text/captions plus safe media markers; never store media payloads or private metadata."""
+    content = (message.text or message.caption or "").strip()
+    kinds = (
+        ("photo", bool(message.photo)),
+        ("video", bool(message.video)),
+        ("voice message", bool(message.voice)),
+        ("audio", bool(message.audio)),
+        ("document", bool(message.document)),
+        ("sticker", bool(message.sticker)),
+        ("GIF", bool(message.animation)),
+        ("video note", bool(message.video_note)),
+        ("contact", bool(message.contact)),
+        ("location", bool(message.location)),
+        ("poll", bool(message.poll)),
+        ("dice", bool(message.dice)),
+    )
+    media = next((label for label, present in kinds if present), None)
+    if media and content:
+        return f"[{media}] {content}"
+    if media:
+        return f"[{media}]"
+    return content
 
 
 def is_bot_mentioned(text, username):
@@ -501,7 +521,11 @@ def main():
     app=Application.builder().token(TOKEN).build()
     for name,fn in [("start",start),("help",help_cmd),("chatid",chatid),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
         app.add_handler(CommandHandler(name,fn))
-    app.add_handler(MessageHandler((filters.TEXT & ~filters.COMMAND) | filters.CAPTION,on_message))
+    media_filters = (filters.PHOTO | filters.VIDEO | filters.VOICE | filters.AUDIO |
+                     filters.Document.ALL | filters.Sticker.ALL | filters.ANIMATION |
+                     filters.VIDEO_NOTE | filters.CONTACT | filters.LOCATION |
+                     filters.POLL | filters.DICE)
+    app.add_handler(MessageHandler(((filters.TEXT & ~filters.COMMAND) | filters.CAPTION | media_filters),on_message))
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
 if __name__=="__main__": main()
