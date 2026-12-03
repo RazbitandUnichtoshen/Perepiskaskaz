@@ -27,6 +27,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS group_lore(chat_id INTEGER PRIMARY KEY,summary TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS group_memory(chat_id INTEGER PRIMARY KEY,memory_json TEXT NOT NULL,updated_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_diary(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,reply TEXT NOT NULL,created_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS skaz_world_state(state_key TEXT PRIMARY KEY,state_json TEXT NOT NULL,updated_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_skaz_diary_chat ON skaz_diary(chat_id,id);
         CREATE TABLE IF NOT EXISTS memory_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,memory_json TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_memory_revisions_chat ON memory_revisions(chat_id,id);
@@ -321,3 +322,32 @@ def get_skaz_diary(chat, limit=8):
             (chat, max(1, min(int(limit), 30))),
         ).fetchall()
     return [dict(row) for row in reversed(rows)]
+
+
+def get_skaz_world_state(state_key="main"):
+    """Return the single shared fictional-world clock anchor, independent of chat memory."""
+    import json
+    with connect() as c:
+        row = c.execute(
+            "SELECT state_json FROM skaz_world_state WHERE state_key=?", (state_key,)
+        ).fetchone()
+    if not row:
+        return None
+    try:
+        value = json.loads(row["state_json"])
+    except (TypeError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def save_skaz_world_state(state, updated_at, state_key="main"):
+    """Persist simulation metadata globally; never store participant/group facts here."""
+    import json
+    encoded = json.dumps(state, ensure_ascii=False, sort_keys=True)
+    with connect() as c:
+        c.execute(
+            "INSERT INTO skaz_world_state(state_key,state_json,updated_at) VALUES(?,?,?) "
+            "ON CONFLICT(state_key) DO UPDATE SET "
+            "state_json=excluded.state_json,updated_at=excluded.updated_at",
+            (state_key, encoded, str(updated_at)),
+        )
