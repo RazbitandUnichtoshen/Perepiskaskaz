@@ -493,6 +493,21 @@ async def analyze(update,context):
     else:
         await update.effective_message.reply_text("Не удалось обновить летопись из-за ошибки ИИ-сервиса. Записи сохранены; попробуй /analyze позже.")
 
+async def stats_cmd(update,context):
+    if not await admin(update):
+        await update.effective_message.reply_text("Статистика архива доступна только администраторам.")
+        return
+    stats=get_chat_stats(update.effective_chat.id)
+    first=stats.get("first_message") or "—"
+    last=stats.get("last_message") or "—"
+    await update.effective_message.reply_text(
+        f"Записей: {stats['messages']}\\n"
+        f"Участников: {stats['participants']}\\n"
+        f"Ожидают анализа: {stats['pending']}\\n"
+        f"Первая запись: {first}\\nПоследняя запись: {last}"
+    )
+
+
 async def memory_cmd(update,context):
     if not await admin(update):
         await update.effective_message.reply_text("Подробная память группы доступна только администраторам.")
@@ -527,7 +542,7 @@ def main():
     init_db()
     log.info("Loaded %s lore files",len(LORE_DOCS))
     app=Application.builder().token(TOKEN).build()
-    for name,fn in [("start",start),("help",help_cmd),("chatid",chatid),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
+    for name,fn in [("start",start),("help",help_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
         app.add_handler(CommandHandler(name,fn))
     app.add_handler(MessageHandler(build_message_filter(),on_message))
     app.run_polling(allowed_updates=Update.ALL_TYPES)
