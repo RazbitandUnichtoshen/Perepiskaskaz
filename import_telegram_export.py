@@ -41,6 +41,8 @@ def _looks_like_secret(text):
         r"\bgh[pousr]_[A-Za-z0-9]{20,}",
         r"\bxox[baprs]-[A-Za-z0-9-]{15,}",
         r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----",
+        r"(?i)\\b(?:password|passwd|пароль|api[_ -]?key|access[_ -]?token)\\s*[:=]\\s*[^\\s,;]+",
+        r"(?i)\\b(?:otp|2fa|код подтверждения|verification code)\\s*[:#=]?\\s*\\d{4,8}\\b",
         r"\b(?:\d[ -]*?){13,19}\b",
     )
     return any(re.search(pattern, text, re.IGNORECASE) for pattern in patterns)
