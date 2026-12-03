@@ -79,15 +79,63 @@ def relevant_lore(query, limit=10500):
     return "\\n\\n---\\n\\n".join(out) if out else "В локальной базе нет точного ответа на этот вопрос. Не выдумывай канон."
 
 async def ask_ai(system,prompt,temperature=0.7):
-    if not API_KEY: raise RuntimeError("Не задан OPENROUTER_API_KEY")
+    if not API_KEY:
+        raise RuntimeError("Не задан OPENROUTER_API_KEY")
     payload={"model":MODEL,"messages":[{"role":"system","content":system},{"role":"user","content":prompt}],"temperature":temperature,"max_tokens":900}
     headers={"Authorization":f"Bearer {API_KEY}","Content-Type":"application/json","HTTP-Referer":"https://openrouter.ai/","X-Title":"Slomaniy Skaz Chronicle"}
-    timeout=aiohttp.ClientTimeout(total=90)
-    async with aiohttp.ClientSession(timeout=timeout) as s:
-        async with s.post("https://openrouter.ai/api/v1/chat/completions",json=payload,headers=headers) as r:
-            data=await r.json()
-            if r.status>=400: raise RuntimeError(f"OpenRouter HTTP {r.status}: {data}")
-            return data["choices"][0]["message"]["content"].strip()
+    timeout=aiohttp.ClientTimeout(total=90,connect=20)
+    retry_delays=(2,5,12)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        for attempt in range(len(retry_delays)+1):
+            try:
+                async with session.post("https://openrouter.ai/api/v1/chat/completions",json=payload,headers=headers) as response:
+                    raw=await response.text()
+                    try:
+                        data=__import__("json").loads(raw) if raw else {}
+                    except ValueError:
+                        data={}
+                    if response.status==429 or response.status>=500:
+                        if attempt<len(retry_delays):
+                            retry_after=response.headers.get("Retry-After")
+                            try: delay=min(30,max(1,float(retry_after))) if retry_after else retry_delays[attempt]
+                            except ValueError: delay=retry_delays[attempt]
+                            log.warning("OpenRouter temporary HTTP %s; retry %s",response.status,attempt+1)
+                            await asyncio.sleep(delay)
+                            continue
+                    if response.status>=400:
+                        detail=data.get("error",raw[:500]) if isinstance(data,dict) else raw[:500]
+                        raise RuntimeError(f"OpenRouter HTTP {response.status}: {detail}")
+                    try:
+                        answer=data["choices"][0]["message"]["content"]
+                    except (KeyError,IndexError,TypeError):
+                        raise RuntimeError("OpenRouter вернул ответ неожиданного формата")
+                    if not isinstance(answer,str) or not answer.strip():
+                        raise RuntimeError("OpenRouter вернул пустой ответ")
+                    return answer.strip()
+            except (aiohttp.ClientError, asyncio.TimeoutError):
+                if attempt>=len(retry_delays):
+                    raise
+                log.warning("OpenRouter network/timeout error; retry %s",attempt+1)
+                await asyncio.sleep(retry_delays[attempt])
+    raise RuntimeError("OpenRouter не ответил после повторных попыток")
+
+def split_telegram_message(text,limit=3900):
+    """Split long replies without cutting words or Markdown paragraphs when possible."""
+    remaining=(text or "").strip()
+    chunks=[]
+    while len(remaining)>limit:
+        cut=remaining.rfind("\\n\\n",0,limit)
+        if cut<limit//2:
+            cut=remaining.rfind("\\n",0,limit)
+        if cut<limit//2:
+            cut=remaining.rfind(" ",0,limit)
+        if cut<1:
+            cut=limit
+        chunks.append(remaining[:cut].strip())
+        remaining=remaining[cut:].strip()
+    if remaining:
+        chunks.append(remaining)
+    return chunks
 
 def display(user):
     name=" ".join(x for x in [user.first_name,user.last_name] if x) or "Путник"
@@ -106,8 +154,9 @@ async def help_cmd(update,context):
 async def enable(update,context):
     if not await admin(update):
         await update.effective_message.reply_text("Эту печать может поставить только администратор."); return
+    await update.effective_message.reply_text("Внимание всем участникам: администратор включает летопись. С этого момента новые текстовые сообщения будут сохраняться в базе бота, а отдельные фрагменты передаваться OpenRouter для составления хроники, портретов и ответов. Старую переписку бот не загружает. Если вы не согласны, сообщите администратору до начала сбора.")
     set_enabled(update.effective_chat.id,True)
-    await update.effective_message.reply_text("Печать летописи поставлена. С этого момента сохраняются новые текстовые сообщения. Убедитесь, что участники предупреждены.")
+    await update.effective_message.reply_text("Печать летописи поставлена. Сбор новых сообщений включён.")
 
 async def disable(update,context):
     if not await admin(update):
@@ -136,7 +185,7 @@ async def respond(update,context):
     prompt=f"СПРАВКА ИЗ КНИГ (используй только если относится к вопросу):\n{canon}\n\nХРОНИКА ЭТОЙ ГРУППЫ:\n{group_lore[:1800]}\n\nНЕДАВНИЙ РАЗГОВОР:\n{context_text}\n\nСООБЩЕНИЕ ({display(update.effective_user)}):\n{msg.text}\n\nОтветь по существу. Обычно 1–5 предложений."
     try:
         answer=await ask_ai(LORE_STYLE,prompt)
-        for i in range(0,len(answer),3900): await msg.reply_text(answer[i:i+3900])
+        for part in split_telegram_message(answer): await msg.reply_text(part)
     except Exception:
         log.exception("reply failed")
         await msg.reply_text("Похоже, в междумирье сейчас помехи. Попробуй позвать меня ещё раз позже.")
@@ -161,8 +210,10 @@ async def safe_analyze(chat_id):
                 after=count_unanalysed(chat_id)
                 if after>=before:
                     break
+            return True
         except Exception:
-            log.exception("analysis failed")
+            log.exception("analysis failed for chat %s",chat_id)
+            return False
 
 async def update_encyclopedia(chat_id):
     rows=get_recent_messages(chat_id,MAX_CONTEXT,only_unanalysed=True)
@@ -190,8 +241,11 @@ async def analyze(update,context):
     if not await admin(update):
         await update.effective_message.reply_text("Эта команда доступна только администраторам."); return
     await update.effective_message.reply_text("Перелистываю записи…")
-    await safe_analyze(update.effective_chat.id)
-    await update.effective_message.reply_text("Готово. Если записей пока мало, новых записей в энциклопедии может не быть.")
+    ok=await safe_analyze(update.effective_chat.id)
+    if ok:
+        await update.effective_message.reply_text("Готово. Если записей пока меньше пяти, новых записей в энциклопедии может не быть.")
+    else:
+        await update.effective_message.reply_text("Не удалось обновить летопись из-за ошибки ИИ-сервиса. Записи сохранены; попробуй /analyze позже.")
 
 def main():
     if not TOKEN: raise SystemExit("Добавь TELEGRAM_BOT_TOKEN в переменные окружения")
