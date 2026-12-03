@@ -383,7 +383,7 @@ async def admin(update):
     return m.status in ("administrator","creator")
 
 async def start(update,context):
-    await update.effective_message.reply_text("Я — Сказ. Живу в Кагалоте, а с вами связываюсь через одну занятную вещицу, которую лучше не спрашивать, где я взял. Могу рассказывать о городе, своих делах и местных слухах. /world — что сейчас происходит вокруг меня; /help — команды.")
+    await update.effective_message.reply_text("Я — Сказ. Живу в Кагалоте, а с вами связываюсь через одну занятную вещицу, которую лучше не спрашивать, где я взял. Могу рассказывать о городе, своих делах и местных слухах. /world — где я, что происходит в Кагалоте и за его пределами; /help — команды.")
 
 async def world_cmd(update,context):
     await update.effective_message.reply_text(format_world_context(world_snapshot()).replace("ТЕКУЩЕЕ СОСТОЯНИЕ МИРА СКАЗА (постоянная симуляция, не книжный канон):\\n", ""))
@@ -394,7 +394,7 @@ async def chatid(update,context):
 
 
 async def help_cmd(update,context):
-    await update.effective_message.reply_text("/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; чужой доступен админу\n/lore — краткая хроника группы\n/memory — подробная память группы (админ)\n/world — моё место, местное время, погода и событие дня в Кагалоте\n/chatid — показать ID чата для локального импорта архива\n/stats — статистика архива (админ)\n/analyze — обновить портреты и хронику (админ)\nЗовите меня «Сказ» или отвечайте на мои сообщения — я подключусь к разговору. Архив старой истории можно импортировать локально из Telegram Desktop.")
+    await update.effective_message.reply_text("/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; чужой доступен админу\n/lore — краткая хроника группы\n/memory — подробная память группы (админ)\n/world — моё местонахождение, погода, местные события и новости из дальних мест\n/chatid — показать ID чата для локального импорта архива\n/stats — статистика архива (админ)\n/analyze — обновить портреты и хронику (админ)\nЗовите меня «Сказ» или отвечайте на мои сообщения — я подключусь к разговору. Архив старой истории можно импортировать локально из Telegram Desktop.")
 
 async def enable(update,context):
     if not await admin(update):
@@ -471,7 +471,7 @@ async def respond(update,context):
     skaz_diary=get_skaz_diary(chat_id,limit=8)
     world_snapshot_now=world_snapshot()
     world_state_context=format_world_context(world_snapshot_now)
-    adventure=daily_adventure(world_snapshot_now["day_index"])
+    adventure=daily_adventure(world_snapshot_now["day_index"], snapshot=world_snapshot_now)
     adventure_context=format_adventure_context(adventure)
     shop_context=""
     if is_shop_intent(content):
