@@ -21,3 +21,11 @@ def test_relevant_lore_splits_long_chapters(monkeypatch):
     monkeypatch.setattr(bot, "LORE_DOCS", [("book.md", long_text)])
     result = bot.relevant_lore("Сквозник Оборот")
     assert "Сквозник" in result
+
+
+def test_telegram_split_respects_limit_and_preserves_text():
+    text = ("Первая часть.\n\n" + "длинное слово " * 500).strip()
+    chunks = bot.split_telegram_message(text, limit=120)
+    assert len(chunks) > 1
+    assert all(0 < len(chunk) <= 120 for chunk in chunks)
+    assert "".join(chunks).replace(" ", "") == text.replace(" ", "").replace("\n", "")
