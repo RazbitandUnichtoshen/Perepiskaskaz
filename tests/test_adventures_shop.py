@@ -1,0 +1,64 @@
+import sys
+from pathlib import Path
+from datetime import datetime, timezone
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import storage
+from adventures import daily_adventure
+from shop import process_purchase, format_shop_context, is_shop_intent
+
+
+def setup_db(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "skaz-life.db")
+    storage.init_db()
+
+
+def test_daily_adventure_is_persisted_and_never_rewritten(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    first = daily_adventure(12, datetime(2026, 12, 3, tzinfo=timezone.utc))
+    second = daily_adventure(12, datetime(2026, 12, 4, tzinfo=timezone.utc))
+    assert first == second
+    assert first["day_index"] == 12
+    assert "не книжный канон" in first["day_note"]
+
+
+def test_different_days_have_independent_adventure_records(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    first = daily_adventure(20)
+    second = daily_adventure(21)
+    assert first["day_index"] == 20
+    assert second["day_index"] == 21
+    assert storage.get_skaz_adventure(20) == first
+    assert storage.get_skaz_adventure(21) == second
+
+
+def test_shop_purchase_updates_purse_and_inventory_once_per_request(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    assert is_shop_intent("Сказ, зайди в лавку Китана")
+    purchase = process_purchase("Купи простую лампу")
+    assert purchase["ok"] is True
+    assert purchase["total"] == 5
+    state = storage.get_skaz_shop_state()
+    assert state["coins"] == 7
+    assert state["inventory"]["simple_lamp"] == 1
+    assert "Покупка совершена" in format_shop_context(purchase)
+
+
+def test_shop_refuses_unknown_item_and_insufficient_funds(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    unknown = process_purchase("Купи драконий рог")
+    assert unknown["unknown"] is True
+    assert storage.get_skaz_shop_state()["coins"] == 12
+
+    too_many = process_purchase("Купи 10 простых ламп")
+    assert too_many["ok"] is False
+    state = storage.get_skaz_shop_state()
+    assert state["coins"] == 12
+    assert state["inventory"] == {}
+
+
+def test_shop_purchase_is_separate_from_group_memory(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    process_purchase("Купи масло")
+    assert storage.get_group_memory(-1001)["events"] == []
+    assert storage.get_skaz_diary(-1001) == []

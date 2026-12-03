@@ -28,6 +28,10 @@ def init_db():
         CREATE TABLE IF NOT EXISTS group_memory(chat_id INTEGER PRIMARY KEY,memory_json TEXT NOT NULL,updated_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_diary(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,reply TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_world_state(state_key TEXT PRIMARY KEY,state_json TEXT NOT NULL,updated_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS skaz_adventures(day_index INTEGER PRIMARY KEY,event_json TEXT NOT NULL,created_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS skaz_shop_wallet(wallet_id TEXT PRIMARY KEY,coins INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS skaz_shop_inventory(item_id TEXT PRIMARY KEY,quantity INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS skaz_shop_purchases(id INTEGER PRIMARY KEY AUTOINCREMENT,item_id TEXT NOT NULL,item_name TEXT NOT NULL,quantity INTEGER NOT NULL,unit_price INTEGER NOT NULL,total_price INTEGER NOT NULL,created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_skaz_diary_chat ON skaz_diary(chat_id,id);
         CREATE TABLE IF NOT EXISTS memory_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,memory_json TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_memory_revisions_chat ON memory_revisions(chat_id,id);
@@ -351,3 +355,83 @@ def save_skaz_world_state(state, updated_at, state_key="main"):
             "state_json=excluded.state_json,updated_at=excluded.updated_at",
             (state_key, encoded, str(updated_at)),
         )
+
+
+
+def get_skaz_adventure(day_index):
+    """Return the immutable personal adventure recorded for one simulated day."""
+    import json
+    with connect() as c:
+        row = c.execute(
+            "SELECT event_json FROM skaz_adventures WHERE day_index=?", (int(day_index),)
+        ).fetchone()
+    if not row:
+        return None
+    try:
+        value = json.loads(row["event_json"])
+    except (TypeError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def save_skaz_adventure(day_index, event, created_at):
+    """Insert a daily adventure once; a later call never rewrites yesterday."""
+    import json
+    encoded = json.dumps(event, ensure_ascii=False, sort_keys=True)
+    with connect() as c:
+        c.execute(
+            "INSERT OR IGNORE INTO skaz_adventures(day_index,event_json,created_at) VALUES(?,?,?)",
+            (int(day_index), encoded, str(created_at)),
+        )
+        row = c.execute(
+            "SELECT event_json FROM skaz_adventures WHERE day_index=?", (int(day_index),)
+        ).fetchone()
+    return json.loads(row["event_json"])
+
+
+def get_skaz_shop_state():
+    """Read the bot-only purse and purchased goods, independent of group memory."""
+    with connect() as c:
+        c.execute(
+            "INSERT OR IGNORE INTO skaz_shop_wallet(wallet_id,coins) VALUES('skaz',12)"
+        )
+        coins = c.execute(
+            "SELECT coins FROM skaz_shop_wallet WHERE wallet_id='skaz'"
+        ).fetchone()[0]
+        rows = c.execute(
+            "SELECT item_id,quantity FROM skaz_shop_inventory WHERE quantity>0 ORDER BY item_id"
+        ).fetchall()
+    return {"coins": coins, "inventory": {r["item_id"]: r["quantity"] for r in rows}}
+
+
+def buy_skaz_shop_item(item_id, item_name, quantity, unit_price, created_at):
+    """Atomically debit the fictional purse and add an item to Skaz's own inventory."""
+    quantity = max(1, min(int(quantity), 10))
+    unit_price = max(0, int(unit_price))
+    total = quantity * unit_price
+    with connect() as c:
+        c.execute(
+            "INSERT OR IGNORE INTO skaz_shop_wallet(wallet_id,coins) VALUES('skaz',12)"
+        )
+        row = c.execute(
+            "SELECT coins FROM skaz_shop_wallet WHERE wallet_id='skaz'"
+        ).fetchone()
+        if row["coins"] < total:
+            return {"ok": False, "coins": row["coins"], "needed": total}
+        c.execute(
+            "UPDATE skaz_shop_wallet SET coins=coins-? WHERE wallet_id='skaz'",
+            (total,),
+        )
+        c.execute(
+            "INSERT INTO skaz_shop_inventory(item_id,quantity) VALUES(?,?) "
+            "ON CONFLICT(item_id) DO UPDATE SET quantity=quantity+excluded.quantity",
+            (item_id, quantity),
+        )
+        c.execute(
+            "INSERT INTO skaz_shop_purchases(item_id,item_name,quantity,unit_price,total_price,created_at) "
+            "VALUES(?,?,?,?,?,?)",
+            (item_id, item_name, quantity, unit_price, total, str(created_at)),
+        )
+        remaining = row["coins"] - total
+    return {"ok": True, "coins": remaining, "total": total, "quantity": quantity,
+            "item_id": item_id, "item_name": item_name}
