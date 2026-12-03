@@ -46,6 +46,11 @@ def relevant_lore(query, limit=10500):
                 paragraphs=[p.strip() for p in re.split(r"\n\s*\n",section) if p.strip()]
                 chunks=[]; current=""
                 for paragraph in paragraphs:
+                    while len(paragraph)>2200:
+                        if current:
+                            chunks.append(current); current=""
+                        chunks.append(paragraph[:2200])
+                        paragraph=paragraph[2000:]  # small overlap preserves context
                     if len(current)+len(paragraph)>2200 and current:
                         chunks.append(current); current=paragraph
                     else:
