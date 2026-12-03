@@ -32,3 +32,20 @@ def test_parse_export_skips_obvious_credentials():
     ]}
     rows = parse_export(data)
     assert [row["telegram_message_id"] for row in rows] == [2]
+
+
+
+def test_missing_export_date_stays_unknown_instead_of_using_import_time():
+    rows = parse_export({"messages": [
+        {"id": 15, "type": "message", "from": "Путник",
+         "from_id": "user15", "text": "Сообщение без даты"},
+    ]})
+    assert rows[0]["created_at"] == ""
+
+
+def test_unix_export_timestamp_is_converted_to_iso():
+    rows = parse_export({"messages": [
+        {"id": 16, "type": "message", "date_unixtime": "1735689600",
+         "from": "Путник", "from_id": "user16", "text": "С датой"},
+    ]})
+    assert rows[0]["created_at"].startswith("2025-01-01T00:00:00")
