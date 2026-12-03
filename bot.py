@@ -31,52 +31,141 @@ def load_lore():
 
 LORE_DOCS=load_lore()
 
+def _lore_tokens(text):
+    stop = {
+        "это", "как", "что", "где", "когда", "кто", "или", "для", "при",
+        "его", "её", "они", "она", "оно", "ему", "мне", "тебе", "все",
+        "всё", "the", "and", "for", "with", "from", "that", "this",
+    }
+    raw = re.findall(r"[а-яёa-z0-9]{2,}", text.lower())
+    result = []
+    for token in raw:
+        if token in stop:
+            continue
+        # A compact suffix normalizer handles common Russian case endings
+        # without adding a heavyweight NLP dependency to Termux.
+        if re.search(r"[а-яё]", token):
+            for suffix in (
+                "иями", "ями", "ами", "иями", "ого", "ему", "ому", "ыми",
+                "ими", "иях", "иях", "иях", "ать", "ять", "ить", "ешь",
+                "ете", "ишь", "ите", "ами", "ями", "ов", "ев", "ей",
+                "ам", "ям", "ах", "ях", "ом", "ем", "ой", "ый", "ий",
+                "ая", "яя", "ое", "ее", "ые", "ие", "ую", "юю", "а",
+                "я", "ы", "и", "у", "ю", "е", "о",
+            ):
+                if len(token) > len(suffix) + 3 and token.endswith(suffix):
+                    token = token[:-len(suffix)]
+                    break
+        result.append(token[:6] if len(token) > 6 else token)
+    return result
+
+
 def relevant_lore(query, limit=10500):
-    words=set(re.findall(r"[а-яёa-z0-9]{3,}",query.lower()))
-    # Russian inflections often differ; short prefixes provide a lightweight stem match.
-    stems={w[:5] for w in words if len(w)>=5}
-    ranked=[]
-    for name,content in LORE_DOCS:
-        sections=re.split(r"(?=^#{1,3} )",content,flags=re.M)
+    """Rank lore passages with lightweight BM25-style scoring.
+
+    Uses only the standard library so the bot remains easy to run on Android.
+    Headings, rare terms and exact multiword phrases matter more than common
+    words; canonical reference files receive a small, not absolute, priority.
+    """
+    query_tokens = _lore_tokens(query)
+    if not query_tokens:
+        return "В локальной базе нет точного ответа на этот вопрос. Не выдумывай канон."
+
+    chunks = []
+    for name, content in LORE_DOCS:
+        sections = re.split(r"(?=^#{1,3} )", content, flags=re.M)
         for section in sections:
-            section=section.strip()
-            if not section: continue
-            heading=section.splitlines()[0][:180]
-            if len(section)>2600:
-                paragraphs=[p.strip() for p in re.split(r"\n\s*\n",section) if p.strip()]
-                chunks=[]; current=""
-                for paragraph in paragraphs:
-                    while len(paragraph)>2200:
-                        if current:
-                            chunks.append(current); current=""
-                        chunks.append(paragraph[:2200])
-                        paragraph=paragraph[2000:]  # small overlap preserves context
-                    if len(current)+len(paragraph)>2200 and current:
-                        chunks.append(current); current=paragraph
-                    else:
-                        current=(current+"\n\n"+paragraph).strip()
-                if current: chunks.append(current)
-            else:
-                chunks=[section]
-            for chunk in chunks:
-                tokens=set(re.findall(r"[а-яёa-z0-9]{3,}",chunk.lower()))
-                token_stems={w[:5] for w in tokens if len(w)>=5}
-                score=len(words & tokens)+len(stems & token_stems)
-                lower_name=name.lower()
-                if "canon" in lower_name: score+=4
-                if "books_index" in lower_name: score+=2
-                if "kitan" in lower_name or "китан" in lower_name: score+=3
-                if score:
-                    ranked.append((score,name,heading,chunk))
-    ranked.sort(key=lambda x:x[0],reverse=True)
-    out=[]; used=0; seen=set()
-    for score,name,heading,chunk in ranked:
-        key=(name,chunk[:120])
-        if key in seen: continue
-        piece=f"[{name} — {heading}]\n{chunk}"
-        if used+len(piece)>limit: continue
-        out.append(piece); used+=len(piece); seen.add(key)
-    return "\n\n---\n\n".join(out) if out else "В локальной базе нет точного ответа на этот вопрос. Не выдумывай канон."
+            section = section.strip()
+            if not section:
+                continue
+            lines = section.splitlines()
+            heading = lines[0].lstrip("# ").strip()[:180] if lines else name
+            paragraphs = [p.strip() for p in re.split(r"\n\s*\n", section) if p.strip()]
+            current = ""
+            for paragraph in paragraphs:
+                while len(paragraph) > 1800:
+                    if current:
+                        chunks.append((name, heading, current))
+                        current = ""
+                    chunks.append((name, heading, paragraph[:1800]))
+                    paragraph = paragraph[1650:]
+                if current and len(current) + len(paragraph) + 2 > 1800:
+                    chunks.append((name, heading, current))
+                    current = paragraph
+                else:
+                    current = (current + "\n\n" + paragraph).strip()
+            if current:
+                chunks.append((name, heading, current))
+
+    if not chunks:
+        return "В локальной базе нет точного ответа на этот вопрос. Не выдумывай канон."
+
+    tokenized = []
+    document_frequency = {}
+    for name, heading, body in chunks:
+        tokens = _lore_tokens(heading + " " + body)
+        counts = {}
+        for token in tokens:
+            counts[token] = counts.get(token, 0) + 1
+        tokenized.append((name, heading, body, counts, len(tokens)))
+        for token in counts:
+            document_frequency[token] = document_frequency.get(token, 0) + 1
+
+    total_docs = len(tokenized)
+    avg_length = sum(row[4] for row in tokenized) / max(1, total_docs)
+    query_counts = {}
+    for token in query_tokens:
+        query_counts[token] = query_counts.get(token, 0) + 1
+    query_phrase = re.sub(r"\s+", " ", query.lower()).strip()
+    ranked = []
+
+    for name, heading, body, counts, doc_length in tokenized:
+        score = 0.0
+        for token, qtf in query_counts.items():
+            tf = counts.get(token, 0)
+            if not tf:
+                continue
+            df = document_frequency.get(token, 0)
+            idf = __import__("math").log(1 + (total_docs - df + 0.5) / (df + 0.5))
+            norm_tf = (tf * 2.2) / (
+                tf + 1.2 * (0.25 + 0.75 * doc_length / max(1, avg_length))
+            )
+            score += idf * norm_tf * min(qtf, 2)
+
+        searchable = (heading + " " + body).lower()
+        if len(query_phrase) >= 7 and query_phrase in searchable:
+            score += 5.0
+        # A heading match is a strong clue that the passage is about the entity.
+        heading_tokens = set(_lore_tokens(heading))
+        score += 1.8 * len(set(query_tokens) & heading_tokens)
+        lower_name = name.lower()
+        if "canon" in lower_name:
+            score += 2.0
+        elif "books_index" in lower_name:
+            score += 1.0
+        if score > 0:
+            ranked.append((score, name, heading, body))
+
+    ranked.sort(key=lambda row: (-row[0], row[1], row[2]))
+    output = []
+    used = 0
+    seen = set()
+    for score, name, heading, body in ranked:
+        key = (name, heading, body[:100])
+        if key in seen:
+            continue
+        piece = f"[{name} — {heading}]\n{body}"
+        if used + len(piece) > limit:
+            continue
+        output.append(piece)
+        used += len(piece)
+        seen.add(key)
+        if len(output) >= 12:
+            break
+
+    return "\n\n---\n\n".join(output) if output else (
+        "В локальной базе нет точного ответа на этот вопрос. Не выдумывай канон."
+    )
 
 async def ask_ai(system,prompt,temperature=0.7):
     if not API_KEY:
