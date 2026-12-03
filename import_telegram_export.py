@@ -58,6 +58,10 @@ def parse_export(data):
         if not isinstance(item, dict) or item.get("type") != "message":
             continue
         content = _text(item.get("text"))
+        media_type = str(item.get("media_type") or "").strip()
+        if media_type:
+            safe_kind = re.sub(r"[^a-zA-Zа-яА-ЯёЁ0-9 _-]", "", media_type)[:40]
+            content = f"[медиа: {safe_kind}] {content}".strip()
         if not content or _looks_like_secret(content):
             continue
         try:
