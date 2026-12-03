@@ -300,7 +300,9 @@ def build_message_filter():
 def is_bot_mentioned(text, username):
     if not text or not username:
         return False
-    return re.search(rf"(?<![\w])@{re.escape(username)}(?![\w])", text, re.IGNORECASE) is not None
+    by_username = bool(username and re.search(rf"(?<![\w])@{re.escape(username)}(?![\w])", text, re.IGNORECASE))
+    by_name = re.search(r"(?<![а-яёa-z0-9])сказ(?![а-яёa-z0-9])", text, re.IGNORECASE) is not None
+    return by_username or by_name
 
 
 def display(user):
@@ -312,14 +314,14 @@ async def admin(update):
     return m.status in ("administrator","creator")
 
 async def start(update,context):
-    await update.effective_message.reply_text("Я — летописец этой таверны. Знаю записи о Кагалоте, Китане и его спутниках. Могу поддержать разговор, вести хронику и составлять игровые портреты. Сбор новых сообщений включает администратор командой /enable после предупреждения группы. /help — команды.")
+    await update.effective_message.reply_text("Я — Сказ, летописец этой таверны. Знаю записи о Кагалоте, Китане и его спутниках. Могу поддержать разговор, вести хронику и составлять игровые портреты. Сбор новых сообщений включает администратор командой /enable после предупреждения группы. /help — команды.")
 
 async def chatid(update,context):
     await update.effective_message.reply_text(f"ID этого чата: {update.effective_chat.id}")
 
 
 async def help_cmd(update,context):
-    await update.effective_message.reply_text("/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; чужой доступен админу\n/lore — краткая хроника группы\n/memory — подробная память группы (админ)\n/chatid — показать ID чата для локального импорта архива\n/stats — статистика архива (админ)\n/analyze — обновить портреты и хронику (админ)\nЗадайте мне вопрос ответом на моё сообщение или упомяните меня. Архив старой истории можно импортировать локально из Telegram Desktop.")
+    await update.effective_message.reply_text("/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; чужой доступен админу\n/lore — краткая хроника группы\n/memory — подробная память группы (админ)\n/chatid — показать ID чата для локального импорта архива\n/stats — статистика архива (админ)\n/analyze — обновить портреты и хронику (админ)\nЗовите меня «Сказ» или отвечайте на мои сообщения — я подключусь к разговору. Архив старой истории можно импортировать локально из Telegram Desktop.")
 
 async def enable(update,context):
     if not await admin(update):
