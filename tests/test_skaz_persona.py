@@ -23,7 +23,8 @@ def test_persona_keeps_bot_lore_separate_from_book_canon():
 def test_system_prompt_includes_persona_without_replacing_canon_rules():
     prompt = bot.build_skaz_system_prompt()
     assert "ОТДЕЛЬНАЯ ПЕРСОНА" in prompt
-    assert "файл CANON.md" in prompt
+    assert "CANON.md" in prompt
+    assert "всех книг в lore/books/" in prompt
     assert "амулет" in prompt.lower()
 
 
