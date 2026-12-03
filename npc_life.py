@@ -245,7 +245,7 @@ def format_npc_profile(query):
             "Важно: это канонический персонаж. Ботовая летопись не устанавливает "
             "её дальнейшую судьбу и не дополняет книжную биографию."
         )
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 def format_acquaintances():
     relationships = get_skaz_npc_relationships()
