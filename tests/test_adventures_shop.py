@@ -62,3 +62,14 @@ def test_shop_purchase_is_separate_from_group_memory(tmp_path, monkeypatch):
     process_purchase("Купи масло")
     assert storage.get_group_memory(-1001)["events"] == []
     assert storage.get_skaz_diary(-1001) == []
+
+
+def test_shop_visit_is_persistent_and_attendant_does_not_change(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from shop import record_shop_visit, format_shop_context
+    snap = {"day_index": 3, "location": "Соляной ряд", "region": "Кагалот"}
+    first = record_shop_visit(snap, datetime(2026, 12, 3, tzinfo=timezone.utc))
+    second = record_shop_visit(snap, datetime(2026, 12, 4, tzinfo=timezone.utc))
+    assert first == second
+    assert first["attendant"] in {"Китан", "Заплатка", "никого"}
+    assert first["scene"] in format_shop_context(visit=first)

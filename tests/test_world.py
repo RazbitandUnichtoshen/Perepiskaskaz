@@ -56,3 +56,19 @@ def test_world_context_marks_weather_and_calendar_as_simulation(tmp_path, monkey
     assert "не книжный канон" in context
     assert "не прогноз для реального города" in context
     assert "Соляной ряд" in context or snap["location"] in context
+
+
+def test_location_persists_and_moves_only_along_connected_route(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "world-route.db")
+    storage.init_db()
+    start = datetime(2026, 12, 3, 10, 0, tzinfo=timezone.utc)
+    first = world.world_snapshot(start)
+    same_day = world.world_snapshot(start + timedelta(hours=8))
+    assert first["location"] == same_day["location"]
+    route = [world.world_snapshot(start + timedelta(days=i)) for i in range(45)]
+    known = {x["name"] for x in world.LOCATIONS}
+    assert all(x["location"] in known for x in route)
+    assert len({x["location"] for x in route}) > 2
+    state = storage.get_skaz_world_state()
+    assert state["location_day"] == 44
+    assert state["route_history"]
