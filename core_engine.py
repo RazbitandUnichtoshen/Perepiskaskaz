@@ -13,7 +13,7 @@ def _clean(text: str) -> str:
     return re.sub(r"\s+", " ", value).strip(" \t\n,.:;!?—-")
 
 
-def respond(message: str, *, context: str = "", has_image: bool = False) -> Optional[str]:
+def respond(message: str, *, context: str = "", has_image: bool = False, life_state: Optional[dict] = None) -> Optional[str]:
     """Return a grounded offline reply for a clear intent, else None."""
     if has_image:
         return None
@@ -28,6 +28,19 @@ def respond(message: str, *, context: str = "", has_image: bool = False) -> Opti
         return "Привет. Рад, что заглянул. Как день проходит?"
     if re.fullmatch(r"(?:спасибо|благодарю|спс|спасибо большое)[!. ]*", lower):
         return "Да пустяки. Рад, если пригодилось."
+    if re.search(r"\b(?:чем занимаешься|что делаешь|что поделываешь|как проводишь время)\b", lower) and life_state:
+        location = str(life_state.get("location") or "").strip()
+        activity = str(life_state.get("adventure") or "").strip()
+        weather = str(life_state.get("weather") or "").strip()
+        details = [
+            f"Сейчас я в {location}." if location else "",
+            activity,
+            f"За окном {weather.lower()}." if weather else "",
+        ]
+        details = [part for part in details if part]
+        if details:
+            return " ".join(details)
+
     if re.search(r"\b(?:как дела|как ты|как поживаешь|как сам)\b", lower):
         return "Да потихоньку. Сегодня без больших происшествий — и это, пожалуй, неплохо. А у тебя как?"
     if re.search(r"\b(?:кто ты|ты кто|расскажи о себе|что ты такое)\b", lower):
