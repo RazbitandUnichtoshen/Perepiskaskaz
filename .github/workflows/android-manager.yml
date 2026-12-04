@@ -64,6 +64,8 @@ jobs:
           test -f android-manager/app/src/main/java/com/skaz/manager/MainActivity.java
           test -f android-manager/app/src/main/java/com/skaz/manager/CredentialStore.java
           test -f android-manager/app/src/main/java/com/skaz/manager/BotRuntimeService.java
+          test -f android-manager/app/src/main/java/com/skaz/manager/LocalModelRuntime.kt
+          test -f android-manager/app/src/main/java/com/skaz/manager/LocalModelManager.java
           test -f android-manager/app/src/main/java/com/skaz/manager/BootReceiver.java
           test -f android_entry.py
           test -f core_engine.py
