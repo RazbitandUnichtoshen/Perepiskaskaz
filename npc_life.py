@@ -12,6 +12,7 @@ from storage import (
     get_skaz_npc_deeds,
     get_skaz_npc_debts,
     get_skaz_npc_last_event_day,
+    expire_skaz_npc_events,
     get_skaz_npc_event,
     has_skaz_npc_event,
     create_skaz_npc_meeting,
@@ -312,6 +313,8 @@ def daily_npc_life(snapshot, created_at=None, adventure=None):
     day = int(snapshot["day_index"])
     created = created_at or f"world-day-{day}"
     encounter = None
+    # Clear unattended invitations/messages before checking who may initiate.
+    expire_skaz_npc_events(day, max_age=7)
     relationships = get_skaz_npc_relationships()
     routines = _daily_routines(day, relationships)
     available = available_npcs(snapshot, routines)
