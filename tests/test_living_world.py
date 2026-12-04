@@ -669,3 +669,36 @@ def test_life_ledger_backfills_existing_adventures_and_encounters(tmp_path, monk
     assert event["summary"] in context
     assert "Рем" in context
     assert "Обсудили старые переплёты" in context
+
+def test_completing_npc_request_records_one_deed_and_trust_but_reading_message_does_not(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import (
+        record_skaz_npc_encounter, create_skaz_npc_event,
+        resolve_skaz_npc_event, get_skaz_npc_relationships, get_skaz_npc_deeds,
+    )
+
+    record_skaz_npc_encounter(
+        1, "rem", "Рем", "Нижний край", "Познакомились", "day-1"
+    )
+    before = get_skaz_npc_relationships()[0]["trust"]
+    request = create_skaz_npc_event(
+        "rem", "Рем", 2, "request", "Просьба Рема",
+        "Принести крепкую нить", "day-2"
+    )
+    assert resolve_skaz_npc_event(request["id"], created_at="day-3") is True
+    assert resolve_skaz_npc_event(request["id"], created_at="replay") is False
+    assert get_skaz_npc_relationships()[0]["trust"] == before + 1
+    deeds = get_skaz_npc_deeds("rem")
+    assert len(deeds) == 1
+    assert deeds[0]["deed_type"] == "request_completed"
+    assert "Принести крепкую нить" in deeds[0]["description"]
+    assert deeds[0]["created_at"] == "day-3"
+
+    note = create_skaz_npc_event(
+        "rem", "Рем", 3, "message", "Записка Рема",
+        "Он нашёл старую бумагу", "day-4"
+    )
+    trust_before_note = get_skaz_npc_relationships()[0]["trust"]
+    assert resolve_skaz_npc_event(note["id"], created_at="day-5") is True
+    assert get_skaz_npc_relationships()[0]["trust"] == trust_before_note
+    assert len(get_skaz_npc_deeds("rem")) == 1
