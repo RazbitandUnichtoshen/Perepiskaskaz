@@ -8,6 +8,7 @@ from world import location_id_for_day, next_location_id, world_snapshot, world_s
 from skaz_projects import advance_skaz_projects, ensure_skaz_projects, get_skaz_projects, get_skaz_project_log, format_projects_context, maybe_create_skaz_life_choice
 from npc_goals import advance_npc_goals, get_known_npc_goals, format_known_npc_goals
 from canon_history import format_skaz_canon_history_context, format_canon_scene_opportunity
+from interworld_research import ensure_interworld_notebook, advance_interworld_research, format_interworld_context
 
 
 def _utc(value):
@@ -34,6 +35,7 @@ def advance_living_world(now=None):
     first_day = max(0, last_tick + 1)
     advanced = 0
     ensure_skaz_projects(target_day, now.isoformat())
+    ensure_interworld_notebook(now.isoformat())
 
     if first_day <= target_day:
         seed = state.get("seed", "skaz-living-world-v2")
@@ -45,6 +47,7 @@ def advance_living_world(now=None):
             npc_result = daily_npc_life(daily_snapshot, event_time.isoformat(), daily_event)
             advance_npc_goals(day, daily_event, npc_result.get('encounter'), event_time.isoformat())
             advance_skaz_projects(day, get_skaz_adventure(day), daily_snapshot, event_time.isoformat())
+            advance_interworld_research(day, daily_snapshot, daily_event, event_time.isoformat())
             maybe_create_skaz_life_choice(day, daily_event, daily_snapshot, event_time.isoformat())
             state = get_skaz_world_state() or state
             state["life_tick_day"] = day
@@ -64,6 +67,7 @@ def advance_living_world(now=None):
         "npc_life": npc_state,
         "projects": get_skaz_projects(),
         "project_log": get_skaz_project_log(limit=8),
+        "interworld_context": format_interworld_context(),
         "canon_history_context": format_skaz_canon_history_context(target_day),
         "canon_scene_opportunity": format_canon_scene_opportunity(current, target_day),
         "advanced_days": advanced,
