@@ -23,8 +23,9 @@ object LocalModelRuntime {
     fun initialize(modelPath: String): String {
         if (engine != null) return activeBackend
         val model = File(modelPath)
-        require(model.isFile && model.length() == 344671744L && sha256(model) == EXPECTED_SHA256) {
-            "Local model is missing, incomplete, or failed integrity verification"
+        if (!model.isFile || model.length() != 344671744L || sha256(model) != EXPECTED_SHA256) {
+            model.delete()
+            throw IllegalArgumentException("Local model is missing, incomplete, or failed integrity verification")
         }
 
         // Try GPU first; LiteRT-LM CPU remains the compatibility fallback.
