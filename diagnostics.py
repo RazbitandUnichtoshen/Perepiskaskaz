@@ -15,19 +15,21 @@ log = logging.getLogger("chronicle.diagnostics")
 DATA_DIR = Path(os.getenv("SKAZ_DATA_DIR", str(Path(__file__).parent)))
 DIAGNOSTICS_FILE = DATA_DIR / "diagnostics.jsonl"
 MAX_BYTES = 512 * 1024
-BACKUPS = 2
 REPOSITORY = "RazbitandUnichtoshen/Perepiskaskaz"
 REMOTE_PATH = "diagnostics/android/latest.jsonl"
 _write_lock = threading.Lock()
-_upload_lock = None
 
 
 def _safe(value, limit=240):
     text = str(value or "")
-    text = re.sub(r"(?i)(bearer\s+)\S+", r"\1[REDACTED]", text)
+    text = re.sub(r"(?i)bearer\s+\S+", "[REDACTED]", text)
     text = re.sub(r"(?i)(sk-or-v1-|sk-[a-z0-9_-]{12,})[a-z0-9_-]+", "[REDACTED]", text)
-    text = re.sub(r"(?i)(bot)[0-9]{5,}:[A-Za-z0-9_-]+", r"\1[REDACTED]", text)
-    text = re.sub(r"(?i)(token|api[_ -]?key|authorization)(\s*[:=]\s*)[^\s,;]+", r"\1\2[REDACTED]", text)
+    text = re.sub(r"(?i)bot[0-9]{5,}:[A-Za-z0-9_-]+", "[REDACTED]", text)
+    text = re.sub(
+        r"(?i)(token|api[_ -]?key|authorization)(\s*[:=]\s*)[^\s,;]+",
+        lambda match: match.group(1) + match.group(2) + "[REDACTED]",
+        text,
+    )
     return text.replace("\n", " ")[:limit]
 
 
@@ -71,7 +73,11 @@ async def upload_diagnostics(token, repository=REPOSITORY):
         return False
     try:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
-        candidates = [DATA_DIR / "diagnostics.jsonl.2", DATA_DIR / "diagnostics.jsonl.1", DIAGNOSTICS_FILE]
+        candidates = [
+            DATA_DIR / "diagnostics.jsonl.2",
+            DATA_DIR / "diagnostics.jsonl.1",
+            DIAGNOSTICS_FILE,
+        ]
         lines = []
         for path in candidates:
             if path.is_file():
