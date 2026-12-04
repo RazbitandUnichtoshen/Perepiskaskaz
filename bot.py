@@ -1259,11 +1259,12 @@ async def respond(update,context):
         github_token=os.getenv("SKAZ_GITHUB_TOKEN","").strip()
         if github_token:
             asyncio.create_task(upload_diagnostics(github_token))
-        if isinstance(error, OpenRouterDailyFreeLimit) and chat_id not in _daily_quota_notice_sent:
-            _daily_quota_notice_sent.add(chat_id)
-            answer="Похоже, амулет израсходовал весь дневной запас бесплатных связей между мирами. Я здесь, но голос из-за Завесы пока не проходит. Попробуй обратиться ко мне после обновления запаса."
-        elif isinstance(error, OpenRouterDailyFreeLimit):
+        if isinstance(error, OpenRouterDailyFreeLimit):
             answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None))
+            if chat_id not in _daily_quota_notice_sent:
+                _daily_quota_notice_sent.add(chat_id)
+                notice="Внешняя связь сегодня на исходе, но я всё равно здесь."
+                answer=(notice+"\n\n"+answer) if answer else notice
         elif re.search(r"(?iu)\b(умер|умерла|погиб|погибла|убил|убили|страж|ворот|китан|сквозник|изнанк|оборот|топях|гарт|рик|мара|персонаж|артефакт|канон|книг|глав[аеуы])\b", content):
             answer="Не хочу сочинять о том, чего не помню. Сейчас не получается свериться с записями мира — спроси меня об этом чуть позже, когда смогу проверить."
         else:
