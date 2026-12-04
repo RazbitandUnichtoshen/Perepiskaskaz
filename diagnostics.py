@@ -147,8 +147,8 @@ def _redact_conversation_text(value):
     return text
 
 
-def build_conversation_snapshot(records, max_records=200):
-    """Build a bounded JSONL transcript for an explicitly requested private sync."""
+def build_conversation_snapshot(records, max_records=400):
+    """Build a bounded JSONL transcript from messages covered by memory consent."""
     selected = list(records)[-max(1, min(int(max_records), 400)):]
     lines = []
     for record in selected:
@@ -176,7 +176,12 @@ async def upload_chat_conversation(token, chat_id, records, repository=REPOSITOR
         return False
     chat_number = int(chat_id)
     chat_kind = "private" if chat_number > 0 else "group"
-    remote_path = f"conversations/{chat_kind}_{abs(chat_number)}.jsonl"
+    latest_time = next((item.get("time") for item in reversed(list(records)) if item.get("time")), None)
+    try:
+        archive_day = datetime.fromisoformat(str(latest_time).replace("Z", "+00:00")).date().isoformat()
+    except (TypeError, ValueError):
+        archive_day = datetime.now(timezone.utc).date().isoformat()
+    remote_path = f"conversations/{chat_kind}_{abs(chat_number)}/{archive_day}.jsonl"
     headers = {
         "Authorization": "Bearer " + token,
         "Accept": "application/vnd.github+json",
