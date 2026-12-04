@@ -55,3 +55,8 @@
 - Усилена прямая проба Qwen3: шесть ходов в одной Conversation, отложенная проверка памяти после отвлекающего хода, доля кириллицы не менее 55% в каждом ответе, отдельное отклонение CJK-символов.
 - Проверка по-прежнему не сохраняет ответы и промпты.
 - APK не собирался. Kotlin/LiteRT compile и реальный inference на POCO X6 Pro ещё не подтверждены; успешный Python CI не доказывает их.
+
+
+## Проверка Android без сборки APK
+- Добавлен `.github/workflows/android-compile-check.yml`: проверяет компиляцию Kotlin и Java задачами `compileDebugKotlin` и `compileDebugJavaWithJavac`; не выполняет `assemble`, не создаёт и не публикует APK.
+- Первый запуск workflow ожидается после коммита.
