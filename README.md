@@ -63,7 +63,7 @@ cp .env.example .env
 nano .env
 ```
 
-3. В файле `.env` заполните `TELEGRAM_BOT_TOKEN`, `OPENROUTER_API_KEY` и `SKAZ_GITHUB_TOKEN`, сохраните файл и запустите. Для `SKAZ_GITHUB_TOKEN` используйте отдельный fine-grained токен с доступом только к этому закрытому репозиторию и правом `Contents: Read and write`. Значение GitHub Secret из настроек Actions автоматически в Termux не попадает — токен нужно внести в локальный `.env` вручную. Не присылайте его в чаты и не добавляйте `.env` в Git.
+3. В файле `.env` заполните `TELEGRAM_BOT_TOKEN` и `OPENROUTER_API_KEY`, сохраните файл и запустите:
 
 ```bash
 tmux new -s chronicle
@@ -121,7 +121,6 @@ python import_telegram_export.py /путь/к/result.json --chat-id -10012345678
 ## Настройки .env
 - TELEGRAM_BOT_TOKEN — токен от BotFather.
 - OPENROUTER_API_KEY — ключ OpenRouter.
-- SKAZ_GITHUB_TOKEN — необязательный GitHub fine-grained token с доступом только к `RazbitandUnichtoshen/Perepiskaskaz` и правом `Contents: Read and write`; нужен для резервного архива переписки и загрузки обезличенного журнала диагностики. На телефоне задаётся в локальном `.env`. GitHub Actions Secrets не передаются в Termux.
 - OPENROUTER_MODEL — основная модель OpenRouter; `openrouter/free` автоматически выбирает доступную бесплатную модель.
 - OPENROUTER_FALLBACK_MODELS — необязательный список бесплатных моделей через запятую; бот пробует их по очереди, если основная недоступна. Модельный список меняется, поэтому доступность не гарантируется. Бесплатные модели ограничены лимитами провайдера и могут временно быть перегружены.
 - MAX_IMAGE_BYTES — максимальный размер скачиваемого фото (по умолчанию 8 MiB).
