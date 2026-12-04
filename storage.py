@@ -1169,3 +1169,19 @@ def mark_group_proactive_sent(chat, sent_at, message):
             "last_message=excluded.last_message",
             (int(chat), str(sent_at), str(message)[:4000]),
         )
+
+
+def get_group_person_profiles(chat, limit=30):
+    """Return safe cross-chat profiles only for people who have messages in this group."""
+    with connect() as c:
+        rows = c.execute(
+            "SELECT m.user_id,m.display_name,p.group_profile,MAX(m.id) AS latest_id "
+            "FROM messages m JOIN memory_consents mc "
+            "ON mc.chat_id=m.chat_id AND mc.user_id=m.user_id "
+            "JOIN person_profiles p ON p.user_id=m.user_id "
+            "WHERE m.chat_id=? AND mc.enabled=1 AND m.created_at>=mc.updated_at "
+            "AND p.group_profile<>'' GROUP BY m.user_id,m.display_name,p.group_profile "
+            "ORDER BY latest_id DESC LIMIT ?",
+            (int(chat), max(1, min(int(limit), 50))),
+        ).fetchall()
+    return [dict(row) for row in rows]
