@@ -260,3 +260,21 @@ def test_relevant_lore_prioritizes_character_dossier_and_full_book_context(monke
     result = bot.relevant_lore("Расскажи про Брена")
     assert result.index("characters/bren.md") < result.index("other.md")
     assert "books/book1.md" in result
+
+
+
+def test_relevant_lore_prioritizes_exact_named_artifact_over_generic_blade_mentions(monkeypatch):
+    monkeypatch.setattr(
+        bot,
+        "LORE_DOCS",
+        [
+            ("books/book4.md", "# Старая история о двух клинках\n\n"
+             "Дослов — второй из пары с Полусловом. Он выкован из ответа, "
+             "договаривает оборванное и найдётся не в виде клинка."),
+            ("misc.md", "# Оружие\n\n" + ("В Кагалоте встречаются странные клинки. " * 30)),
+            ("other.md", "# Дорога\n\nКлинок висел у путника на поясе."),
+        ],
+    )
+    result = bot.relevant_lore("Слышал о странном клинке Дослов?")
+    assert "Дослов — второй из пары с Полусловом" in result
+    assert "найдётся не в виде клинка" in result
