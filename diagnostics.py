@@ -24,11 +24,11 @@ _upload_lock = None
 
 def _safe(value, limit=240):
     text = str(value or "")
-    text = re.sub(r"(?i)(bearer\\s+)\\S+", r"\\1[REDACTED]", text)
+    text = re.sub(r"(?i)(bearer\s+)\S+", r"\1[REDACTED]", text)
     text = re.sub(r"(?i)(sk-or-v1-|sk-[a-z0-9_-]{12,})[a-z0-9_-]+", "[REDACTED]", text)
-    text = re.sub(r"(?i)(bot)[0-9]{5,}:[A-Za-z0-9_-]+", r"\\1[REDACTED]", text)
-    text = re.sub(r"(?i)(token|api[_ -]?key|authorization)(\\s*[:=]\\s*)[^\\s,;]+", r"\\1\\2[REDACTED]", text)
-    return text.replace("\\n", " ")[:limit]
+    text = re.sub(r"(?i)(bot)[0-9]{5,}:[A-Za-z0-9_-]+", r"\1[REDACTED]", text)
+    text = re.sub(r"(?i)(token|api[_ -]?key|authorization)(\s*[:=]\s*)[^\s,;]+", r"\1\2[REDACTED]", text)
+    return text.replace("\n", " ")[:limit]
 
 
 def record_diagnostic(event, **fields):
@@ -45,7 +45,7 @@ def record_diagnostic(event, **fields):
     for key, value in fields.items():
         if key in allowed and value is not None:
             entry[key] = _safe(value, 300) if isinstance(value, str) else value
-    line = json.dumps(entry, ensure_ascii=False, separators=(",", ":")) + "\\n"
+    line = json.dumps(entry, ensure_ascii=False, separators=(",", ":")) + "\n"
     try:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         with _write_lock:
@@ -79,7 +79,7 @@ async def upload_diagnostics(token, repository=REPOSITORY):
                     lines.extend(path.read_text(encoding="utf-8", errors="replace").splitlines())
                 except OSError:
                     continue
-        snapshot = "\\n".join(lines[-1500:]) + ("\\n" if lines else "")
+        snapshot = "\n".join(lines[-1500:]) + ("\n" if lines else "")
         if not snapshot:
             return False
         encoded = base64.b64encode(snapshot.encode("utf-8")).decode("ascii")
