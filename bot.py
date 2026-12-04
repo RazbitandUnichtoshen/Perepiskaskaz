@@ -15,7 +15,7 @@ from interworld_research import format_interworld_context, format_interworld_not
 from shop import is_shop_intent, process_purchase, format_shop_context, record_shop_visit
 from npc_life import format_npc_context, format_acquaintances, format_npc_profile, format_npc_meetings, accept_npc_meeting, decline_npc_meeting, NPCS
 from canon_history import record_canon_stories_from_reply
-from diagnostics import record_diagnostic, upload_diagnostics, upload_private_conversation
+from diagnostics import record_diagnostic, upload_diagnostics, upload_chat_conversation
 
 load_dotenv()
 TOKEN=os.getenv("TELEGRAM_BOT_TOKEN","").strip()
@@ -609,6 +609,36 @@ async def admin(update):
     m=await update.effective_chat.get_member(update.effective_user.id)
     return m.status in ("administrator","creator")
 
+async def sync_chat_archive(chat_id, user_id):
+    """Refresh the GitHub transcript from the locally consent-filtered conversation."""
+    if not has_memory_consent(chat_id, user_id):
+        return False
+    token = os.getenv("SKAZ_GITHUB_TOKEN", "").strip()
+    if not token:
+        record_diagnostic("conversation_upload_skipped", stage="missing_github_token")
+        return False
+    rows = get_recent_messages(chat_id, limit=400)
+    diary = get_skaz_diary(chat_id, limit=30, user_id=user_id)
+    transcript = [
+        {"role": "user", "time": row.get("created_at"), "text": row.get("message", "")}
+        for row in rows
+    ]
+    transcript.extend(
+        {"role": "assistant", "time": row.get("created_at"), "text": row.get("reply", "")}
+        for row in diary
+    )
+    transcript.sort(key=lambda row: str(row.get("time") or ""))
+    return await upload_chat_conversation(token, chat_id, transcript)
+
+
+def schedule_chat_archive_sync(chat_id, user_id):
+    """Queue an automatic archive refresh without delaying the Telegram reply."""
+    try:
+        asyncio.create_task(sync_chat_archive(chat_id, user_id))
+    except RuntimeError:
+        log.warning("Could not schedule automatic conversation archive refresh")
+
+
 async def archive_private_command(update, context):
     """Persist private slash-commands too; command handlers run in the next group."""
     chat=update.effective_chat
@@ -619,6 +649,7 @@ async def archive_private_command(update, context):
     content=message_content(msg)
     if content and has_memory_consent(chat.id, user.id):
         save_message(chat.id,user.id,display(user),content,msg.message_id,datetime.now(timezone.utc).isoformat())
+        schedule_chat_archive_sync(chat.id, user.id)
 
 
 async def start(update,context):
@@ -636,6 +667,7 @@ async def start(update,context):
     if update.effective_chat and update.effective_chat.type == "private":
         if has_memory_consent(update.effective_chat.id, user.id):
             save_skaz_diary(update.effective_chat.id,greeting,datetime.now(timezone.utc).isoformat())
+        schedule_chat_archive_sync(update.effective_chat.id, user.id)
  
 async def remember_me_cmd(update, context):
     chat, user = update.effective_chat, update.effective_user
@@ -664,36 +696,6 @@ async def forget_me_cmd(update, context):
     set_memory_consent(chat.id, user.id, False, datetime.now(timezone.utc).isoformat())
     await update.effective_message.reply_text(f"Удалил {count} сохранённых сообщений из всех наших переписок и общий портрет. В этом чате память остановлена. Если захочешь вернуть её, отправь /remember_me.")
 
-
-
-async def sync_dialogue_cmd(update, context):
-    chat, user = update.effective_chat, update.effective_user
-    if not chat or chat.type != "private" or not is_superadmin_user(user):
-        await update.effective_message.reply_text("Эту запись могу отправить только в личной переписке с владельцем проекта.")
-        return
-    if not has_memory_consent(chat.id, user.id):
-        await update.effective_message.reply_text("Память этой переписки выключена. Сначала включи её командой /remember_me.")
-        return
-    token = os.getenv("SKAZ_GITHUB_TOKEN", "").strip()
-    if not token:
-        await update.effective_message.reply_text("Не найден ключ доступа к закрытому хранилищу. Ничего не отправлял.")
-        return
-    user_rows = get_recent_messages(chat.id, limit=200)
-    bot_rows = get_skaz_diary(chat.id, limit=30, user_id=user.id)
-    transcript = [
-        {"role": "user", "time": row.get("created_at"), "text": row.get("message", "")}
-        for row in user_rows if int(row.get("user_id", 0)) == int(user.id)
-    ]
-    transcript.extend(
-        {"role": "assistant", "time": row.get("created_at"), "text": row.get("reply", "")}
-        for row in bot_rows
-    )
-    transcript.sort(key=lambda row: str(row.get("time") or ""))
-    ok = await upload_private_conversation(token, chat.id, transcript)
-    if ok:
-        await update.effective_message.reply_text("Готово. Последние сообщения нашей личной переписки отправлены в закрытый репозиторий для разбора. Общие беседы я туда не выгружаю.")
-    else:
-        await update.effective_message.reply_text("Не удалось обновить архив. Сами сообщения остались в телефоне; в журнал попала только техническая ошибка.")
 
 
 async def privacy_cmd(update, context):
@@ -977,7 +979,7 @@ async def chatid(update,context):
 
 
 async def help_cmd(update,context):
-    await update.effective_message.reply_text("Память включена автоматически в личке и после /enable в группе\n/memory_off — остановить новые записи памяти в этом чате\n/remember_me — включить память снова\n/forget_me — удалить сохранённые сообщения и связанные записи\n/privacy — правила хранения переписки\n/sync_dialogue — отправить последние личные сообщения в закрытый архив для разбора\n/choices — узнать, о чём я хочу спросить\n/choose НОМЕР 1|2 — повлиять на мой выбор и дальнейшие дела\n/quiet — не писать первым в личной переписке\n/wake — снова разрешить редкие личные сообщения\n/name [имя] — узнать или изменить обращение\n/name_reset — забыть сохранённое обращение\n/debt [имя] [описание] — записать долг Сказа знакомому\n/debt_from [имя] [описание] — записать долг знакомого Сказу\n/debts — список долгов\n/debt_paid [номер] — отметить возвращённый долг\n/promise [номер просьбы] [обещание] — принять просьбу\n/promise_done [номер] — отметить выполненное обещание\n/promise_break [номер] — признать невыполненное обещание\n/favor [имя] [описание] — записать оказанную услугу\n/favor_return [имя] [описание] — записать полученную услугу\n/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; чужой доступен админу\n/lore — краткая хроника группы\n/memory — подробная память группы (админ)\n/world — моё местонахождение, погода, местные события и новости из дальних мест\n/life — мой календарь, сегодняшние дела и последние дни\n/plans — мои долгие дела, планы и их продвижение\n/notebook — мои записи о границах миров и поиске пути к вашему миру\n/people [имя] — история встреч и незаконченные дела\n/people_done [номер] — закрыть завершённое дело\n/meetings — принятые встречи\n/meet_accept [номер] — согласиться на встречу\n/meet_decline [номер] — отказаться от встречи\n/chatid — показать ID чата для локального импорта архива\n/stats — статистика архива (админ)\n/analyze — обновить портреты и хронику (админ)\nЗовите меня «Сказ» или отвечайте на мои сообщения — я подключусь к разговору. Архив старой истории можно импортировать локально из Telegram Desktop.")
+    await update.effective_message.reply_text("Память включена автоматически в личке и после /enable в группе\n/memory_off — остановить новые записи памяти в этом чате\n/remember_me — включить память снова\n/forget_me — удалить сохранённые сообщения и связанные записи\n/privacy — правила хранения переписки\n/choices — узнать, о чём я хочу спросить\n/choose НОМЕР 1|2 — повлиять на мой выбор и дальнейшие дела\n/quiet — не писать первым в личной переписке\n/wake — снова разрешить редкие личные сообщения\n/name [имя] — узнать или изменить обращение\n/name_reset — забыть сохранённое обращение\n/debt [имя] [описание] — записать долг Сказа знакомому\n/debt_from [имя] [описание] — записать долг знакомого Сказу\n/debts — список долгов\n/debt_paid [номер] — отметить возвращённый долг\n/promise [номер просьбы] [обещание] — принять просьбу\n/promise_done [номер] — отметить выполненное обещание\n/promise_break [номер] — признать невыполненное обещание\n/favor [имя] [описание] — записать оказанную услугу\n/favor_return [имя] [описание] — записать полученную услугу\n/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; чужой доступен админу\n/lore — краткая хроника группы\n/memory — подробная память группы (админ)\n/world — моё местонахождение, погода, местные события и новости из дальних мест\n/life — мой календарь, сегодняшние дела и последние дни\n/plans — мои долгие дела, планы и их продвижение\n/notebook — мои записи о границах миров и поиске пути к вашему миру\n/people [имя] — история встреч и незаконченные дела\n/people_done [номер] — закрыть завершённое дело\n/meetings — принятые встречи\n/meet_accept [номер] — согласиться на встречу\n/meet_decline [номер] — отказаться от встречи\n/chatid — показать ID чата для локального импорта архива\n/stats — статистика архива (админ)\n/analyze — обновить портреты и хронику (админ)\nЗовите меня «Сказ» или отвечайте на мои сообщения — я подключусь к разговору. Архив старой истории можно импортировать локально из Telegram Desktop.")
 
 async def enable(update,context):
     if not await admin(update):
@@ -1018,6 +1020,7 @@ async def on_message(update,context):
         set_preferred_name(user.id, chosen_name, datetime.now(timezone.utc).isoformat())
     if has_memory_consent(chat.id, user.id) and (private_chat or is_enabled(chat.id)):
         save_message(chat.id,user.id,display(user),content,msg.message_id,datetime.now(timezone.utc).isoformat())
+        schedule_chat_archive_sync(chat.id, user.id)
         if count_unanalysed(chat.id)>=ANALYZE_EVERY:
             schedule_analysis(chat.id)
         if count_person_unanalysed(user.id)>=5:
@@ -1190,6 +1193,7 @@ async def respond(update,context):
             await msg.reply_text(part)
     if has_memory_consent(chat_id, update.effective_user.id):
         save_skaz_diary(chat_id, answer, datetime.now(timezone.utc).isoformat())
+        schedule_chat_archive_sync(chat_id, update.effective_user.id)
     session=dialogue_context.get(chat_id)
     if session and session.get("expires",0)>time.monotonic():
         session["lines"].append(f"Сказ: {answer[:700]}")
@@ -1633,6 +1637,7 @@ async def private_initiative_loop(app):
                 created=now.isoformat()
                 mark_private_proactive_sent(contact["chat_id"],created)
                 save_skaz_diary(contact["chat_id"],answer,created)
+                schedule_chat_archive_sync(contact["chat_id"], contact["chat_id"])
             except Exception:
                 log.exception("Private proactive message failed for chat %s",contact["chat_id"])
 
@@ -1751,7 +1756,7 @@ def main():
     app=Application.builder().token(TOKEN).post_init(start_background_loops).build()
     # Capture private slash-commands before their command handlers process them.
     app.add_handler(MessageHandler(filters.ChatType.PRIVATE & filters.COMMAND,archive_private_command),group=-1)
-    for name,fn in [("start",start),("help",help_cmd),("remember_me",remember_me_cmd),("memory_on",remember_me_cmd),("memory_off",memory_off_cmd),("forget_me",forget_me_cmd),("privacy",privacy_cmd),("sync_dialogue",sync_dialogue_cmd),("choices",choices_cmd),("choose",choose_cmd),("quiet",quiet_cmd),("wake",wake_cmd),("name",name_cmd),("name_reset",name_reset_cmd),("world",world_cmd),("life",life_cmd),("plans",plans_cmd),("notebook",notebook_cmd),("people",people_cmd),("people_done",people_done_cmd),("meetings",meetings_cmd),("meet_accept",meet_accept_cmd),("meet_decline",meet_decline_cmd),("promise",promise_accept_cmd),("promise_done",promise_done_cmd),("promise_break",promise_break_cmd),("favor",favor_cmd),("favor_return",favor_return_cmd),("debt",debt_cmd),("debt_from",debt_from_cmd),("debts",debts_cmd),("debt_paid",debt_paid_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
+    for name,fn in [("start",start),("help",help_cmd),("remember_me",remember_me_cmd),("memory_on",remember_me_cmd),("memory_off",memory_off_cmd),("forget_me",forget_me_cmd),("privacy",privacy_cmd),("choices",choices_cmd),("choose",choose_cmd),("quiet",quiet_cmd),("wake",wake_cmd),("name",name_cmd),("name_reset",name_reset_cmd),("world",world_cmd),("life",life_cmd),("plans",plans_cmd),("notebook",notebook_cmd),("people",people_cmd),("people_done",people_done_cmd),("meetings",meetings_cmd),("meet_accept",meet_accept_cmd),("meet_decline",meet_decline_cmd),("promise",promise_accept_cmd),("promise_done",promise_done_cmd),("promise_break",promise_break_cmd),("favor",favor_cmd),("favor_return",favor_return_cmd),("debt",debt_cmd),("debt_from",debt_from_cmd),("debts",debts_cmd),("debt_paid",debt_paid_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
         app.add_handler(CommandHandler(name,fn))
     app.add_handler(CallbackQueryHandler(life_choice_callback, pattern=r"^life_choice:\d+:[12]$"))
     app.add_handler(MessageHandler(build_message_filter(),on_message))
