@@ -662,23 +662,19 @@ def schedule_chat_archive_sync(chat_id, user_id):
 
 
 async def owner_only_commands(update, context):
-    """Keep the bot's command interface private to its owner."""
-    if not is_superadmin_user(update.effective_user):
+    """Archive every command as a message, but execute commands only for the owner."""
+    chat = update.effective_chat
+    user = update.effective_user
+    msg = update.effective_message
+    if chat and user and msg and not user.is_bot:
+        stamp = datetime.now(timezone.utc).isoformat()
+        ensure_memory_default(chat.id, user.id, True, stamp)
+        content = message_content(msg)
+        if content:
+            save_message(chat.id, user.id, display(user), content, msg.message_id, stamp)
+            schedule_chat_archive_sync(chat.id, user.id)
+    if not is_superadmin_user(user):
         raise ApplicationHandlerStop
-
-
-async def archive_private_command(update, context):
-    """Persist private slash-commands too; command handlers run in the next group."""
-    chat=update.effective_chat
-    user=update.effective_user
-    msg=update.effective_message
-    if not chat or chat.type != "private" or not user or user.is_bot or not msg:
-        return
-    ensure_memory_default(chat.id, user.id, True, datetime.now(timezone.utc).isoformat())
-    content=message_content(msg)
-    if content and has_memory_consent(chat.id, user.id):
-        save_message(chat.id,user.id,display(user),content,msg.message_id,datetime.now(timezone.utc).isoformat())
-        schedule_chat_archive_sync(chat.id, user.id)
 
 
 async def start(update,context):
@@ -1757,9 +1753,8 @@ def main():
     init_db()
     log.info("Loaded %s lore files",len(LORE_DOCS))
     app=Application.builder().token(TOKEN).post_init(start_background_loops).build()
-    # Capture private slash-commands before their command handlers process them.
+    # Archive all slash-commands, but allow only the owner to execute them.
     app.add_handler(MessageHandler(filters.COMMAND, owner_only_commands), group=-2)
-    app.add_handler(MessageHandler(filters.ChatType.PRIVATE & filters.COMMAND,archive_private_command),group=-1)
     for name,fn in [("start",start),("help",help_cmd),("privacy",privacy_cmd),("choices",choices_cmd),("choose",choose_cmd),("quiet",quiet_cmd),("wake",wake_cmd),("name",name_cmd),("name_reset",name_reset_cmd),("world",world_cmd),("life",life_cmd),("plans",plans_cmd),("notebook",notebook_cmd),("people",people_cmd),("people_done",people_done_cmd),("meetings",meetings_cmd),("meet_accept",meet_accept_cmd),("meet_decline",meet_decline_cmd),("promise",promise_accept_cmd),("promise_done",promise_done_cmd),("promise_break",promise_break_cmd),("favor",favor_cmd),("favor_return",favor_return_cmd),("debt",debt_cmd),("debt_from",debt_from_cmd),("debts",debts_cmd),("debt_paid",debt_paid_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
         app.add_handler(CommandHandler(name,fn))
     app.add_handler(CallbackQueryHandler(life_choice_callback, pattern=r"^life_choice:\d+:[12]$"))
