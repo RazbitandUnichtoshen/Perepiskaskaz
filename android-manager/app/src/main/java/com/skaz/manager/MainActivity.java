@@ -353,17 +353,30 @@ public class MainActivity extends Activity {
             String savedStatus = getSharedPreferences("skaz_runtime", MODE_PRIVATE).getString("status", "");
             if (!savedStatus.isEmpty()) showStatus(savedStatus);
         }
-        if (embeddedLog.isFile()) {
-            try (InputStream in = new java.io.FileInputStream(embeddedLog);
-                 BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
-                StringBuilder out = new StringBuilder();
-                String line;
-                while ((line = reader.readLine()) != null) out.append(line).append('\n');
-                if (logView != null) logView.setText(tail(out.toString(), 16000));
-                return;
-            } catch (Exception e) {
-                showStatus("Не удалось прочитать журнал Сказа: " + e.getMessage());
+        try {
+            java.io.File runtimeDir = new java.io.File(getFilesDir(), "skaz");
+            StringBuilder out = new StringBuilder();
+            String[] logNames = {
+                    "bot.log.2", "bot.log.1", "bot.log",
+                    "diagnostics.jsonl.2", "diagnostics.jsonl.1", "diagnostics.jsonl"
+            };
+            for (String name : logNames) {
+                java.io.File file = new java.io.File(runtimeDir, name);
+                if (!file.isFile()) continue;
+                if (name.startsWith("diagnostics")) out.append("\\n--- ДИАГНОСТИКА (").append(name).append(") ---\\n");
+                else out.append("\\n--- ЖУРНАЛ (").append(name).append(") ---\\n");
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                        new java.io.FileInputStream(file), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) out.append(line).append('\\n');
+                }
             }
+            if (out.length() > 0) {
+                if (logView != null) logView.setText(tail(out.toString(), 24000));
+                return;
+            }
+        } catch (Exception e) {
+            showStatus("Не удалось прочитать журналы Сказа: " + e.getMessage());
         }
         if (logFolder == null) {
             if (logView != null) logView.setText("Встроенный журнал появится после запуска Сказа.");
