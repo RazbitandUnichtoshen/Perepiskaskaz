@@ -42,3 +42,10 @@
 - LiteRT-LM Android Kotlin API: https://developers.google.com/edge/litert-lm/android
 - Qwen3-0.6B LiteRT-LM model card, размер/лицензия/runtime notes: https://huggingface.co/litert-community/Qwen3-0.6B
 - LiteRT-LM overview: https://developers.google.com/edge/litert-lm/overview
+
+## Дополнительная защита резервирования (2026-12-04)
+
+- Python bridge допускает только один активный вызов LiteRT-LM. Если ожидание в asyncio истекло, но native-вызов ещё выполняется, последующие запросы не накапливаются в Kotlin single-thread executor.
+- При тайм-ауте или ошибке генерации локальный провайдер отключается до перезапуска приложения: Kotlin runtime закрывает Engine при ошибке и не выполняет горячую переинициализацию. При следующем старте приложение повторно проверяет файл модели и инициализирует Engine.
+- Ошибка авторизации OpenRouter HTTP 401/403 прекращает перебор моделей, после чего вызывается локальный резерв.
+- Автотесты Python: Validate #710 (47337683846), 203 passed. Ручной Gradle workflow и реальное тестирование Qwen3 на телефоне остаются отдельными шагами.
