@@ -63,6 +63,10 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$SIGNING_KEY_BASE64" ]; then
+            if [ -z "$SIGNING_STORE_PASSWORD" ] || [ -z "$SIGNING_KEY_ALIAS" ] || [ -z "$SIGNING_KEY_PASSWORD" ]; then
+              echo "::error::All four Android signing secrets must be configured together."
+              exit 1
+            fi
             printf '%s' "$SIGNING_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/skaz-release.jks"
             echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/skaz-release.jks" >> "$GITHUB_ENV"
             echo "ANDROID_KEYSTORE_PASSWORD=$SIGNING_STORE_PASSWORD" >> "$GITHUB_ENV"
