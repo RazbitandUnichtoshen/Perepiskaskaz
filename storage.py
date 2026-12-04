@@ -922,6 +922,16 @@ def get_skaz_npc_events(status="pending", limit=8):
     return [dict(row) for row in rows]
 
 
+
+def has_skaz_npc_event(npc_id, event_type, title):
+    """Check all event states so one-time follow-ups stay one-time after resolution."""
+    with connect() as c:
+        row = c.execute(
+            "SELECT 1 FROM skaz_npc_events WHERE npc_id=? AND event_type=? AND title=? LIMIT 1",
+            (str(npc_id), str(event_type), str(title)),
+        ).fetchone()
+    return row is not None
+
 def get_skaz_npc_last_event_day(npc_id):
     """Return the latest event day, including resolved events, for cooldowns."""
     with connect() as c:

@@ -13,6 +13,7 @@ from storage import (
     get_skaz_npc_debts,
     get_skaz_npc_last_event_day,
     get_skaz_npc_event,
+    has_skaz_npc_event,
     create_skaz_npc_meeting,
     decline_skaz_npc_meeting,
     get_skaz_npc_meetings,
@@ -268,8 +269,10 @@ def _initiative_options(npc_id, trust, meeting_location='', allow_meeting=True):
 def _promise_followup_options(npc_id, day_index):
     """Offer one timely, non-accusatory check-in about an accepted promise.
 
-    The reminder is available only on the fifth world day after the request
-    that created the promise. It never claims the promise was kept or broken.
+    The reminder becomes eligible on the fifth world day after the request,
+    and remains eligible until the first available initiative slot. A durable
+    event-title check prevents repeats even after the reminder is resolved.
+    It never claims the promise was kept or broken.
     """
     options = []
     for promise in get_skaz_npc_promises("open", 50):
@@ -278,13 +281,16 @@ def _promise_followup_options(npc_id, day_index):
         source_event = get_skaz_npc_event(promise["event_id"])
         if not source_event:
             continue
-        if int(day_index) != int(source_event["day_index"]) + 5:
+        if int(day_index) < int(source_event["day_index"]) + 5:
             continue
         npc_name = promise["npc_name"]
         text = promise["promise_text"]
+        title = f"Вопрос {npc_name} об обещании №{promise['id']}"
+        if has_skaz_npc_event(npc_id, "message", title):
+            continue
         options.append((
             "message",
-            f"Вопрос {npc_name} о старом обещании",
+            title,
             f"{npc_name} помнит, что Сказ обещал: «{text}». "
             "Он без нажима спрашивает, как продвигается дело. "
             "Это только вопрос: исход обещания пока неизвестен.",

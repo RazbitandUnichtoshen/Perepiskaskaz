@@ -786,18 +786,26 @@ def test_open_promise_gets_one_timed_followup_without_assuming_completion(tmp_pa
     assert options[0][0] == "message"
     assert "Принесу крепкую нить" in options[0][2]
     assert "исход обещания пока неизвестен" in options[0][2]
-    assert npc_life._promise_followup_options("rem", 8) == []
+
+    # The reminder remains eligible if the exact fifth day had no initiative
+    # slot; it should not be lost just because the world tick was delayed.
+    delayed = npc_life._promise_followup_options("rem", 11)
+    assert delayed == options
 
     monkeypatch.setattr(npc_life, "_pick", lambda seed, label, size: (
         99 if label == "encounter-chance" else 0
     ))
     npc_life.daily_npc_life({
-        "day_index": 7, "location": "Серый тракт", "region": "Кагалот"
+        "day_index": 11, "location": "Серый тракт", "region": "Кагалот"
     })
     events = get_skaz_npc_events("pending", 20)
-    followups = [e for e in events if "старом обещании" in e["title"]]
+    followups = [e for e in events if "обещанию №" in e["title"]]
     assert len(followups) == 1
     assert followups[0]["event_type"] == "message"
+    # The event remains one-time even after being read/resolved.
+    from storage import resolve_skaz_npc_event
+    assert resolve_skaz_npc_event(followups[0]["id"])
+    assert npc_life._promise_followup_options("rem", 12) == []
     assert promise["status"] == "open"
 
 
