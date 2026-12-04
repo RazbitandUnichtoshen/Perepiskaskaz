@@ -71,6 +71,7 @@ public class BotRuntimeService extends Service {
                     model == null ? "openrouter/free" : model,
                     root.getAbsolutePath(), lore.getAbsolutePath());
             setStatus("Сказ остановлен.");
+            stopSelf();
         } catch (PyException e) {
             Log.e(TAG, "Python bot failed", e);
             setStatus("Ошибка Python: " + safeMessage(e));
