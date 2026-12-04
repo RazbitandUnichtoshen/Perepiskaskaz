@@ -1,4 +1,4 @@
-import os, asyncio, logging, re, json, random, time
+import os, asyncio, logging, re, json, random, time, threading
 from pathlib import Path
 from datetime import datetime, timezone
 from datetime import timedelta
@@ -55,6 +55,7 @@ logging.basicConfig(level=logging.INFO)
 # One shared gate for the account-wide OpenRouter free-model quota and AI queue.
 free_model_quota = FreeModelQuota()
 _AI_REQUEST_LOCK = asyncio.Lock()
+_LOCAL_MODEL_CALL_LOCK = threading.Lock()
 _daily_quota_notice_sent = set()
 
 
@@ -67,8 +68,13 @@ class AIBackgroundDeferred(RuntimeError):
 
 
 def _local_model_response(system, prompt):
-    """Call the optional Android LiteRT-LM bridge; return empty when unavailable."""
+    """Call the optional Android LiteRT-LM bridge without queueing overlapping inference."""
     if os.getenv("SKAZ_LOCAL_LLM_AVAILABLE", "") != "1":
+        return ""
+    # asyncio.to_thread cannot stop native inference after its awaiter times out.
+    # Keep the lock in the worker until Java returns, so later requests never pile up.
+    if not _LOCAL_MODEL_CALL_LOCK.acquire(blocking=False):
+        record_diagnostic("local_model_busy", stage="previous_inference_still_running")
         return ""
     try:
         from java import jclass
@@ -84,8 +90,13 @@ def _local_model_response(system, prompt):
         value = re.sub(r"<think>.*?</think>", "", str(answer or ""), flags=re.IGNORECASE | re.DOTALL).strip()
         return value[:7000]
     except Exception as error:
-        record_diagnostic("local_model_generation_failed", exception_type=type(error).__name__)
+        # The Kotlin bridge closes its Engine on generation errors and cannot
+        # recover without reinitialization. Disable it until the next app start.
+        os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
+        record_diagnostic("local_model_generation_failed", exception_type=type(error).__name__, disabled_until_restart=True)
         return ""
+    finally:
+        _LOCAL_MODEL_CALL_LOCK.release()
 
 
 async def _local_model_response_async(system, prompt):
@@ -95,7 +106,10 @@ async def _local_model_response_async(system, prompt):
             timeout=18,
         )
     except asyncio.TimeoutError:
-        record_diagnostic("local_model_timeout", timeout_seconds=18)
+        # wait_for cancels the coroutine, not the worker/native inference.
+        # Disable new calls for this process; the worker's lock remains held until it exits.
+        os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
+        record_diagnostic("local_model_timeout", timeout_seconds=18, disabled_until_restart=True)
         return ""
 
 
@@ -385,6 +399,7 @@ async def _ask_ai_locked(system,prompt,temperature=0.7,images=None,deadline_seco
     failures=[]
     started=time.monotonic()
     deadline=started+deadline_seconds
+    authentication_failed=False
     async with aiohttp.ClientSession(timeout=timeout) as session:
         for model in models:
             if is_free_model(model) and free_model_quota.is_blocked():
@@ -435,6 +450,7 @@ async def _ask_ai_locked(system,prompt,temperature=0.7,images=None,deadline_seco
                             log.warning("OpenRouter rejected model %s with HTTP %s",model,response.status)
                             # Authentication/configuration failures affect every model.
                             if response.status in (401,403):
+                                authentication_failed=True
                                 model_done=True
                                 break
                             model_done=True
@@ -471,6 +487,8 @@ async def _ask_ai_locked(system,prompt,temperature=0.7,images=None,deadline_seco
                     log.warning("OpenRouter network/timeout error for %s; retrying",model)
                     await asyncio.sleep(delay + random.uniform(0,0.25))
             if model_done:
+                if authentication_failed:
+                    break
                 continue
     elapsed=int((time.monotonic()-started)*1000)
     record_diagnostic("openrouter_all_models_failed",elapsed_ms=elapsed,fallback_count=len(models))
