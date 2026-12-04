@@ -71,3 +71,51 @@ def test_owner_command_passes_through_to_registered_handler(monkeypatch):
     monkeypatch.setattr(bot, "is_superadmin_user", lambda user: True)
     update = _command_update("/world", user_id=987654321)
     assert asyncio.run(bot.owner_only_commands(update, SimpleNamespace())) is None
+
+
+def test_private_users_can_pause_and_resume_only_their_own_proactive_messages(monkeypatch):
+    import asyncio
+    from telegram.ext import ApplicationHandlerStop
+
+    called = []
+    async def fake_quiet(update, context):
+        called.append(("quiet", update.effective_chat.id))
+    async def fake_wake(update, context):
+        called.append(("wake", update.effective_chat.id))
+
+    monkeypatch.setattr(bot, "ensure_memory_default", lambda *args: None)
+    monkeypatch.setattr(bot, "message_content", lambda message: "")
+    monkeypatch.setattr(bot, "is_superadmin_user", lambda user: False)
+    monkeypatch.setattr(bot, "quiet_cmd", fake_quiet)
+    monkeypatch.setattr(bot, "wake_cmd", fake_wake)
+    for command in ("/quiet", "/wake"):
+        update = _command_update(command, chat_type="private", user_id=321)
+        try:
+            asyncio.run(bot.owner_only_commands(update, SimpleNamespace()))
+        except ApplicationHandlerStop:
+            pass
+        else:
+            raise AssertionError("private preference commands must stop before owner handlers")
+    assert called == [("quiet", -100123), ("wake", -100123)]
+
+
+def test_ordinary_group_members_cannot_use_private_proactive_controls(monkeypatch):
+    import asyncio
+    from telegram.ext import ApplicationHandlerStop
+
+    called = []
+    async def fake_quiet(update, context):
+        called.append("quiet")
+
+    monkeypatch.setattr(bot, "ensure_memory_default", lambda *args: None)
+    monkeypatch.setattr(bot, "message_content", lambda message: "")
+    monkeypatch.setattr(bot, "is_superadmin_user", lambda user: False)
+    monkeypatch.setattr(bot, "quiet_cmd", fake_quiet)
+    update = _command_update("/quiet", chat_type="group", user_id=321)
+    try:
+        asyncio.run(bot.owner_only_commands(update, SimpleNamespace()))
+    except ApplicationHandlerStop:
+        pass
+    else:
+        raise AssertionError("group members must not control private proactive settings")
+    assert called == []
