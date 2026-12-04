@@ -108,6 +108,7 @@ async def upload_diagnostics(token, repository=REPOSITORY):
                     sha = remote.get("sha")
                 elif response.status != 404:
                     log.warning("GitHub diagnostics lookup failed: HTTP %s", response.status)
+                    record_diagnostic("github_upload_failed",http_status=response.status,stage="lookup")
                     return False
             payload = {
                 "message": "chore(diagnostics): update sanitized Android runtime report",
@@ -120,9 +121,11 @@ async def upload_diagnostics(token, repository=REPOSITORY):
                 if response.status not in (200, 201):
                     body = await response.text()
                     log.warning("GitHub diagnostics upload failed: HTTP %s %s", response.status, _safe(body, 180))
+                    record_diagnostic("github_upload_failed",http_status=response.status,stage="upload")
                     return False
         log.info("Sanitized diagnostics uploaded to private GitHub repository")
         return True
     except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError) as error:
         log.warning("GitHub diagnostics upload unavailable: %s", type(error).__name__)
+        record_diagnostic("github_upload_failed",exception_type=type(error).__name__,stage="network")
         return False
