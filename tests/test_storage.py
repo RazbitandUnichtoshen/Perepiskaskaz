@@ -214,7 +214,7 @@ def test_memory_migration_reenables_legacy_disabled_rows(tmp_path, monkeypatch):
             "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at) VALUES(-1001,77,0,'2026-12-01T00:00:00Z')"
         )
     storage.init_db()
-    assert storage.has_memory_consent(-1001, 77) is False
+    assert storage.has_memory_consent(-1001, 77) is True
     assert storage.ensure_memory_default(-1001, 77, True, "2026-12-04T00:00:00Z")
     assert storage.has_memory_consent(-1001, 77) is True
 
