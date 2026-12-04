@@ -111,8 +111,8 @@ public class MainActivity extends Activity {
 
         section(root, "СЕКРЕТЫ И НАСТРОЙКИ");
         addSecretField(root, "Telegram Bot Token", true, 1);
-        addSecretField(root, "OpenRouter API Key", true, 2);
-        addSecretField(root, "Модель OpenRouter", false, 3);
+        addSecretField(root, "OpenRouter API Key (необязательно — без него работает офлайн-ядро)", true, 2);
+        addSecretField(root, "Модель OpenRouter (если подключён ключ)", false, 3);
         addSecretField(root, "GitHub token для архива памяти и диагностики (необязательно)", true, 4);
         TextView githubHelp = new TextView(this);
         githubHelp.setText("Нужен Fine-grained token только для Perepiskaskaz с разрешением Contents: Read and write. В закрытый репозиторий отправляются сжатые архивы переписки и отдельный журнал технических событий. Журнал не содержит текста сообщений и ключей; архив переписки содержит сообщения и ответы Сказа. Токен хранится на телефоне в зашифрованном хранилище Android.");
