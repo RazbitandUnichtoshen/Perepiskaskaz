@@ -540,18 +540,9 @@ def format_npc_context(life):
             "Не выдумывай встречу только ради ответа."
         )
 
-    open_debts = life.get("debts", [])
-    if open_debts:
-        lines.append("НЕВОЗВРАЩЁННЫЕ ДОЛГИ:")
-        for debt in open_debts:
-            owner = "Сказ должен" if debt["debtor"] == "skaz" else "ему должны"
-            lines.append(f"- №{debt['id']}: {owner} {debt['npc_name']} — {debt['description']}.")
-    
-    promises = life.get("promises", [])
-    if promises:
-        lines.append("ОБЕЩАНИЯ СКАЗА (не считай выполненными до подтверждения):")
-        for promise in promises:
-            lines.append(f"- №{promise['id']} для {promise['npc_name']}: {promise['promise_text']} (закрыть: /promise_done {promise['id']} или /promise_break {promise['id']}).")
+    # Open promises and debts are rendered inside each NPC relationship above.
+    # Do not repeat them in a second global list: duplication wastes prompt space
+    # and can make one obligation look like two separate commitments.
 
     for meeting in life.get("meetings", []):
         lines.append(
