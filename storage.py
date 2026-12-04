@@ -2,7 +2,7 @@ import os
 import sqlite3
 from pathlib import Path
 
-DB = Path(__file__).with_name("group_chronicle.db")
+DB = Path(os.getenv("SKAZ_DATA_DIR", str(Path(__file__).parent))) / "group_chronicle.db"
 BUSY_TIMEOUT_MS = 30_000
 
 
