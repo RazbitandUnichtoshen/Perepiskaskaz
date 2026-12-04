@@ -102,3 +102,16 @@ class OfflineCoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+def test_fallback_formats_skaz_location_in_correct_russian_case():
+    from core_engine import respond
+
+    answer = respond(
+        "Сказ, чем занимаешься?",
+        life_state={"location": "чердак старого дома в Нижнем крае"},
+    )
+    assert answer is not None
+    assert "на чердаке старого дома" in answer.lower()
+    assert "в чердак" not in answer.lower()
