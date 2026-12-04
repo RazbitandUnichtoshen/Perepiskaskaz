@@ -364,7 +364,7 @@ def build_openrouter_content(prompt, images=None):
 
 def has_unexpected_script(text):
     """Detect obvious foreign-script corruption in Russian-first replies."""
-    return bool(re.search(r"[\\u3040-\\u30ff\\u3400-\\u4dbf\\u4e00-\\u9fff\\uac00-\\ud7af]", str(text or "")))
+    return bool(re.search(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]", str(text or "")))
 
 
 
