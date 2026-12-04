@@ -162,51 +162,7 @@ def build_conversation_snapshot(records, max_records=200):
     return "\n".join(lines) + ("\n" if lines else "")
 
 
-async def upload_private_conversation(token, chat_id, records, repository=REPOSITORY):
-    """Upload a private transcript only when the owner explicitly invokes /sync_dialogue."""
-    if not token or not str(chat_id).lstrip("-").isdigit():
-        return False
-    snapshot = build_conversation_snapshot(records)
-    if not snapshot:
-        return False
-    encoded = base64.b64encode(snapshot.encode("utf-8")).decode("ascii")
-    if len(encoded) > 900_000:
-        return False
-    remote_path = f"conversations/private_{int(chat_id)}.jsonl"
-    headers = {
-        "Authorization": "Bearer " + token,
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "Skaz-Private-Conversation-Archive",
-    }
-    url = "https://api.github.com/repos/" + repository + "/contents/" + remote_path
-    timeout = aiohttp.ClientTimeout(total=30, connect=10, sock_read=15)
-    try:
-        async with aiohttp.ClientSession(timeout=timeout) as session:
-            sha = None
-            async with session.get(url, headers=headers, params={"ref": "main"}) as response:
-                if response.status == 200:
-                    remote = await response.json(content_type=None)
-                    sha = remote.get("sha")
-                elif response.status != 404:
-                    record_diagnostic("conversation_upload_failed", http_status=response.status, stage="lookup")
-                    return False
-            payload = {
-                "message": "chore(conversations): update owner-requested private dialogue archive",
-                "content": encoded,
-                "branch": "main",
-            }
-            if sha:
-                payload["sha"] = sha
-            async with session.put(url, headers=headers, json=payload) as response:
-                if response.status not in (200, 201):
-                    record_diagnostic("conversation_upload_failed", http_status=response.status, stage="upload")
-                    return False
-        record_diagnostic("conversation_upload_succeeded", stage="upload")
-        return True
-    except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError) as error:
-        record_diagnostic("conversation_upload_failed", exception_type=type(error).__name__, stage="network")
-        return False_conversation_upload_locks = {}
+_conversation_upload_locks = {}
 
 async def upload_chat_conversation(token, chat_id, records, repository=REPOSITORY):
     """Automatically refresh the opted-in chat transcript in the private repository."""
@@ -259,4 +215,5 @@ async def upload_chat_conversation(token, chat_id, records, repository=REPOSITOR
         return False
 
 
-
+# Backward-compatible import name for any older deployment.
+upload_private_conversation = upload_chat_conversation
