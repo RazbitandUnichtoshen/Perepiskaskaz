@@ -31,7 +31,7 @@ MAX_CONTEXT=max(30,int(os.getenv("MAX_CONTEXT_MESSAGES","100")))
 # Username is a bootstrap identity; deployments may pin the immutable Telegram ID.
 SUPERADMIN_USERNAME=os.getenv("SKAZ_SUPERADMIN_USERNAME","mkb10_F60_1").strip().lstrip("@").casefold()
 # The owner supplied this immutable Telegram user ID; deployments may override it via env.
-SUPERADMIN_TELEGRAM_ID=os.getenv("SKAZ_SUPERADMIN_TELEGRAM_ID","270083159").strip()
+SUPERADMIN_TELEGRAM_ID=os.getenv("SKAZ_SUPERADMIN_TELEGRAM_ID","").strip() or "270083159"
 DIALOGUE_SESSION_SECONDS=max(30,int(os.getenv("DIALOGUE_SESSION_SECONDS","180")))
 dialogue_sessions={}
 dialogue_context={}
