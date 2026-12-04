@@ -9,7 +9,8 @@ import storage
 def test_persona_defines_user_confirmed_appearance_and_amulet():
     persona = bot.SKAZ_PERSONA.casefold()
     for fact in ("чёрный кот", "шесть лап", "два хвоста", "жёлтые глаза",
-                 "украл амулет у сквозника", "кагалоте"):
+                 "украл амулет у сквозника", "кагалоте", "деменция",
+                 "@mkb10_f60_1", "тёмный капюшон", "потёртый плащ"):
         assert fact in persona
 
 
