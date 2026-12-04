@@ -387,3 +387,59 @@ def test_ask_ai_uses_local_model_when_online_queue_times_out(monkeypatch):
     monkeypatch.setattr(bot, "_AI_REQUEST_LOCK", BusyLock())
     monkeypatch.setattr(bot, "_local_model_response", lambda system, prompt: "Ответ без ожидания очереди")
     assert asyncio.run(bot.ask_ai("system", "prompt")) == "Ответ без ожидания очереди"
+
+
+def test_core_greetings_avoid_recent_opening_and_remain_stable():
+    from core_engine import respond
+
+    previous = "Привет. Рад, что заглянул. Как день проходит?"
+    context = f"Сказ: {previous}"
+    first = respond("Привет", context=context)
+    second = respond("Привет", context=context)
+    assert first == second
+    assert first != previous
+
+
+def test_core_thanks_avoid_repeating_recent_reply():
+    from core_engine import respond
+
+    previous = "Да пустяки. Рад, если пригодилось."
+    answer = respond("Спасибо", context=f"Сказ: {previous}")
+    assert answer != previous
+
+
+def test_fallback_avoids_recent_reply_from_current_user_memory(monkeypatch):
+    import bot
+
+    calls = []
+    monkeypatch.setattr(
+        bot, "get_skaz_diary",
+        lambda chat_id, limit, user_id: calls.append((chat_id, limit, user_id)) or [
+            {"reply": "Тут я пока не уверен. Расскажешь чуть подробнее?"}
+        ],
+    )
+    answer = bot.ordinary_fallback(
+        -100, "Почему так получилось?", seed=77, user_id=42,
+    )
+    assert answer != "Тут я пока не уверен. Расскажешь чуть подробнее?"
+    assert calls == [(-100, 8, 42)]
+
+
+def test_fallback_uses_recent_session_replies_when_no_memory_is_available():
+    import bot
+
+    previous = "Слушаю тебя. Рассказывай дальше, не бросай историю на самом интересном месте."
+    answer = bot.ordinary_fallback(
+        -100, "Что думаешь?", seed=78,
+        context_text=f"Сказ: {previous}",
+    )
+    assert answer != previous
+
+
+def test_fallback_does_not_read_another_users_reply_history(monkeypatch):
+    import bot
+
+    calls = []
+    monkeypatch.setattr(bot, "get_skaz_diary", lambda *args, **kwargs: calls.append(args) or [])
+    bot.ordinary_fallback(-100, "Почему так вышло?", seed=79)
+    assert calls == []
