@@ -994,8 +994,13 @@ async def people_done_cmd(update,context):
         await update.effective_message.reply_text("Укажи номер незаконченного дела: /people_done 12")
         return
     event_id=int(context.args[0])
-    if resolve_skaz_npc_event(event_id):
-        await update.effective_message.reply_text("Записал: это дело больше не висит незавершённым.")
+    event = get_skaz_npc_event(event_id)
+    if resolve_skaz_npc_event(event_id, created_at=datetime.now(timezone.utc).isoformat()):
+        if event and event["event_type"] == "request":
+            reply = "Записал: просьба выполнена. Такие поступки остаются в памяти и постепенно укрепляют доверие."
+        else:
+            reply = "Записал: отметил это сообщение прочитанным или закрыл предложение. Само по себе это не меняет отношения."
+        await update.effective_message.reply_text(reply)
     else:
         await update.effective_message.reply_text("Не нашёл такого незаконченного дела. Проверь номер через /people ИМЯ.")
 
