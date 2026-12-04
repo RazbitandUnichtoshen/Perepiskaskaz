@@ -2,6 +2,19 @@ name: Build Skaz Manager APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "android-manager/**"
+      - "android_entry.py"
+      - "*.py"
+      - "bot/**"
+      - "lore/**"
+      - "requirements.txt"
+      - ".github/workflows/android-manager.yml"
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -9,28 +22,80 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
       - name: Set up Python for Chaquopy
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Verify Android project files
-        run: test -f android-manager/app/src/main/java/com/skaz/manager/MainActivity.java && test -f android-manager/app/src/main/java/com/skaz/manager/CredentialStore.java && test -f android-manager/app/src/main/java/com/skaz/manager/BotRuntimeService.java && test -f android_entry.py && grep -q 'com.chaquo.python' android-manager/app/build.gradle
+
+      - name: Check Python syntax
+        run: |
+          python -m py_compile android_entry.py bot.py storage.py world.py adventures.py living_world.py skaz_projects.py shop.py npc_life.py npc_goals.py canon_history.py
+
+      - name: Verify Android project inputs
+        run: |
+          test -f android-manager/app/src/main/java/com/skaz/manager/MainActivity.java
+          test -f android-manager/app/src/main/java/com/skaz/manager/CredentialStore.java
+          test -f android-manager/app/src/main/java/com/skaz/manager/BotRuntimeService.java
+          test -f android-manager/app/src/main/java/com/skaz/manager/BootReceiver.java
+          test -f android_entry.py
+          test -f bot/SKAZ_PERSONA.md
+          test -f bot/SKAZ_VOICE.md
+          test -d lore
+          grep -q 'com.chaquo.python' android-manager/app/build.gradle
+
+      - name: Configure persistent signing key
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$SIGNING_KEY_BASE64" ]; then
+            printf '%s' "$SIGNING_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/skaz-release.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/skaz-release.jks" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$SIGNING_STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=$SIGNING_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$SIGNING_KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "SKAZ_SIGNING_READY=true" >> "$GITHUB_ENV"
+          else
+            echo "SKAZ_SIGNING_READY=false" >> "$GITHUB_ENV"
+            echo "::warning::Persistent signing key is not configured. This debug APK is for build verification only; do not install it if you need seamless updates."
+          fi
+
       - name: Build debug APK
         working-directory: android-manager
         run: gradle --no-daemon assembleDebug
-      - name: Upload APK
+
+      - name: Build signed release APK
+        if: env.SKAZ_SIGNING_READY == 'true'
+        working-directory: android-manager
+        run: gradle --no-daemon assembleRelease
+
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: skaz-manager-debug-apk
           path: android-manager/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload signed release APK
+        if: env.SKAZ_SIGNING_READY == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: skaz-manager-release-apk
+          path: android-manager/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 90
