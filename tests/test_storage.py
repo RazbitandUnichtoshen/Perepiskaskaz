@@ -239,3 +239,35 @@ def test_forget_person_data_removes_cross_chat_history_and_keeps_opt_out(tmp_pat
     assert storage.get_person_messages(user_id) == []
     assert storage.has_memory_consent(private_chat, user_id) is False
     assert storage.has_memory_consent(group_chat, user_id) is False
+
+
+
+def test_group_enable_backfills_existing_members_and_respects_opt_out(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "group_backfill.db")
+    storage.init_db()
+    chat_id = -1001234
+    storage.save_message(chat_id, 10, "Аня", "Старая запись Ани", 1, "2026-12-01T10:00:00+00:00")
+    storage.save_message(chat_id, 20, "Борис", "Старая запись Бориса", 2, "2026-12-01T11:00:00+00:00")
+    storage.set_memory_consent(chat_id, 20, False, "2026-12-02T10:00:00+00:00")
+
+    assert storage.enable_chat_memory_for_existing_members(chat_id, "2026-12-04T10:00:00+00:00") == 2
+    assert storage.has_memory_consent(chat_id, 10) is True
+    assert storage.has_memory_consent(chat_id, 20) is False
+    assert len(storage.get_recent_messages(chat_id, 10)) == 1
+
+
+def test_group_proactive_schedule_only_lists_enabled_group_chats(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "group_proactive.db")
+    storage.init_db()
+    group_chat, private_chat = -1005678, 5678
+    storage.set_enabled(group_chat, True)
+    storage.set_enabled(private_chat, True)
+    storage.ensure_memory_default(group_chat, 1, True, "2026-12-04T10:00:00+00:00")
+    storage.save_message(group_chat, 1, "Лис", "Обсуждаем странный компас", 1, "2026-12-04T10:01:00+00:00")
+    storage.ensure_memory_default(private_chat, private_chat, True, "2026-12-04T10:00:00+00:00")
+    storage.save_message(private_chat, private_chat, "Лис", "Личное сообщение", 2, "2026-12-04T10:02:00+00:00")
+
+    groups = storage.get_enabled_group_chats()
+    assert [row["chat_id"] for row in groups] == [group_chat]
+    storage.mark_group_proactive_sent(group_chat, "2026-12-04T12:00:00+00:00", "А вы знали?")
+    assert storage.get_enabled_group_chats()[0]["last_message"] == "А вы знали?"
