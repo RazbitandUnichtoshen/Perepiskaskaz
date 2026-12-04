@@ -295,6 +295,53 @@ def test_openrouter_auth_failure_skips_remaining_models(monkeypatch):
 
     assert calls == ["provider/model-a"]
 
+
+def test_local_model_timeout_disables_provider_until_restart(monkeypatch):
+    import os
+    import bot
+
+    monkeypatch.setenv("SKAZ_LOCAL_LLM_AVAILABLE", "1")
+    events = []
+
+    async def timeout_without_starting_worker(awaitable, timeout):
+        awaitable.close()
+        raise asyncio.TimeoutError()
+
+    monkeypatch.setattr(bot.asyncio, "wait_for", timeout_without_starting_worker)
+    monkeypatch.setattr(bot, "record_diagnostic", lambda name, **kwargs: events.append(name))
+
+    assert asyncio.run(bot._local_model_response_async("system", "prompt")) == ""
+    assert os.getenv("SKAZ_LOCAL_LLM_AVAILABLE") is None
+    assert events == ["local_model_timeout"]
+
+
+def test_ask_ai_uses_local_model_when_openrouter_key_is_missing(monkeypatch):
+    import bot
+
+    monkeypatch.setattr(bot, "API_KEY", "")
+    monkeypatch.setattr(bot, "_local_model_response", lambda system, prompt: "Ответ без облачного ключа")
+    assert asyncio.run(bot.ask_ai("system", "prompt")) == "Ответ без облачного ключа"
+
+
+def test_background_ai_task_never_falls_back_to_local_model(monkeypatch):
+    import bot
+
+    async def fail_online(*args, **kwargs):
+        raise RuntimeError("provider unavailable")
+
+    called = []
+    monkeypatch.setattr(bot, "_ask_ai_locked", fail_online)
+    monkeypatch.setattr(bot, "_local_model_response", lambda *args: called.append(args) or "unexpected")
+
+    try:
+        asyncio.run(bot.ask_ai("system", "prompt", background=True))
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("background task should defer instead of running local inference")
+    assert not called
+
+
 def test_ask_ai_uses_local_model_after_provider_failure(monkeypatch):
     import bot
 
