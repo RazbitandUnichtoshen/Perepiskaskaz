@@ -4,6 +4,7 @@ Progress is global and persistent, but hidden from Skaz until a plausible
 encounter lets him learn about it. This is Telegram side-story material only.
 """
 import hashlib
+import json
 from storage import connect, get_skaz_npc_relationships
 
 GOALS = {
@@ -108,17 +109,35 @@ def advance_npc_goals(day_index, adventure=None, encounter=None, created_at=None
                 )
 
 def get_known_npc_goals():
+    """Return only progress that Skaz has plausibly learned about in person."""
     _ensure_schema()
     with connect() as db:
         rows = db.execute(
-            """SELECT g.npc_id,g.npc_name,g.title,g.progress,g.status,g.completed_day,
+            """SELECT g.npc_id,g.npc_name,g.title,g.steps_json,g.status AS actual_status,
+                      g.completed_day AS actual_completed_day,
+                      (SELECT MAX(known_log.step_index)
+                         FROM skaz_npc_goal_log known_log
+                        WHERE known_log.npc_id=g.npc_id
+                          AND known_log.discovered_day IS NOT NULL) AS known_progress,
                       l.day_index,l.description,l.discovered_day,l.discovery_source
                FROM skaz_npc_goals g LEFT JOIN skaz_npc_goal_log l
                  ON l.npc_id=g.npc_id AND l.discovered_day IS NOT NULL
                WHERE g.known=1 ORDER BY g.npc_name,l.day_index""").fetchall()
     result = []
     for row in rows:
-        result.append(dict(row))
+        item = dict(row)
+        total_steps = len(json.loads(item.pop("steps_json")))
+        known_progress = int(item.pop("known_progress") or 0)
+        knows_completion = (
+            item["actual_status"] == "completed" and known_progress >= total_steps
+        )
+        item["progress"] = known_progress
+        item["status"] = "completed" if knows_completion else "active"
+        item["completed_day"] = (
+            item.pop("actual_completed_day") if knows_completion else None
+        )
+        item.pop("actual_status")
+        result.append(item)
     return result
 
 def format_known_npc_goals(rows):
