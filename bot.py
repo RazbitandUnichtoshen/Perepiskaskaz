@@ -1268,6 +1268,7 @@ async def update_person_profile(user_id):
     if not rows:
         return False
     previous = get_person_profile(user_id) or "Пока нет устойчивого портрета."
+    previous_group = get_person_profile(user_id, for_group=True) or "Общий портрет пока не сформирован."
     name = rows[-1].get("display_name", "Собеседник")
     source = "\n".join(
         f"[{row.get('created_at') or 'дата неизвестна'}; {row.get('chat_id')}] {row.get('display_name')}: {row.get('message','')[:600]}"
@@ -1287,7 +1288,7 @@ async def update_person_profile(user_id):
         "и не выдавай догадки за факты. Отмечай, что впечатление предварительное и может меняться. "
         "Если не хватает данных, оставь соответствующее поле кратким. Ограничь private_context 6000, "
         "group_context 3000 символами.\n\n"
-        f"ПРЕДЫДУЩИЙ ПОРТРЕТ:\n{previous[:7000]}\n\nСООБЩЕНИЯ ЭТОГО ЧЕЛОВЕКА:\n{source}"
+        f"ПРЕДЫДУЩИЙ ЛИЧНЫЙ ПОРТРЕТ:\n{previous[:6000]}\n\nПРЕДЫДУЩИЙ ОБЩИЙ ПОРТРЕТ:\n{previous_group[:3000]}\n\nСООБЩЕНИЯ ЭТОГО ЧЕЛОВЕКА:\n{source}"
     )
     raw = await ask_ai(LORE_STYLE, prompt, 0.35)
     try:
@@ -1296,8 +1297,8 @@ async def update_person_profile(user_id):
     except (TypeError, ValueError):
         log.warning("Person memory returned invalid JSON for user %s", user_id)
         return False
-    private_context = str(parsed.get("private_context", "")).strip()[:6000]
-    group_context = str(parsed.get("group_context", "")).strip()[:3000]
+    private_context = str(parsed.get("private_context", "")).strip()[:6000] or previous
+    group_context = str(parsed.get("group_context", "")).strip()[:3000] or previous_group
     if private_context or group_context:
         save_person_profile(
             user_id, name, private_context, datetime.now(timezone.utc).isoformat(),
