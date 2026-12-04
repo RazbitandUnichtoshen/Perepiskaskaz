@@ -50,7 +50,7 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             if activity:
                 details.append(activity)
             elif location:
-                details.append(f"Сейчас я в {location}.")
+                details.append(f"Сейчас я нахожусь: {location}.")
             if weather:
                 details.append(f"Погода у нас {weather.lower()}.")
             if details:
