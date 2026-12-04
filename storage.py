@@ -23,6 +23,7 @@ def init_db():
         c.execute("PRAGMA synchronous=NORMAL")
         c.executescript("""
         CREATE TABLE IF NOT EXISTS settings(chat_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS group_proactive(chat_id INTEGER PRIMARY KEY,last_sent_at TEXT NOT NULL,last_message TEXT NOT NULL DEFAULT '');
         CREATE TABLE IF NOT EXISTS memory_consents(chat_id INTEGER NOT NULL,user_id INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,updated_at TEXT NOT NULL,PRIMARY KEY(chat_id,user_id));
         CREATE TABLE IF NOT EXISTS private_contacts(chat_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1, last_user_at TEXT NOT NULL, last_sent_at TEXT);
         CREATE TABLE IF NOT EXISTS user_preferences(user_id INTEGER PRIMARY KEY, preferred_name TEXT NOT NULL, updated_at TEXT NOT NULL);
@@ -1144,3 +1145,27 @@ def mark_private_proactive_sent(chat_id, created_at):
     with connect() as c:
         c.execute("UPDATE private_contacts SET last_sent_at=? WHERE chat_id=? AND enabled=1",
                   (created_at, chat_id))
+
+
+def get_enabled_group_chats():
+    """Return enabled group chats with recent participant activity and last Skaz note."""
+    with connect() as c:
+        rows = c.execute(
+            "SELECT s.chat_id,MAX(m.created_at) AS last_user_at,"
+            "COALESCE(g.last_sent_at,'') AS last_sent_at,"
+            "COALESCE(g.last_message,'') AS last_message "
+            "FROM settings s JOIN messages m ON m.chat_id=s.chat_id "
+            "LEFT JOIN group_proactive g ON g.chat_id=s.chat_id "
+            "WHERE s.enabled=1 GROUP BY s.chat_id,g.last_sent_at,g.last_message"
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def mark_group_proactive_sent(chat, sent_at, message):
+    with connect() as c:
+        c.execute(
+            "INSERT INTO group_proactive(chat_id,last_sent_at,last_message) VALUES(?,?,?) "
+            "ON CONFLICT(chat_id) DO UPDATE SET last_sent_at=excluded.last_sent_at,"
+            "last_message=excluded.last_message",
+            (int(chat), str(sent_at), str(message)[:4000]),
+        )
