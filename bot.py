@@ -632,10 +632,31 @@ async def sync_chat_archive(chat_id, user_id):
     return await upload_chat_conversation(token, chat_id, transcript)
 
 
+archive_sync_tasks = {}
+
+
 def schedule_chat_archive_sync(chat_id, user_id):
-    """Queue an automatic archive refresh without delaying the Telegram reply."""
+    """Debounce archive writes so a lively chat does not create one GitHub commit per message."""
+    key = int(chat_id)
+    previous = archive_sync_tasks.get(key)
+    if previous and not previous.done():
+        previous.cancel()
+
+    async def delayed_sync():
+        try:
+            await asyncio.sleep(12)
+            await sync_chat_archive(chat_id, user_id)
+        except asyncio.CancelledError:
+            return
+        except Exception:
+            log.exception("Automatic conversation archive refresh failed")
+            record_diagnostic("conversation_upload_failed", stage="background_sync")
+        finally:
+            if archive_sync_tasks.get(key) is asyncio.current_task():
+                archive_sync_tasks.pop(key, None)
+
     try:
-        asyncio.create_task(sync_chat_archive(chat_id, user_id))
+        archive_sync_tasks[key] = asyncio.create_task(delayed_sync())
     except RuntimeError:
         log.warning("Could not schedule automatic conversation archive refresh")
 
