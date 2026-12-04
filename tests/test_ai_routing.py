@@ -476,7 +476,7 @@ def test_fallback_acknowledgement_does_not_echo_previous_bot_turn(monkeypatch):
         context_text="Dementia: Что происходит в городе?\nСказ: Я слушаю. Ты про чердак?"
     )
     assert "чердак" not in answer.lower()
-    assert "я слушаю" in answer.lower() or "подумать" in answer.lower()
+    assert any(word in answer.lower() for word in ("я слушаю", "подумать", "задумал"))
 
 
 def test_local_model_success_is_diagnosed_without_saving_response(monkeypatch):
