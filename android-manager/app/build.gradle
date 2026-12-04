@@ -13,7 +13,8 @@ android {
     defaultConfig {
         applicationId 'com.skaz.manager'
         minSdk 24
-        targetSdk 28
+        // API 33 clears the expired-target lint check while avoiding Android 14+ foreground-service type requirements.
+        targetSdk 33
         versionCode 3
         versionName '1.2.0'
         ndk {
