@@ -4,6 +4,7 @@ import android.app.DownloadManager;
 import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import java.io.File;
 
 public final class LocalModelManager {
@@ -25,6 +26,13 @@ public final class LocalModelManager {
         return new File(directory, FILE_NAME);
     }
 
+    public static boolean supportsRuntime() {
+        for (String abi : Build.SUPPORTED_ABIS) {
+            if ("arm64-v8a".equals(abi) || "x86_64".equals(abi)) return true;
+        }
+        return false;
+    }
+
     public static boolean isReady(Context context) {
         try {
             File file = modelFile(context);
@@ -35,6 +43,7 @@ public final class LocalModelManager {
     }
 
     public static synchronized long enqueueDownload(Context context) {
+        if (!supportsRuntime()) throw new IllegalStateException("Локальная модель требует 64-битный процессор");
         if (isReady(context)) return -1L;
         DownloadManager manager = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
         if (manager == null) throw new IllegalStateException("Android Download Manager недоступен");
