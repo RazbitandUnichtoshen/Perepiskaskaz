@@ -218,7 +218,7 @@ def available_npcs(snapshot, routines=None):
     return sorted(candidates)
 
 
-def _initiative_options(npc_id, trust, meeting_location=''):
+def _initiative_options(npc_id, trust, meeting_location='', allow_meeting=True):
     """Character-specific actions; negative trust narrows what a resident shares."""
     options = {
         "rem": [
@@ -253,6 +253,8 @@ def _initiative_options(npc_id, trust, meeting_location=''):
         ],
     }
     choices = options.get(npc_id, [])
+    if not allow_meeting:
+        choices = [item for item in choices if item[0] != 'meeting']
     if trust <= -3:
         return [item for item in choices if item[0] == "rumor"]
     if trust < 2:
@@ -300,7 +302,17 @@ def daily_npc_life(snapshot, created_at=None, adventure=None):
     if eligible and _pick(day, "initiative-chance", 100) < initiative_chance:
         selected = eligible[_pick(day, "initiative-npc", len(eligible))]
         npc_id = selected["npc_id"]
-        options = _initiative_options(npc_id, int(selected.get("trust", 0)), snapshot["location"])
+        next_routine = _routine_for_npc(npc_id, day + 1)
+        meeting_areas = ROUTINE_MEETING_AREAS.get(next_routine["place"], set()) if next_routine else set()
+        # An invitation must match the resident's actual next-day routine.
+        # Otherwise a generated "wait for me there" would silently teleport them.
+        meeting_is_geographically_plausible = snapshot["location"] in meeting_areas
+        options = _initiative_options(
+            npc_id,
+            int(selected.get("trust", 0)),
+            snapshot["location"],
+            allow_meeting=meeting_is_geographically_plausible,
+        )
         if options:
             event_type, title, body = options[_pick(day, "initiative-kind", len(options))]
             create_skaz_npc_event(npc_id, NPCS[npc_id]["name"], day,

@@ -702,3 +702,61 @@ def test_completing_npc_request_records_one_deed_and_trust_but_reading_message_d
     assert resolve_skaz_npc_event(note["id"], created_at="day-5") is True
     assert get_skaz_npc_relationships()[0]["trust"] == trust_before_note
     assert len(get_skaz_npc_deeds("rem")) == 1
+
+
+def test_npc_meeting_invitations_require_next_day_routine_compatibility(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    import npc_life
+    from storage import (
+        record_skaz_npc_encounter, record_skaz_npc_favor, get_skaz_npc_events,
+    )
+
+    # Make the resident trusted enough to offer a meeting.
+    record_skaz_npc_encounter(0, "rem", "Рем", "Нижний край", "Познакомились", "day-0")
+    record_skaz_npc_favor("rem", "helped", "Сказ помог с переплётом", "favor-1")
+    record_skaz_npc_favor("rem", "helped", "Сказ принёс бумагу", "favor-2")
+
+    def deterministic_pick(seed, label, size):
+        if label == "encounter-chance":
+            return 99  # no unrelated chance encounter
+        if label == "initiative-chance":
+            return 0   # force the initiative path
+        return 0
+
+    monkeypatch.setattr(npc_life, "_pick", deterministic_pick)
+
+    # Find a day on which Rem's next-day routine is compatible with the
+    # Salt Row, then verify the invitation is offered there.
+    compatible_day = next(
+        day for day in range(1, 80)
+        if "Соляной ряд" in npc_life.ROUTINE_MEETING_AREAS.get(
+            npc_life._routine_for_npc("rem", day + 1)["place"], set()
+        )
+    )
+    compatible = npc_life.daily_npc_life({
+        "day_index": compatible_day, "location": "Соляной ряд", "region": "Кагалот"
+    })
+    compatible_events = get_skaz_npc_events("pending", 10)
+    assert compatible_events
+    assert compatible_events[0]["event_type"] == "meeting"
+    assert "Соляной ряд" in compatible_events[0]["body"]
+
+    # A separate database avoids the first pending event suppressing a second
+    # initiative. Rem's routine is still local, never at the distant river.
+    monkeypatch.setattr(storage, "DB", tmp_path / "incompatible.db")
+    storage.init_db()
+    record_skaz_npc_encounter(0, "rem", "Рем", "Нижний край", "Познакомились", "day-0")
+    record_skaz_npc_favor("rem", "helped", "Сказ помог с переплётом", "favor-1")
+    record_skaz_npc_favor("rem", "helped", "Сказ принёс бумагу", "favor-2")
+    incompatible_day = next(
+        day for day in range(1, 80)
+        if "Тихая Заводь" not in npc_life.ROUTINE_MEETING_AREAS.get(
+            npc_life._routine_for_npc("rem", day + 1)["place"], set()
+        )
+    )
+    npc_life.daily_npc_life({
+        "day_index": incompatible_day, "location": "Тихая Заводь", "region": "Мерев"
+    })
+    incompatible_events = get_skaz_npc_events("pending", 10)
+    assert incompatible_events
+    assert incompatible_events[0]["event_type"] != "meeting"
