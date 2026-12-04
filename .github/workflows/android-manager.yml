@@ -80,7 +80,7 @@ jobs:
 
       - name: Build debug APK
         working-directory: android-manager
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon --stacktrace assembleDebug
 
       - name: Build signed release APK
         if: env.SKAZ_SIGNING_READY == 'true'
