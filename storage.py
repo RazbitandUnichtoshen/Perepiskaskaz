@@ -530,7 +530,7 @@ def get_skaz_diary(chat, limit=8, user_id=None):
             "JOIN memory_consents mc ON mc.chat_id=d.chat_id "
             "AND mc.user_id=? AND mc.enabled=1 "
             "WHERE d.chat_id=? AND d.created_at>=mc.updated_at ORDER BY d.id DESC LIMIT ?",
-            (owner_id, chat, max(1, min(int(limit), 30))),
+            (owner_id, chat, max(1, min(int(limit), 400))),
         ).fetchall()
     return [dict(row) for row in reversed(rows)]
 
