@@ -1599,6 +1599,7 @@ async def private_initiative_loop(app):
                 world_context=format_world_context(snapshot)
                 adventure_context=format_adventure_context(living_state["adventure"])
                 npc_context=format_npc_context(living_state["npc_life"])
+                life_ledger_context=living_state.get("life_ledger_context", "")
                 project_context=format_projects_context(living_state.get("projects"), living_state.get("project_log"))
                 interworld_context=living_state.get("interworld_context") or format_interworld_context()
                 diary=get_skaz_diary(contact["chat_id"],limit=12)
@@ -1633,6 +1634,7 @@ async def private_initiative_loop(app):
                     f"ТЕКУЩЕЕ СОСТОЯНИЕ МИРА:\n{world_context}\n\n"
                     f"ТВОЯ ПОВСЕДНЕВНАЯ ЖИЗНЬ СЕГОДНЯ:\n{adventure_context}\n\n"
                     f"ТВОИ ЗНАКОМЫЕ И ИХ ДЕЛА:\n{npc_context}\n\n"
+                    f"ПРЕДЫДУЩИЕ ДНИ МОЕЙ ЖИЗНИ:\n{life_ledger_context}\n\n"
                     f"ТВОИ ДОЛГИЕ ДЕЛА И ПОСЛЕДНИЕ ПОДВИЖКИ:\n{project_context}\n\n{interworld_context}"
                 )
                 answer=await ask_ai(build_skaz_system_prompt(),prompt)
@@ -1696,6 +1698,7 @@ async def group_initiative_loop(app):
                     f"НЕДАВНИЕ СООБЩЕНИЯ ГРУППЫ:\n{recent_text}\n\n"
                     f"ТВОЯ ПРЕДЫДУЩАЯ САМОСТОЯТЕЛЬНАЯ РЕПЛИКА:\n{group.get('last_message') or 'Такой ещё не было.'}\n\n"
                     f"ТВОЯ ЖИЗНЬ СЕГОДНЯ:\n{format_adventure_context(living['adventure'])}\n"
+                    f"НЕПРЕРЫВНАЯ ЛЕТОПИСЬ:\n{living.get('life_ledger_context', '')}\n"
                     f"МЕСТО И ОБСТАНОВКА:\n{format_world_context(snapshot)}"
                 )
                 answer = (await ask_ai(build_skaz_system_prompt(), prompt)).strip()
