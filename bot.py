@@ -487,14 +487,14 @@ def _safe_provider_code(value):
 
 
 
-def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentioned=True, seed=None):
+def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentioned=True, seed=None, life_state=None):
     """A natural in-character fallback when every free model is unavailable."""
     raw = (content or "").strip()
     query = re.sub(r"@\w+", " ", raw)
     query = re.sub(r"(?i)(?<![\w])сказ(?![\w])[:,]?", " ", query).strip(" \t\n,.:;!?—-")
     lowered = query.casefold()
 
-    core_answer = core_respond(query, context=context_text, has_image=has_image)
+    core_answer = core_respond(query, context=context_text, has_image=has_image, life_state=life_state)
     if core_answer is not None:
         return core_answer
 
@@ -1306,7 +1306,7 @@ async def respond(update,context):
         if github_token:
             asyncio.create_task(upload_diagnostics(github_token))
         if isinstance(error, OpenRouterDailyFreeLimit):
-            answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None))
+            answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None),life_state={"location": world_snapshot_now.get("location"), "weather": world_snapshot_now.get("weather"), "adventure": adventure.get("summary")})
             if chat_id not in _daily_quota_notice_sent:
                 _daily_quota_notice_sent.add(chat_id)
                 notice="Внешняя связь сегодня на исходе, но я всё равно здесь."
@@ -1314,7 +1314,7 @@ async def respond(update,context):
         elif re.search(r"(?iu)\b(умер|умерла|погиб|погибла|убил|убили|страж|ворот|китан|сквозник|изнанк|оборот|топях|гарт|рик|мара|персонаж|артефакт|канон|книг|глав[аеуы])\b", content):
             answer="Не хочу сочинять о том, чего не помню. Сейчас не получается свериться с записями мира — спроси меня об этом чуть позже, когда смогу проверить."
         else:
-            answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None))
+            answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None),life_state={"location": world_snapshot_now.get("location"), "weather": world_snapshot_now.get("weather"), "adventure": adventure.get("summary")})
         for part in split_telegram_message(answer):
             await msg.reply_text(part)
     if has_memory_consent(chat_id, update.effective_user.id):
