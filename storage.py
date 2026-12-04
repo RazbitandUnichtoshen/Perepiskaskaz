@@ -1106,6 +1106,10 @@ def get_skaz_npc_history(npc_id, limit=10):
 def create_skaz_npc_promise(event_id, promise_text, created_at):
     """Accept a request explicitly and record the promise once."""
     with connect() as c:
+        # Serialize the read-check-insert sequence. Without an immediate write
+        # lock, two simultaneous Telegram updates could both observe no promise
+        # and create duplicate open obligations for the same request.
+        c.execute("BEGIN IMMEDIATE")
         event = c.execute("SELECT id,npc_id,npc_name,status FROM skaz_npc_events WHERE id=?", (int(event_id),)).fetchone()
         if not event or event["status"] not in ("pending", "accepted"):
             return None
@@ -1113,7 +1117,7 @@ def create_skaz_npc_promise(event_id, promise_text, created_at):
         if row:
             return dict(row)
         cur = c.execute("INSERT INTO skaz_npc_promises(npc_id,npc_name,event_id,promise_text,status,created_at) VALUES(?,?,?,?, 'open', ?)", (event["npc_id"],event["npc_name"],int(event_id),str(promise_text)[:500],str(created_at)))
-        c.execute("UPDATE skaz_npc_events SET status='accepted' WHERE id=?", (int(event_id),))
+        c.execute("UPDATE skaz_npc_events SET status='accepted' WHERE id=? AND status IN ('pending','accepted')", (int(event_id),))
         row = c.execute("SELECT id,npc_id,npc_name,event_id,promise_text,status,created_at,resolved_at FROM skaz_npc_promises WHERE id=?", (cur.lastrowid,)).fetchone()
     return dict(row) if row else None
 
