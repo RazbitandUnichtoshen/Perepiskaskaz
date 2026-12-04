@@ -1,4 +1,5 @@
 """Privacy-preserving runtime diagnostics and optional private GitHub sync."""
+import asyncio
 import base64
 import json
 import logging
