@@ -87,3 +87,36 @@ def test_warm_memory_lamp_is_a_distinct_purchasable_bot_item(tmp_path, monkeypat
     context = format_shop_context(purchase)
     assert "не показывает само воспоминание" in context
 
+
+
+def test_daily_adventure_uses_location_specific_scene_and_is_deterministic(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    snapshot = {"location": "Тихая Заводь", "region": "дальние земли",
+                "weather": "редкое ясное небо после долгой сырости"}
+    first = daily_adventure(41, datetime(2026, 12, 3, tzinfo=timezone.utc), snapshot)
+    second = daily_adventure(41, datetime(2026, 12, 4, tzinfo=timezone.utc),
+                             {"location": "Соляной ряд", "weather": "мелкий колючий дождь"})
+    assert first == second
+    assert "пристани" in first["summary"].lower() or "лодк" in first["summary"].lower()
+    assert "солн" in first["summary"].lower() or "сырости" in first["summary"].lower()
+
+
+def test_daily_adventure_changes_scene_for_different_places(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from adventures import _place_scene
+
+    port = _place_scene(7, {"location": "Тихая Заводь"})
+    forest = _place_scene(7, {"location": "Лес колокольцев"})
+    market = _place_scene(7, {"location": "Соляной ряд"})
+    assert port and "лод" in port["summary"].lower() or port and "пристан" in port["summary"].lower()
+    assert forest and ("лес" in forest["summary"].lower() or "ствол" in forest["summary"].lower())
+    assert market and "соляном ряду" in market["summary"].lower()
+
+
+def test_daily_adventure_adds_only_grounded_weather_detail(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from adventures import _weather_note
+
+    assert _weather_note(1, {"weather": "густой утренний туман"})
+    assert "Туман" in _weather_note(1, {"weather": "густой утренний туман"})
+    assert _weather_note(1, {"weather": "необычно тихое, неподвижное небо"}) == ""
