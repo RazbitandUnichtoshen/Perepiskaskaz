@@ -223,14 +223,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void openPackage(String pkg) {
-        try {
-            Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
-            if (i != null) startActivity(i);
-            else if (TERMUX_PACKAGE.equals(pkg)) showStatus("Termux не установлен. Установи официальную версию Termux, затем вернись сюда.");
-        } catch (Exception e) { showStatus("Не удалось открыть приложение: " + e.getMessage()); }
-    }
-
     private void runManager(String action) {
         Intent service = new Intent(this, BotRuntimeService.class);
         if ("start".equals(action)) {
