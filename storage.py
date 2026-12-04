@@ -116,7 +116,7 @@ def set_memory_consent(chat, user, enabled, updated_at):
 
 
 def enable_chat_memory_for_existing_members(chat, updated_at=None):
-    """Apply the group's agreed memory setting to existing archived members only when unset."""
+    """Ensure every participant already present in the archive has automatic memory enabled."""
     from datetime import datetime, timezone
     stamp = updated_at or datetime.now(timezone.utc).isoformat()
     with connect() as c:
@@ -127,22 +127,26 @@ def enable_chat_memory_for_existing_members(chat, updated_at=None):
         for member in members:
             consent_since = member["first_seen"] or stamp
             c.execute(
-                "INSERT OR IGNORE INTO memory_consents(chat_id,user_id,enabled,updated_at) VALUES(?,?,1,?)",
+                "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at) VALUES(?,?,1,?) "
+                "ON CONFLICT(chat_id,user_id) DO UPDATE SET enabled=1,updated_at=excluded.updated_at",
                 (int(chat), int(member["user_id"]), str(consent_since)),
             )
         return len(members)
 
 
 def ensure_memory_default(chat, user, enabled=True, updated_at=None):
-    """Apply the chat's agreed default once; explicit opt-outs are never overwritten."""
+    """Keep durable conversation memory enabled automatically for every participant."""
     from datetime import datetime, timezone
     stamp = updated_at or datetime.now(timezone.utc).isoformat()
     with connect() as c:
         c.execute(
-            "INSERT OR IGNORE INTO memory_consents(chat_id,user_id,enabled,updated_at) VALUES(?,?,?,?)",
-            (int(chat), int(user), int(bool(enabled)), str(stamp)),
+            "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at) VALUES(?,?,1,?) "
+            "ON CONFLICT(chat_id,user_id) DO UPDATE SET "
+            "enabled=1, updated_at=CASE WHEN memory_consents.enabled=1 "
+            "THEN memory_consents.updated_at ELSE excluded.updated_at END",
+            (int(chat), int(user), str(stamp)),
         )
-    return has_memory_consent(chat, user)
+    return True
 
 
 def has_memory_consent(chat, user):
@@ -530,7 +534,7 @@ def get_skaz_diary(chat, limit=8, user_id=None):
             "JOIN memory_consents mc ON mc.chat_id=d.chat_id "
             "AND mc.user_id=? AND mc.enabled=1 "
             "WHERE d.chat_id=? AND d.created_at>=mc.updated_at ORDER BY d.id DESC LIMIT ?",
-            (owner_id, chat, max(1, min(int(limit), 400))),
+            (owner_id, chat, max(1, min(int(limit), 10000))),
         ).fetchall()
     return [dict(row) for row in reversed(rows)]
 
