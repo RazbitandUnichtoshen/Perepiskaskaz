@@ -65,6 +65,14 @@ def test_preferred_name_capture_and_validation():
     assert bot.extract_preferred_name("Меня зовут 123") is None
 
 
+def test_voice_guide_requires_natural_russian_and_avoids_unneeded_english():
+    voice = bot.SKAZ_VOICE.casefold()
+    assert "чистота русского языка" in voice
+    assert "по умолчанию говори только по-русски" in voice
+    assert "не вставляй английские слова" in voice
+    assert "названия моделей" in voice
+
+
 def test_voice_guide_explains_non_intrusive_name_usage():
     voice = bot.SKAZ_VOICE.casefold()
     assert "имена и обращение" in voice
