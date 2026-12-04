@@ -2,16 +2,6 @@ name: Build Skaz Manager APK
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "android-manager/**"
-      - "android_entry.py"
-      - "*.py"
-      - "bot/**"
-      - "lore/**"
-      - "requirements.txt"
-      - ".github/workflows/android-manager.yml"
 
 permissions:
   contents: read
@@ -41,7 +31,7 @@ jobs:
 
       - name: Check Python syntax
         run: |
-          python -m py_compile android_entry.py bot.py storage.py world.py adventures.py living_world.py skaz_projects.py shop.py npc_life.py npc_goals.py canon_history.py
+          python -m py_compile android_entry.py bot.py storage.py world.py adventures.py living_world.py skaz_projects.py shop.py npc_life.py npc_goals.py canon_history.py interworld_research.py
 
       - name: Verify Android project inputs
         run: |
@@ -52,6 +42,7 @@ jobs:
           test -f android_entry.py
           test -f bot/SKAZ_PERSONA.md
           test -f bot/SKAZ_VOICE.md
+          test -f interworld_research.py
           test -d lore
           grep -q 'com.chaquo.python' android-manager/app/build.gradle
 
