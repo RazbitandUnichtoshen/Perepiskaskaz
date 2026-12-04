@@ -75,6 +75,7 @@ object LocalModelRuntime {
         val config = ConversationConfig(
             systemInstruction = Contents.of(systemPrompt),
             thinkingConfig = ThinkingConfig(enableThinking = false, thinkingTokenBudget = 0),
+            maxOutputToken = 512,
         )
         active.createConversation(config).use { conversation ->
             return conversation.sendMessage(userPrompt).text.orEmpty().trim()
