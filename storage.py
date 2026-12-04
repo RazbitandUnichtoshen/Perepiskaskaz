@@ -79,9 +79,9 @@ def init_db():
         consent_columns = {row["name"] for row in c.execute("PRAGMA table_info(memory_consents)")}
         if "explicit" not in consent_columns:
             c.execute("ALTER TABLE memory_consents ADD COLUMN explicit INTEGER NOT NULL DEFAULT 0")
-            # Before this migration, disabled rows could only have come from an
-            # explicit opt-out. Preserve that choice across upgrades/restarts.
-            c.execute("UPDATE memory_consents SET explicit=1 WHERE enabled=0")
+            # Older versions allowed disabling memory. The current bot uses automatic
+            # memory for every participant, so migrate those legacy rows back to enabled.
+            c.execute("UPDATE memory_consents SET enabled=1,explicit=0 WHERE enabled=0")
         if not consent_table_existed:
             # The owner confirmed that existing participants agreed to automatic memory.
             c.execute("UPDATE messages SET analysed=1")
