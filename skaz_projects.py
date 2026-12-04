@@ -1,6 +1,6 @@
 """Persistent long-running goals for Telegram Skaz."""
 import hashlib, json
-from storage import connect
+from storage import (connect, create_skaz_life_choice, get_pending_skaz_life_choice, get_latest_skaz_life_choice, get_skaz_life_focus)
 SEEDS=(
  {"slug":"amulet_study","title":"Разобраться в амулете Сквозника","description":"Наблюдать за украденным амулетом, сверять заметки и искать безопасные способы изучить его, не рискуя окном.","milestones":["Сказ завёл заметки об амулете и записал, когда камень теплеет и как меняется его отблеск.","Он повторил наблюдения в разную погоду. Закономерности пока неясны, но записи уже можно сравнивать.","Сказ проверил, меняется ли отклик амулета в разных местах. Результат неоднозначен; он записал и совпадения, и неудачи.","Он осмотрел старую застёжку, не пытаясь вскрыть сам камень. Теперь понятнее, как амулет носили.","Сказ собрал заметки в одну тетрадь и отделил наблюдения от догадок. Тайна не раскрыта, но он лучше понимает, чего пока не знает."]},
  {"slug":"road_notebook","title":"Собрать собственный дорожный атлас","description":"Отмечать дороги, привалы и полезные места, добавляя к карте проверенные наблюдения.","milestones":["Сказ начал дорожный блокнот и отметил места, в которых уже бывал сам.","Он сверил знакомый отрезок пути с рассказом возчика и пометил расхождения.","В блокноте появились заметки о привале и погоде на дороге.","Сказ добавил ориентиры и пометил участок, который стоит проверить при следующем путешествии.","Он связал знакомые дороги в единый маршрутный лист. Атлас ещё неполон, но им уже можно пользоваться."]},
@@ -31,12 +31,49 @@ def get_skaz_project_log(slug=None,limit=12):
   if slug:q+=" WHERE project_slug=?";args.append(str(slug))
   q+=" ORDER BY day_index DESC,id DESC LIMIT ?";args.append(max(1,min(int(limit),50)))
   return [dict(x) for x in c.execute(q,args).fetchall()]
+
+def maybe_create_skaz_life_choice(day_index, adventure, snapshot, created_at):
+ """Offer an occasional real choice about which long-running goal gets priority."""
+ day=int(day_index)
+ pending=get_pending_skaz_life_choice()
+ if pending:return pending
+ latest=get_latest_skaz_life_choice()
+ if day < 7 or (latest and day-int(latest["day_index"]) < 14):return None
+ active=[p for p in get_skaz_projects("active",20) if int(p["start_day"])<=day]
+ if len(active)<2:return None
+ first_index=_pick(day,"life-choice-first",len(active))
+ first=active[first_index]
+ remaining=[p for p in active if p["slug"]!=first["slug"]]
+ second=remaining[_pick(day,"life-choice-second",len(remaining))]
+ prompt=(
+  f"Я всё чаще думаю, чему отдавать свободное время. "
+  f"Дело «{first['title']}» уже продвинулось до {first['progress']} этапа из {first['target']}, "
+  f"но и «{second['title']}» не отпускает. На ближайшее время хочу выбрать, чему уделять больше сил. "
+  "Как поступить?"
+ )
+ options=[
+  {"key":"1","focus_project":first["slug"],"label":f"Сосредоточиться на деле «{first['title']}»","consequence":f"После совета собеседника Сказ решил уделять больше свободного времени делу «{first['title']}». Другие занятия не брошены, но это дело теперь в приоритете."},
+  {"key":"2","focus_project":second["slug"],"label":f"Переключиться на «{second['title']}»","consequence":f"После совета собеседника Сказ решил уделять больше свободного времени делу «{second['title']}». Прежнее занятие не забыто, но временно отходит на второй план."},
+ ]
+ return create_skaz_life_choice(day,prompt,options,created_at)
+
+
+def format_skaz_life_choice_report():
+ pending=get_pending_skaz_life_choice()
+ if not pending:return "Сейчас у меня нет решения, которое я хотел бы переложить на тебя."
+ lines=[f"Я хочу спросить тебя об одном деле (выбор №{pending['id']}):",pending["prompt"]]
+ for option in pending["options"]:
+  lines.append(f"{option['key']}. {option['label']}")
+ lines.append(f"Ответь командой /choose {pending['id']} 1 или /choose {pending['id']} 2.")
+ return "\n".join(lines)
+
+
 def advance_skaz_projects(day_index,adventure,snapshot,created_at):
  day=int(day_index);ensure_skaz_projects(day,created_at);active=[p for p in get_skaz_projects("active",20) if int(p["start_day"])<=day]
  if not active:return []
  kind=(adventure or {}).get("kind","errand");chance=12 if kind in ("quiet","rest") else 38
  if _pick(day,"progress-chance",100)>=chance:return []
- p=active[_pick(day,"project-choice",len(active))];step=int(p["progress"])+1;milestones=p["milestones"]
+ focus=get_skaz_life_focus();focused=[item for item in active if item["slug"]==focus];p=focused[0] if focused and _pick(day,"follow-chosen-focus",100)<75 else active[_pick(day,"project-choice",len(active))];step=int(p["progress"])+1;milestones=p["milestones"]
  if step>len(milestones):return []
  place=(snapshot or {}).get("location","место не установлено");note=f"{milestones[step-1]} Место: {place}.";done=step>=int(p["target"])
  with connect() as c:
@@ -54,8 +91,23 @@ def format_projects_context(projects=None,recent_log=None):
  if recent_log:
   lines.append("Последние записанные шаги:")
   for e in reversed(recent_log[:5]):lines.append(f"- День {e['day_index']+1}, {e['project_slug']}: {e['description']}")
+ focus=get_skaz_life_focus()
+ if focus:
+  focused=next((p for p in projects if p["slug"]==focus),None)
+  if focused and focused.get("status")=="active":
+   lines.append(f"ТЕКУЩИЙ ПРИОРИТЕТ, ВЫБРАННЫЙ ВМЕСТЕ С СОБЕСЕДНИКОМ: {focused['title']}. В свободное время Сказ чаще продвигает именно это дело; не отменяй выбор самовольно.")
+ pending=get_pending_skaz_life_choice()
+ if pending:
+  lines.append("ЛИЧНЫЙ ВЫБОР, КОТОРЫЙ СКАЗ ЕЩЁ НЕ СДЕЛАЛ:")
+  lines.append(pending["prompt"])
+  for option in pending["options"]:
+   lines.append(f"  {option['key']}. {option['label']}")
+  lines.append(f"Если разговор располагает, Сказ может спросить мнение и предложить ответить /choose {pending['id']} 1 или /choose {pending['id']} 2. Не решай за собеседника и не повторяй вопрос в каждом сообщении.")
+ latest=get_latest_skaz_life_choice()
+ if latest and latest.get("status")=="chosen":
+  lines.append(f"ПОСЛЕДСТВИЕ ПРЕЖНЕГО ВЫБОРА: {latest['consequence']}")
  lines.append("Не объявляй проект завершённым без статуса completed и не выдумывай шаги, которых нет в журнале. Не превращай каждый разговор в отчёт: упоминай проекты только когда уместно.")
- return "\n".join(lines)
+ return "\\n".join(lines)
 def format_projects_report():
  projects=get_skaz_projects()
  if not projects:return "Пока я не завёл ни одного большого дела."
