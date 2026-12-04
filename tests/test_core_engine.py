@@ -64,6 +64,41 @@ class OfflineCoreTests(unittest.TestCase):
     def test_image_is_not_fabricated(self):
         self.assertIsNone(respond("Что на фото?", has_image=True))
 
+    def test_advice_for_work_is_specific_and_bounded(self):
+        answer = respond("Как поступить с работой? Список задач огромный, срок уже близко.")
+        self.assertIn("15 минут", answer)
+        self.assertIn("срок", answer.lower())
+
+    def test_advice_for_money_starts_with_budget_and_avoids_new_debt(self):
+        answer = respond("Что делать с деньгами? Расходы выше зарплаты, есть долг.")
+        self.assertIn("обязательные расходы", answer)
+        self.assertIn("новым", answer)
+        self.assertIn("просрочка", answer)
+
+    def test_advice_for_fatigue_prioritizes_rest(self):
+        answer = respond("Как справиться с усталостью? Я совсем выгорел.")
+        self.assertIn("истощение", answer)
+        self.assertIn("сон", answer)
+        self.assertIn("врачом", answer)
+
+    def test_advice_for_choice_is_not_the_generic_answer(self):
+        answer = respond("Посоветуй, как выбрать между двумя вариантами работы.")
+        self.assertIn("обратим", answer)
+        self.assertNotIn("выпиши", answer.lower())
+
+    def test_advice_for_conflict_remains_deescalating(self):
+        answer = respond("Что делать после ссоры с другом? Он меня обидел.")
+        self.assertIn("сгоряча", answer)
+        self.assertIn("безопасен", answer)
+
+    def test_short_advice_without_a_topic_asks_one_clarifying_question(self):
+        answer = respond("Что мне делать?")
+        self.assertIn("какой ситуации", answer.lower())
+
+    def test_unknown_advice_topic_gets_cautious_general_guidance(self):
+        answer = respond("Посоветуй, как поступить с неизвестной проблемой в сложной ситуации.")
+        self.assertIn("безопасный первый шаг", answer.lower())
+
 
 if __name__ == "__main__":
     unittest.main()
