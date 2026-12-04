@@ -112,17 +112,32 @@ NPC_ROUTINES = {
 }
 
 
+def _routine_for_npc(npc_id, day_index):
+    """Return one deterministic routine for an original Telegram-side resident."""
+    schedule = NPC_ROUTINES.get(npc_id)
+    if not schedule:
+        return None
+    activity, place = schedule[
+        (int(day_index) + _pick(npc_id, "routine-offset", len(schedule))) % len(schedule)
+    ]
+    return {
+        "npc_id": npc_id,
+        "activity": activity,
+        "place": place,
+        "day_index": int(day_index),
+    }
+
+
 def _daily_routines(day_index, relationships):
     """Stable daily routines for acquaintances; never invent canon character whereabouts."""
     result = []
     for relationship in relationships:
         npc_id = relationship.get("npc_id")
-        schedule = NPC_ROUTINES.get(npc_id)
-        if not schedule:
+        routine = _routine_for_npc(npc_id, day_index)
+        if not routine:
             continue
-        activity, place = schedule[(int(day_index) + _pick(npc_id, "routine-offset", len(schedule))) % len(schedule)]
-        result.append({"npc_id": npc_id, "npc_name": relationship["npc_name"],
-                       "activity": activity, "place": place, "day_index": int(day_index)})
+        routine["npc_name"] = relationship["npc_name"]
+        result.append(routine)
     return result
 
 
@@ -186,19 +201,21 @@ def available_npcs(snapshot, routines=None):
     A routine is not proof of an encounter: it only constrains where one could
     happen. Canon characters remain excluded from generic random scenes.
     """
+    day = int(snapshot.get("day_index", 0))
     if routines is None:
-        routines = _daily_routines(
-            int(snapshot.get("day_index", 0)), get_skaz_npc_relationships()
-        )
+        routines = _daily_routines(day, get_skaz_npc_relationships())
     routine_by_npc = {item["npc_id"]: item for item in routines}
     location = str(snapshot.get("location", ""))
-    return sorted(
-        npc_id for npc_id, npc in NPCS.items()
-        if not npc.get("canonical")
-        and location in ROUTINE_MEETING_AREAS.get(
-            routine_by_npc.get(npc_id, {}).get("place", ""), set()
-        )
-    )
+    candidates = []
+    for npc_id, npc in NPCS.items():
+        if npc.get("canonical"):
+            continue
+        # A first meeting must be possible before a relationship exists. In
+        # that case derive the resident's routine from the same stable schedule.
+        routine = routine_by_npc.get(npc_id) or _routine_for_npc(npc_id, day)
+        if routine and location in ROUTINE_MEETING_AREAS.get(routine["place"], set()):
+            candidates.append(npc_id)
+    return sorted(candidates)
 
 
 def _initiative_options(npc_id, trust, meeting_location=''):
