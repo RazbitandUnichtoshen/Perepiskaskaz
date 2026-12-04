@@ -118,12 +118,14 @@ def test_mara_is_canonical_and_not_assigned_an_invented_inn(tmp_path, monkeypatc
     assert "постоялого двора" not in mara["role"]
     assert "не установлены" in mara["detail"]
     assert "mara" not in available_npcs({"region": "за Кагалотом"})
-    assert "mara" in available_npcs({"region": "Кагалот"})
+    assert "mara" not in available_npcs({"region": "Кагалот"})
 
     # A canon character is never selected while Skaz is outside Kagalot.
+    for region in ("за Кагалотом", "Кагалот"):
+        assert "mara" not in available_npcs({"region": region})
     for day in range(100):
         life = daily_npc_life({
-            "day_index": day, "location": "Долгий Брод", "region": "за Кагалотом"
+            "day_index": day, "location": "Кагалот", "region": "Кагалот"
         })
         if life["encounter"]:
             assert life["encounter"]["npc_id"] != "mara"

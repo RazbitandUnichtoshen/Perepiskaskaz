@@ -142,12 +142,12 @@ def _pick(seed, label, size):
 
 
 def available_npcs(snapshot):
-    """Mara can only be encountered in Kagalot; never move her to bot-only places."""
-    available = [
-        npc_id for npc_id, npc in NPCS.items()
-        if not npc.get("canonical") or snapshot.get("region") == "Кагалот"
-    ]
-    return sorted(available)
+    """Generic random scenes are reserved for original Telegram-side residents.
+
+    Canon characters need a source-compatible personal story; generic random
+    scenes must not invent their whereabouts or actions.
+    """
+    return sorted(npc_id for npc_id, npc in NPCS.items() if not npc.get("canonical"))
 
 
 def _initiative_options(npc_id, trust, meeting_location=''):
