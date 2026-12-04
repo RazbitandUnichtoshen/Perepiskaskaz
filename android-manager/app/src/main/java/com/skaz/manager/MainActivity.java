@@ -157,9 +157,15 @@ public class MainActivity extends Activity {
         if (which == 1) telegramTokenField = field;
         else if (which == 2) openRouterKeyField = field;
         else modelField = field;
-        String saved = CredentialStore.get(this, which == 1 ? "telegram_token" :
-                which == 2 ? "openrouter_key" : "openrouter_model");
+        String saved = "";
+        try {
+            saved = CredentialStore.get(this, which == 1 ? "telegram_token" :
+                    which == 2 ? "openrouter_key" : "openrouter_model");
+        } catch (Exception e) {
+            showStatus("Не удалось расшифровать сохранённую настройку. Проверь хранилище токенов.");
+        }
         if (saved != null && !saved.isEmpty()) field.setText(saved);
+        else if (which == 3) field.setText("openrouter/free");
         root.addView(field, matchWrap());
 
         if (secret) {
