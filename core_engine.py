@@ -18,7 +18,7 @@ def _clean(text: str) -> str:
 def _recent_skaz_replies(context: str):
     replies = []
     for line in str(context or "").splitlines():
-        match = re.match(r"^\\s*Сказ(?: ранее рассказывал)?:\\s*(.+)$", line, re.IGNORECASE)
+        match = re.match(r"^\s*Сказ(?: ранее рассказывал)?:\s*(.+)$", line, re.IGNORECASE)
         if match and match.group(1).strip():
             replies.append(match.group(1).strip())
     return replies[-6:]
