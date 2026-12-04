@@ -8,6 +8,9 @@ import diagnostics
 
 
 class DiagnosticLogTests(unittest.TestCase):
+    def test_remote_report_extension_matches_compressed_payload(self):
+        self.assertEqual(diagnostics.REMOTE_PATH, "diagnostics/android/latest.jsonl.gz")
+
     def test_record_writes_only_allowlisted_metadata(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
