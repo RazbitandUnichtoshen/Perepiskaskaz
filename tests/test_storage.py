@@ -184,7 +184,7 @@ def test_preferred_names_are_persistent_editable_and_isolated(tmp_path, monkeypa
 
 
 
-def test_memory_defaults_never_override_explicit_opt_out(tmp_path, monkeypatch):
+def test_memory_is_always_enabled_and_cannot_be_toggled_off(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "DB", tmp_path / "memory_defaults.db")
     storage.init_db()
     chat_id, user_id = -100900, 501
@@ -203,7 +203,7 @@ def test_memory_defaults_never_override_explicit_opt_out(tmp_path, monkeypatch):
     assert storage.has_memory_consent(chat_id, user_id) is True
 
 
-def test_memory_migration_preserves_legacy_opt_out(tmp_path, monkeypatch):
+def test_memory_migration_reenables_legacy_disabled_rows(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "DB", tmp_path / "legacy_memory.db")
     with storage.connect() as connection:
         connection.execute(
@@ -216,7 +216,7 @@ def test_memory_migration_preserves_legacy_opt_out(tmp_path, monkeypatch):
     storage.init_db()
     assert storage.has_memory_consent(-1001, 77) is False
     assert storage.ensure_memory_default(-1001, 77, True, "2026-12-04T00:00:00Z")
-    assert storage.has_memory_consent(-1001, 77) is False
+    assert storage.has_memory_consent(-1001, 77) is True
 
 
 def test_person_memory_joins_private_and_group_chats_by_telegram_user_id(tmp_path, monkeypatch):
@@ -249,7 +249,7 @@ def test_person_memory_joins_private_and_group_chats_by_telegram_user_id(tmp_pat
     assert storage.count_person_unanalysed(user_id) == 0
 
 
-def test_forget_person_data_removes_cross_chat_history_and_keeps_opt_out(tmp_path, monkeypatch):
+def test_forget_person_data_removes_history_and_allows_fresh_memory(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "DB", tmp_path / "forget_person.db")
     storage.init_db()
     user_id = 888
@@ -265,10 +265,12 @@ def test_forget_person_data_removes_cross_chat_history_and_keeps_opt_out(tmp_pat
     assert storage.get_person_messages(user_id) == []
     assert storage.has_memory_consent(private_chat, user_id) is False
     assert storage.has_memory_consent(group_chat, user_id) is False
+    storage.ensure_memory_default(private_chat, user_id, True, "2026-12-04T12:00:00Z")
+    assert storage.has_memory_consent(private_chat, user_id) is True
 
 
 
-def test_group_enable_backfills_without_overriding_explicit_opt_out(tmp_path, monkeypatch):
+def test_group_enable_backfills_and_reenables_all_members(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "DB", tmp_path / "group_backfill.db")
     storage.init_db()
     chat_id = -1001234
@@ -278,7 +280,7 @@ def test_group_enable_backfills_without_overriding_explicit_opt_out(tmp_path, mo
 
     assert storage.enable_chat_memory_for_existing_members(chat_id, "2026-12-04T10:00:00+00:00") == 2
     assert storage.has_memory_consent(chat_id, 10) is True
-    assert storage.has_memory_consent(chat_id, 20) is False
+    assert storage.has_memory_consent(chat_id, 20) is True
     assert [row["user_id"] for row in storage.get_recent_messages(chat_id, 10)] == [10]
 
 
