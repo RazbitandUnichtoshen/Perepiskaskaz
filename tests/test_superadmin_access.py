@@ -16,3 +16,58 @@ def test_configured_telegram_id_overrides_username_bootstrap(monkeypatch):
     monkeypatch.setattr(bot, "SUPERADMIN_TELEGRAM_ID", "987654321")
     assert bot.is_superadmin_user(SimpleNamespace(id=987654321, username="renamed_account"))
     assert not bot.is_superadmin_user(SimpleNamespace(id=123, username="mkb10_f60_1"))
+
+
+def _command_update(command, chat_type="group", user_id=123):
+    chat = SimpleNamespace(id=-100123, type=chat_type)
+    user = SimpleNamespace(id=user_id, username="ordinary_user", is_bot=False)
+    message = SimpleNamespace(text=command, message_id=10)
+    return SimpleNamespace(effective_chat=chat, effective_user=user, effective_message=message)
+
+
+def test_ordinary_participant_cannot_execute_owner_commands(monkeypatch):
+    import asyncio
+    from telegram.ext import ApplicationHandlerStop
+
+    monkeypatch.setattr(bot, "ensure_memory_default", lambda *args: None)
+    monkeypatch.setattr(bot, "message_content", lambda message: "")
+    monkeypatch.setattr(bot, "is_superadmin_user", lambda user: False)
+    update = _command_update("/world")
+    try:
+        asyncio.run(bot.owner_only_commands(update, SimpleNamespace()))
+    except ApplicationHandlerStop:
+        pass
+    else:
+        raise AssertionError("ordinary participant must not reach owner command handlers")
+
+
+def test_private_start_is_the_only_command_routed_to_ordinary_users(monkeypatch):
+    import asyncio
+    from telegram.ext import ApplicationHandlerStop
+
+    called = []
+    async def fake_start(update, context):
+        called.append(update.effective_user.id)
+
+    monkeypatch.setattr(bot, "ensure_memory_default", lambda *args: None)
+    monkeypatch.setattr(bot, "message_content", lambda message: "")
+    monkeypatch.setattr(bot, "is_superadmin_user", lambda user: False)
+    monkeypatch.setattr(bot, "start", fake_start)
+    update = _command_update("/start", chat_type="private")
+    try:
+        asyncio.run(bot.owner_only_commands(update, SimpleNamespace()))
+    except ApplicationHandlerStop:
+        pass
+    else:
+        raise AssertionError("/start must stop before owner command handlers")
+    assert called == [123]
+
+
+def test_owner_command_passes_through_to_registered_handler(monkeypatch):
+    import asyncio
+
+    monkeypatch.setattr(bot, "ensure_memory_default", lambda *args: None)
+    monkeypatch.setattr(bot, "message_content", lambda message: "")
+    monkeypatch.setattr(bot, "is_superadmin_user", lambda user: True)
+    update = _command_update("/world", user_id=987654321)
+    assert asyncio.run(bot.owner_only_commands(update, SimpleNamespace())) is None
