@@ -939,3 +939,39 @@ def test_npc_initiatives_have_distinct_character_voice(tmp_path, monkeypatch):
     for npc_id, signature in signatures.items():
         options = _initiative_options(npc_id, 5, "Соляной ряд")
         assert any(signature in body for _, _, body in options), npc_id
+
+
+def test_npc_context_lists_each_open_obligation_only_once(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import (
+        record_skaz_npc_encounter, create_skaz_npc_event,
+        create_skaz_npc_promise, create_skaz_npc_debt,
+        get_skaz_npc_relationships, get_skaz_npc_promises, get_skaz_npc_debts,
+    )
+    from npc_life import format_npc_context
+
+    record_skaz_npc_encounter(
+        1, "rem", "Рем", "Нижний край", "Познакомились", "day-1"
+    )
+    request = create_skaz_npc_event(
+        "rem", "Рем", 2, "request", "Просьба Рема",
+        "Принести редкую синюю нить", "day-2"
+    )
+    promise = create_skaz_npc_promise(
+        request["id"], "Принести редкую синюю нить до ярмарки", "promise-1"
+    )
+    debt = create_skaz_npc_debt(
+        "rem", "npc", "вернуть книгу в синем переплёте", "debt-1"
+    )
+    context = format_npc_context({
+        "relationships": get_skaz_npc_relationships(),
+        "promises": get_skaz_npc_promises("open"),
+        "debts": get_skaz_npc_debts("open", limit=20),
+        "initiatives": [], "meetings": [], "meeting_outcomes": [],
+        "daily_routines": [],
+    })
+
+    assert context.count(promise["promise_text"]) == 1
+    assert context.count(debt["description"]) == 1
+    assert context.count("Незакрытое обещание Сказа") == 1
+    assert context.count("Незакрытый долг:") == 1
