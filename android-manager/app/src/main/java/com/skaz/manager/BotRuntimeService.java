@@ -48,6 +48,7 @@ public class BotRuntimeService extends Service {
             String telegram = CredentialStore.get(this, "telegram_token");
             String openRouter = CredentialStore.get(this, "openrouter_key");
             String model = CredentialStore.get(this, "openrouter_model");
+            String githubToken = CredentialStore.get(this, "github_diagnostics_token");
             if (telegram == null || telegram.trim().isEmpty()) {
                 setStatus("Не задан Telegram Bot Token. Открой настройки приложения.");
                 stopSelf();
@@ -69,7 +70,7 @@ public class BotRuntimeService extends Service {
             Python.getInstance().getModule("android_entry").callAttr(
                     "run_bot", telegram, openRouter,
                     model == null ? "openrouter/free" : model,
-                    root.getAbsolutePath(), lore.getAbsolutePath());
+                    root.getAbsolutePath(), lore.getAbsolutePath(), githubToken);
             setStatus("Сказ остановлен.");
             stopSelf();
         } catch (PyException e) {
