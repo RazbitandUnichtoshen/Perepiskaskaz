@@ -87,6 +87,16 @@ public class MainActivity extends Activity {
         addButton(root, "РАЗРЕШЕНИЯ ПРИЛОЖЕНИЯ", v -> openAppSettings());
         addButton(root, "РАЗРЕШИТЬ ФОНОВУЮ РАБОТУ", v -> requestBatteryExemption());
         addButton(root, "ПРОВЕРИТЬ СОСТОЯНИЕ", v -> runManager("status"));
+        CheckBox bootStart = new CheckBox(this);
+        bootStart.setText("Запускать Сказа после перезагрузки телефона");
+        bootStart.setTextColor(0xFFD3D9E0);
+        bootStart.setTextSize(13);
+        bootStart.setChecked(getSharedPreferences("skaz_runtime", MODE_PRIVATE)
+                .getBoolean("auto_start", false));
+        bootStart.setOnCheckedChangeListener((button, checked) ->
+                getSharedPreferences("skaz_runtime", MODE_PRIVATE).edit()
+                        .putBoolean("auto_start", checked).apply());
+        root.addView(bootStart, matchWrap());
 
         section(root, "СЕКРЕТЫ И НАСТРОЙКИ");
         addSecretField(root, "Telegram Bot Token", true, 1);
