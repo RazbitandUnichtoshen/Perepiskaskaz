@@ -25,7 +25,7 @@ def init_db():
         c.executescript("""
         CREATE TABLE IF NOT EXISTS settings(chat_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS group_proactive(chat_id INTEGER PRIMARY KEY,last_sent_at TEXT NOT NULL,last_message TEXT NOT NULL DEFAULT '');
-        CREATE TABLE IF NOT EXISTS memory_consents(chat_id INTEGER NOT NULL,user_id INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,updated_at TEXT NOT NULL,PRIMARY KEY(chat_id,user_id));
+        CREATE TABLE IF NOT EXISTS memory_consents(chat_id INTEGER NOT NULL,user_id INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,updated_at TEXT NOT NULL,explicit INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(chat_id,user_id));
         CREATE TABLE IF NOT EXISTS private_contacts(chat_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1, last_user_at TEXT NOT NULL, last_sent_at TEXT);
         CREATE TABLE IF NOT EXISTS user_preferences(user_id INTEGER PRIMARY KEY, preferred_name TEXT NOT NULL, updated_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, user_id INTEGER NOT NULL, display_name TEXT NOT NULL, message TEXT NOT NULL, telegram_message_id INTEGER, created_at TEXT, analysed INTEGER NOT NULL DEFAULT 0, person_analysed INTEGER NOT NULL DEFAULT 0);
@@ -76,17 +76,21 @@ def init_db():
         CREATE TABLE IF NOT EXISTS memory_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,memory_json TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_memory_revisions_chat ON memory_revisions(chat_id,id);
         """)
+        consent_columns = {row["name"] for row in c.execute("PRAGMA table_info(memory_consents)")}
+        if "explicit" not in consent_columns:
+            c.execute("ALTER TABLE memory_consents ADD COLUMN explicit INTEGER NOT NULL DEFAULT 0")
+            # Before this migration, disabled rows could only have come from an
+            # explicit opt-out. Preserve that choice across upgrades/restarts.
+            c.execute("UPDATE memory_consents SET explicit=1 WHERE enabled=0")
         if not consent_table_existed:
-            # Preserve source rows; the owner has confirmed that all chat participants
-            # agreed to automatic memory, so old messages can be used as history.
+            # The owner confirmed that existing participants agreed to automatic memory.
             c.execute("UPDATE messages SET analysed=1")
-        # Backfill old archived participants and reactivate their agreed memory.
+        # Backfill only missing participants. Never overwrite an existing opt-out.
         c.execute(
-            "INSERT OR IGNORE INTO memory_consents(chat_id,user_id,enabled,updated_at) "
-            "SELECT chat_id,user_id,1,COALESCE(MIN(created_at),CURRENT_TIMESTAMP) "
+            "INSERT OR IGNORE INTO memory_consents(chat_id,user_id,enabled,updated_at,explicit) "
+            "SELECT chat_id,user_id,1,COALESCE(MIN(created_at),CURRENT_TIMESTAMP),0 "
             "FROM messages GROUP BY chat_id,user_id"
         )
-        c.execute("UPDATE memory_consents SET enabled=1")
     with connect() as c:
         message_columns = {row['name'] for row in c.execute('PRAGMA table_info(messages)')}
         if 'person_analysed' not in message_columns:
@@ -117,8 +121,8 @@ def set_memory_consent(chat, user, enabled, updated_at):
     """Store explicit, per-person consent for durable message memory in one chat."""
     with connect() as c:
         c.execute(
-            "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at) VALUES(?,?,?,?) "
-            "ON CONFLICT(chat_id,user_id) DO UPDATE SET enabled=excluded.enabled,updated_at=excluded.updated_at",
+            "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at,explicit) VALUES(?,?,?,?,1) "
+            "ON CONFLICT(chat_id,user_id) DO UPDATE SET enabled=excluded.enabled,updated_at=excluded.updated_at,explicit=1",
             (int(chat), int(user), int(bool(enabled)), str(updated_at)),
         )
 
@@ -135,8 +139,9 @@ def enable_chat_memory_for_existing_members(chat, updated_at=None):
         for member in members:
             consent_since = member["first_seen"] or stamp
             c.execute(
-                "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at) VALUES(?,?,1,?) "
-                "ON CONFLICT(chat_id,user_id) DO UPDATE SET enabled=1,updated_at=excluded.updated_at",
+                "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at,explicit) VALUES(?,?,1,?,0) "
+                "ON CONFLICT(chat_id,user_id) DO UPDATE SET "
+                "enabled=CASE WHEN memory_consents.explicit=1 THEN memory_consents.enabled ELSE 1 END",
                 (int(chat), int(member["user_id"]), str(consent_since)),
             )
         return len(members)
@@ -148,9 +153,10 @@ def ensure_memory_default(chat, user, enabled=True, updated_at=None):
     stamp = updated_at or datetime.now(timezone.utc).isoformat()
     with connect() as c:
         c.execute(
-            "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at) VALUES(?,?,1,?) "
+            "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at,explicit) VALUES(?,?,1,?,0) "
             "ON CONFLICT(chat_id,user_id) DO UPDATE SET "
-            "enabled=1, updated_at=CASE WHEN memory_consents.enabled=1 "
+            "enabled=CASE WHEN memory_consents.explicit=1 THEN memory_consents.enabled ELSE 1 END, "
+            "updated_at=CASE WHEN memory_consents.explicit=1 OR memory_consents.enabled=1 "
             "THEN memory_consents.updated_at ELSE excluded.updated_at END",
             (int(chat), int(user), str(stamp)),
         )
@@ -237,8 +243,8 @@ def forget_person_data(user):
         stamp = datetime.now(timezone.utc).isoformat()
         for chat in chats:
             c.execute(
-                "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at) VALUES(?,?,0,?) "
-                "ON CONFLICT(chat_id,user_id) DO UPDATE SET enabled=0,updated_at=excluded.updated_at",
+                "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at,explicit) VALUES(?,?,0,?,1) "
+                "ON CONFLICT(chat_id,user_id) DO UPDATE SET enabled=0,updated_at=excluded.updated_at,explicit=1",
                 (int(chat), int(user), stamp),
             )
         c.execute("DELETE FROM person_profiles WHERE user_id=?", (int(user),))
