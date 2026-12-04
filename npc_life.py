@@ -136,18 +136,69 @@ SCENES = (
 )
 
 
+# A resident can only meet Skaz when their current routine places them in the
+# same represented district/route. These are deliberately conservative
+# translations from routine names to the world map in world.py.
+ROUTINE_MEETING_AREAS = {
+    "переплётная у Нижнего края": {
+        "чердак старого дома в Нижнем крае", "Соляной ряд",
+        "улица Скорняков", "таверна «Пинта»", "Малая Скобяная",
+    },
+    "Малая Скобяная": {
+        "Малая Скобяная", "Соляной ряд", "таверна «Пинта»",
+    },
+    "Соляной ряд": {
+        "Соляной ряд", "Малая Скобяная", "чердак старого дома в Нижнем крае",
+        "таверна «Пинта»",
+    },
+    "свой двор у Соляного ряда": {
+        "Соляной ряд", "Малая Скобяная", "чердак старого дома в Нижнем крае",
+    },
+    "склады Нижнего края": {
+        "чердак старого дома в Нижнем крае", "Соляной ряд", "улица Скорняков",
+    },
+    "караульное помещение у складов": {
+        "чердак старого дома в Нижнем крае", "Соляной ряд", "улица Скорняков",
+    },
+    "задний проход складов": {
+        "чердак старого дома в Нижнем крае", "Соляной ряд", "улица Скорняков",
+    },
+    "Серый тракт": {"Серый тракт", "Соляные ворота", "Долгий Брод"},
+    "привал на Сером тракте": {"Серый тракт", "Соляные ворота", "Долгий Брод"},
+    "дорожный двор у Долгого Брода": {"Долгий Брод", "Серый тракт"},
+    "Долгий Брод": {"Долгий Брод", "Серый тракт"},
+    "у Соляных ворот": {"Соляные ворота", "Серый тракт"},
+    "пристань Тихой Заводи": {"Тихая Заводь", "Мерев"},
+    "переправа Тихой Заводи": {"Тихая Заводь", "Мерев"},
+    "лодочный сарай Тихой Заводи": {"Тихая Заводь"},
+    "берег Тихой Заводи": {"Тихая Заводь", "Мерев"},
+}
+
+
 def _pick(seed, label, size):
     digest = hashlib.sha256(f"{seed}:{label}".encode("utf-8")).digest()
     return int.from_bytes(digest[:8], "big") % size
 
 
-def available_npcs(snapshot):
-    """Generic random scenes are reserved for original Telegram-side residents.
+def available_npcs(snapshot, routines=None):
+    """Return only non-canonical acquaintances plausibly near Skaz today.
 
-    Canon characters need a source-compatible personal story; generic random
-    scenes must not invent their whereabouts or actions.
+    A routine is not proof of an encounter: it only constrains where one could
+    happen. Canon characters remain excluded from generic random scenes.
     """
-    return sorted(npc_id for npc_id, npc in NPCS.items() if not npc.get("canonical"))
+    if routines is None:
+        routines = _daily_routines(
+            int(snapshot.get("day_index", 0)), get_skaz_npc_relationships()
+        )
+    routine_by_npc = {item["npc_id"]: item for item in routines}
+    location = str(snapshot.get("location", ""))
+    return sorted(
+        npc_id for npc_id, npc in NPCS.items()
+        if not npc.get("canonical")
+        and location in ROUTINE_MEETING_AREAS.get(
+            routine_by_npc.get(npc_id, {}).get("place", ""), set()
+        )
+    )
 
 
 def _initiative_options(npc_id, trust, meeting_location=''):
@@ -199,7 +250,9 @@ def daily_npc_life(snapshot, created_at=None, adventure=None):
     day = int(snapshot["day_index"])
     created = created_at or f"world-day-{day}"
     encounter = None
-    available = available_npcs(snapshot)
+    relationships = get_skaz_npc_relationships()
+    routines = _daily_routines(day, relationships)
+    available = available_npcs(snapshot, routines)
     quiet_day = (adventure or {}).get("kind") in ("quiet", "rest")
     encounter_chance = 16 if quiet_day else 54
     initiative_chance = 10 if quiet_day else 28
@@ -244,7 +297,7 @@ def daily_npc_life(snapshot, created_at=None, adventure=None):
         "meeting_outcomes": meeting_outcomes,
         "meetings": get_skaz_npc_meetings("waiting", 10),
         "relationships": relationships,
-        "daily_routines": _daily_routines(day, relationships),
+        "daily_routines": routines,
         "initiatives": get_skaz_npc_events("pending", 5),
         "promises": get_skaz_npc_promises("open", 10),
         "debts": get_skaz_npc_debts("open", limit=20),
