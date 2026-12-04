@@ -25,16 +25,26 @@ _write_lock = threading.Lock()
 
 def _safe(value, limit=240):
     text = str(value or "")
-    text = re.sub(r"(?i)bearer\s+\S+", "[REDACTED]", text)
-    text = re.sub(r"(?i)(sk-or-v1-|sk-[a-z0-9_-]{12,})[a-z0-9_-]+", "[REDACTED]", text)
-    text = re.sub(r"(?i)bot[0-9]{5,}:[A-Za-z0-9_-]+", "[REDACTED]", text)
     text = re.sub(
-        r"(?i)(token|api[_ -]?key|authorization)(\s*[:=]\s*)[^\s,;]+",
+        r"(?i)-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----",
+        "[REDACTED PRIVATE KEY]", text,
+    )
+    text = re.sub(r"(?i)bearer\s+\S+", "Bearer [REDACTED]", text)
+    text = re.sub(r"(?i)bot[0-9]{5,}:[A-Za-z0-9_-]+", "[REDACTED TELEGRAM TOKEN]", text)
+    text = re.sub(r"(?i)(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})", "[REDACTED GITHUB TOKEN]", text)
+    text = re.sub(r"(?i)xox[baprs]-[A-Za-z0-9-]{10,}", "[REDACTED SLACK TOKEN]", text)
+    text = re.sub(r"(?i)AKIA[0-9A-Z]{16}", "[REDACTED AWS KEY]", text)
+    text = re.sub(r"(?i)(sk-or-v1-|sk-[a-z0-9_-]{12,})[a-z0-9_-]+", "[REDACTED API KEY]", text)
+    text = re.sub(
+        r"(?i)([?&](?:access_token|api[_-]?key|token|secret|password)=)[^&\s]+",
+        lambda match: match.group(1) + "[REDACTED]", text,
+    )
+    text = re.sub(
+        r"(?i)(token|api[_ -]?key|authorization|password|secret)(\s*[:=]\s*)[^\s,;&]+",
         lambda match: match.group(1) + match.group(2) + "[REDACTED]",
         text,
     )
     return text.replace("\n", " ")[:limit]
-
 
 def record_diagnostic(event, **fields):
     """Persist only operational metadata; never pass prompts, messages, or credentials."""
