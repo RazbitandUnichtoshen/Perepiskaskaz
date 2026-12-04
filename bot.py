@@ -1295,7 +1295,9 @@ async def update_person_profile(user_id):
     previous_group = get_person_profile(user_id, for_group=True) or "Общий портрет пока не сформирован."
     name = rows[-1].get("display_name", "Собеседник")
     source = "\n".join(
-        f"[{row.get('created_at') or 'дата неизвестна'}; {row.get('chat_id')}] {row.get('display_name')}: {row.get('message','')[:600]}"
+        f"[{row.get('created_at') or 'дата неизвестна'}; "
+        f"{'ЛИЧНЫЙ ЧАТ' if int(row.get('chat_id') or 0) == int(user_id) else 'ГРУППА'}] "
+        f"{row.get('display_name')}: {row.get('message','')[:600]}"
         for row in rows[-80:]
     )
     private_replies = get_skaz_diary(user_id, limit=30, user_id=user_id)
