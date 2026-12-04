@@ -929,15 +929,43 @@ def get_skaz_npc_last_event_day(npc_id):
     return row["last_day"] if row and row["last_day"] is not None else None
 
 
-def resolve_skaz_npc_event(event_id, status="resolved"):
-    if status not in ("resolved","dismissed"):
+def resolve_skaz_npc_event(event_id, status="resolved", created_at=None):
+    """Resolve a pending resident event once; completed requests affect the relationship."""
+    if status not in ("resolved", "dismissed"):
         raise ValueError("Unsupported NPC event status")
     with connect() as c:
+        event = c.execute(
+            "SELECT npc_id,npc_name,event_type,title,body,status,created_at "
+            "FROM skaz_npc_events WHERE id=?",
+            (int(event_id),),
+        ).fetchone()
+        if not event or event["status"] != "pending":
+            return False
         cursor = c.execute(
             "UPDATE skaz_npc_events SET status=? WHERE id=? AND status='pending'",
             (status, int(event_id)),
         )
-        return cursor.rowcount > 0
+        if cursor.rowcount != 1:
+            return False
+        # Only an explicitly completed request is a deed. Reading a note,
+        # hearing a rumour, or declining an offer must not earn trust.
+        if status == "resolved" and event["event_type"] == "request":
+            c.execute(
+                "UPDATE skaz_npc_relationships "
+                "SET trust=MAX(-10,MIN(10,trust+1)) WHERE npc_id=?",
+                (event["npc_id"],),
+            )
+            description = (
+                f"Сказ выполнил просьбу «{event['title']}»: {event['body']}"
+            )[:500]
+            c.execute(
+                "INSERT INTO skaz_npc_deeds"
+                "(npc_id,npc_name,deed_type,description,trust_delta,created_at) "
+                "VALUES(?,?, 'request_completed', ?,1,?)",
+                (event["npc_id"], event["npc_name"], description,
+                 str(created_at or event["created_at"])),
+            )
+        return True
 
 
 
