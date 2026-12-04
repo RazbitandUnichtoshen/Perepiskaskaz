@@ -184,7 +184,7 @@ def test_preferred_names_are_persistent_editable_and_isolated(tmp_path, monkeypa
 
 
 
-def test_memory_defaults_are_automatic_but_explicit_opt_out_is_respected(tmp_path, monkeypatch):
+def test_memory_defaults_restore_agreed_automatic_memory(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "DB", tmp_path / "memory_defaults.db")
     storage.init_db()
     chat_id, user_id = -100900, 501
@@ -193,8 +193,8 @@ def test_memory_defaults_are_automatic_but_explicit_opt_out_is_respected(tmp_pat
     assert storage.has_memory_consent(chat_id, user_id) is True
 
     storage.set_memory_consent(chat_id, user_id, False, "2026-12-04T11:00:00Z")
-    assert storage.ensure_memory_default(chat_id, user_id, True, "2026-12-04T12:00:00Z") is False
-    assert storage.has_memory_consent(chat_id, user_id) is False
+    assert storage.ensure_memory_default(chat_id, user_id, True, "2026-12-04T12:00:00Z") is True
+    assert storage.has_memory_consent(chat_id, user_id) is True
 
 
 def test_person_memory_joins_private_and_group_chats_by_telegram_user_id(tmp_path, monkeypatch):
@@ -246,7 +246,7 @@ def test_forget_person_data_removes_cross_chat_history_and_keeps_opt_out(tmp_pat
 
 
 
-def test_group_enable_backfills_existing_members_and_respects_opt_out(tmp_path, monkeypatch):
+def test_group_enable_backfills_and_reactivates_agreed_automatic_memory(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "DB", tmp_path / "group_backfill.db")
     storage.init_db()
     chat_id = -1001234
@@ -256,8 +256,8 @@ def test_group_enable_backfills_existing_members_and_respects_opt_out(tmp_path, 
 
     assert storage.enable_chat_memory_for_existing_members(chat_id, "2026-12-04T10:00:00+00:00") == 2
     assert storage.has_memory_consent(chat_id, 10) is True
-    assert storage.has_memory_consent(chat_id, 20) is False
-    assert len(storage.get_recent_messages(chat_id, 10)) == 1
+    assert storage.has_memory_consent(chat_id, 20) is True
+    assert len(storage.get_recent_messages(chat_id, 10)) == 2
 
 
 def test_group_proactive_schedule_only_lists_enabled_group_chats(tmp_path, monkeypatch):
