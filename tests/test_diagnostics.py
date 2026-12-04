@@ -49,6 +49,22 @@ class DiagnosticLogTests(unittest.TestCase):
         self.assertNotIn("sk-or-v1-123456789012345678", snapshot)
         self.assertNotIn("abcdefghijklmnop", snapshot)
 
+    def test_conversation_snapshot_redacts_common_provider_tokens(self):
+        secrets = [
+            "ghp_" + "A" * 36,
+            "github_pat_" + "B" * 32,
+            "xoxb-" + "1234567890-abcdefghijklmnop",
+            "AKIA" + "A" * 16,
+        ]
+        snapshot = diagnostics.build_conversation_snapshot([
+            {"role": "user", "text": " ".join(secrets)}
+        ])
+        for secret in secrets:
+            self.assertNotIn(secret, snapshot)
+        self.assertIn("[ТОКЕН GITHUB СКРЫТ]", snapshot)
+        self.assertIn("[ТОКЕН SLACK СКРЫТ]", snapshot)
+        self.assertIn("[КЛЮЧ AWS СКРЫТ]", snapshot)
+
     def test_conversation_snapshot_is_bounded(self):
         rows = [{"role": "user", "time": str(i), "text": f"строка {i}"} for i in range(500)]
         snapshot = diagnostics.build_conversation_snapshot(rows, max_records=20)
