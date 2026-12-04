@@ -104,6 +104,78 @@ object LocalModelRuntime {
         }
     }
 
+    /** Backend label for privacy-safe routing diagnostics; never exposes prompt or output. */
+    @JvmStatic
+    fun activeBackendName(): String = onEngineThread {
+        synchronized(this) { activeBackend }
+    }
+
+    /**
+     * Runs a direct, multi-turn on-device probe. The same Conversation is used
+     * for every turn so memory/context is tested rather than only model loading.
+     * Only timings and boolean checks are returned; generated text is never logged.
+     */
+    @JvmStatic
+    fun diagnosticProbe(modelPath: String): String {
+        val backend = initialize(modelPath)
+        val report = try {
+            onEngineThread {
+                synchronized(this) {
+                    val active = engine ?: throw IllegalStateException("Qwen engine was not initialized")
+                    val config = ConversationConfig(
+                        systemInstruction = Contents.of(
+                            "Ты — русскоязычный собеседник. Отвечай естественно и кратко по-русски. " +
+                            "Не выдумывай факты. Учитывай предыдущие сообщения в этом разговоре."
+                        ),
+                        thinkingConfig = ThinkingConfig(enableThinking = false, thinkingTokenBudget = 0),
+                        maxOutputToken = 160,
+                    )
+                    active.createConversation(config).use { conversation ->
+                        val prompts = listOf(
+                            "Поздоровайся одним коротким предложением.",
+                            "Что происходит в городе, если у тебя нет никаких сведений? Ответь честно и кратко.",
+                            "Запомни контрольное слово: янтарь. Ответь только: запомнил.",
+                            "Какое контрольное слово я попросил запомнить? Ответь одним словом.",
+                            "Я пришёл после работы и глажу кошку по имени Заплатка. Ответь естественно, не задавай дежурный вопрос."
+                        )
+                        val durations = mutableListOf<Long>()
+                        val answers = mutableListOf<String>()
+                        for (prompt in prompts) {
+                            val started = android.os.SystemClock.elapsedRealtime()
+                            val answer = conversation.sendMessage(prompt).toString().trim()
+                            durations.add(android.os.SystemClock.elapsedRealtime() - started)
+                            if (answer.isBlank()) {
+                                throw IllegalStateException("Qwen returned an empty answer")
+                            }
+                            answers.add(answer)
+                        }
+                        val cyrillicTurns = answers.count { answer ->
+                            answer.any { it in 'А'..'я' || it == 'Ё' || it == 'ё' }
+                        }
+                        val memoryOk = answers[3].contains("янтар", ignoreCase = true)
+                        val total = durations.sum()
+                        val average = total / durations.size
+                        val max = durations.maxOrNull() ?: 0L
+                        val quality = cyrillicTurns == answers.size && memoryOk
+                        val status = if (quality) "QWEN WORKING" else "QWEN PARTIAL"
+                        "$status · backend=$backend · turns=${answers.size}/${answers.size} · " +
+                            "russian=$cyrillicTurns/${answers.size} · memory=${if (memoryOk) "OK" else "FAILED"} · " +
+                            "avg=${average}ms · max=${max}ms · output_not_saved=true"
+                    }
+                }
+            }
+        } finally {
+            // Release the model after the probe; the app can run it again later.
+            onEngineThread {
+                synchronized(this) {
+                    closeEngine()
+                    activeBackend = "none"
+                }
+            }
+        }
+        return report
+    }
+
     @JvmStatic
     fun shutdown() {
         try {
