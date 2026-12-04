@@ -1,4 +1,4 @@
-import os, asyncio, logging, re, json, random, time, threading
+import os, asyncio, logging, re, json, random, time, threading, difflib
 from pathlib import Path
 from datetime import datetime, timezone
 from datetime import timedelta
@@ -505,17 +505,57 @@ def _safe_provider_code(value):
 
 
 
-def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentioned=True, seed=None, life_state=None):
-    """A natural in-character fallback when every free model is unavailable."""
-    raw = (content or "").strip()
-    query = re.sub(r"@\w+", " ", raw)
-    query = re.sub(r"(?i)(?<![\w])сказ(?![\w])[:,]?", " ", query).strip(" \t\n,.:;!?—-")
-    lowered = query.casefold()
 
+def _fallback_variant(options, *, chat_id, seed=None, content="", context_text="", user_id=None):
+    """Avoid reusing recent fallback replies without crossing a participant's memory boundary."""
+    recent = []
+    for line in str(context_text or "").splitlines():
+        match = re.match(r"^\\s*Сказ(?: ранее рассказывал)?:\\s*(.+)$", line, re.IGNORECASE)
+        if match and match.group(1).strip():
+            recent.append(match.group(1).strip())
+    if user_id is not None:
+        try:
+            recent.extend(
+                item.get("reply", "") for item in get_skaz_diary(chat_id, limit=8, user_id=user_id)
+                if item.get("reply")
+            )
+        except Exception:
+            log.debug("Could not read recent replies for fallback variation", exc_info=True)
+    recent = recent[-8:]
+    def normalized(value):
+        return " ".join(re.findall(r"[а-яёa-z0-9]+", str(value or "").casefold()))
+    def repeats(candidate, previous):
+        left, right = normalized(candidate), normalized(previous)
+        if not left or not right:
+            return False
+        if left == right:
+            return True
+        left_words, right_words = left.split(), right.split()
+        if len(left_words) >= 4 and len(right_words) >= 4 and left_words[:4] == right_words[:4]:
+            return True
+        return difflib.SequenceMatcher(None, left, right).ratio() >= 0.78
+    available = [item for item in options if not any(repeats(item, old) for old in recent)]
+    if not available:
+        available = list(options)
+    basis = f"{chat_id}:{seed or ''}:{content}:{context_text[-180:]}"
+    offset = sum((index + 1) * ord(char) for index, char in enumerate(basis)) % len(available)
+    return available[offset]
+
+
+def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentioned=True, seed=None, life_state=None, user_id=None):
+    """A natural in-character fallback that avoids repeating recent replies."""
+    raw = (content or "").strip()
+    query = re.sub(r"@\\w+", " ", raw)
+    query = re.sub(r"(?i)(?<![\\w])сказ(?![\\w])[:,]?", " ", query).strip(" \\t\\n,.:;!?—-")
+    lowered = query.casefold()
     core_answer = core_respond(query, context=context_text, has_image=has_image, life_state=life_state)
     if core_answer is not None:
         return core_answer
 
+    choose = lambda options: _fallback_variant(
+        options, chat_id=chat_id, seed=seed, content=query,
+        context_text=context_text, user_id=user_id,
+    )
     if has_image:
         return "Картинку получил, но сейчас не могу её рассмотреть. Не стану делать вид, будто что-то на ней разглядел. Расскажешь, что там?"
     if not mentioned and not query:
@@ -530,36 +570,35 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
         or "задержка" in lowered and ("ответ" in lowered or "связ" in lowered)
     )
     if slow_reply:
-        return random.choice((
+        return choose((
             "Прости, связь между мирами сегодня запаздывает. Похоже, амулет опять решил, что время — вещь необязательная.",
             "Не сердись. Между нашими мирами иногда такая задержка, будто письмо несут через три заставы и одну грозу.",
             "Я здесь. Просто связь через амулет сегодня идёт с перебоями — у вас уже успевают смениться дни, пока моя реплика добирается.",
-            "Похоже, амулет застрял где-то между мирами. Я уже начал подозревать, что он делает это нарочно."
+            "Похоже, амулет застрял где-то между мирами. Я уже начал подозревать, что он делает это нарочно.",
         ))
-    if re.search(r"\b(как (твои|твоё|твое) дела|как дела|как ты|как поживаешь|как сам)\b", lowered):
+    if re.search(r"\\b(как (твои|твоё|твое) дела|как дела|как ты|как поживаешь|как сам)\\b", lowered):
         return "Да жив-здоров. Подробности дня сейчас не под рукой — не хочу выдумывать. А ты как?"
-    if re.search(r"\b(чем занимаешься|что делаешь|что поделываешь|как проводишь время)\b", lowered):
+    if re.search(r"\\b(чем занимаешься|что делаешь|что поделываешь|как проводишь время)\\b", lowered):
         return "Не стану сочинять занятие: сейчас не могу свериться с тем, чем занят в Кагалоте."
-    if re.search(r"\b(привет|здравствуй|доброе утро|добрый вечер|хай|ку)\b", lowered):
-        return random.choice((
+    if re.search(r"\\b(привет|здравствуй|доброе утро|добрый вечер|хай|ку)\\b", lowered):
+        return choose((
             "Привет! Рад, что заглянул. Как ты?",
             "Здравствуй. Как день проходит?",
             "О, привет. Я тут, никуда не делся.",
-            "Здравствуй! Как раз отвлёкся от одного сомнительного занятия. Как ты?"
+            "Здравствуй! Рад тебя слышать.",
         ))
-    if re.search(r"\b(спасибо|благодарю|спс)\b", lowered):
-        return random.choice((
+    if re.search(r"\\b(спасибо|благодарю|спс)\\b", lowered):
+        return choose((
             "Да пустяки. Обращайся.",
             "Не за что. Рад, если пригодилось.",
             "Всегда пожалуйста. Только не привыкай, а то зазнаюсь.",
-            "Пустяки. Я ведь не зря таскаю за собой столько лап — хоть какая-то польза."
+            "Пустяки. Главное, что дело сдвинулось.",
         ))
-    if re.search(r"\b(кто ты|ты кто|расскажи о себе|что ты такое)\b", lowered):
-        return random.choice((
+    if re.search(r"\\b(кто ты|ты кто|расскажи о себе|что ты такое)\\b", lowered):
+        return choose((
             "Я Сказ. Чёрный кот, шесть лап, два хвоста. Живу в Кагалоте. А остальное лучше узнавать не за один вечер.",
-            "Сказ. Живу в Кагалоте, перебиваюсь своими делами и иногда лезу туда, куда не стоило бы. Имя, думаю, ты уже запомнил."
+            "Сказ. Живу в Кагалоте, перебиваюсь своими делами и иногда лезу туда, куда не стоило бы. Имя, думаю, ты уже запомнил.",
         ))
-
     matches = search_messages(chat_id, query, limit=5) if is_enabled(chat_id) and len(query) >= 3 else []
     if seed is not None:
         matches = [item for item in matches if item.get("telegram_message_id") != seed]
@@ -568,32 +607,32 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
         date = best.get("created_at") or "дата неизвестна"
         return (f"Погоди, это напоминает мне одну вашу старую запись. {best['display_name']} писал(а) "
                 f"({date}): «{best['message'][:220]}». Похоже на то, о чём ты спрашиваешь?")
-
     recent_lines = [line.strip() for line in (context_text or "").splitlines() if line.strip()]
     if recent_lines and (len(query.split()) <= 4 or re.fullmatch(r"(да|нет|ага|неа|возможно|точно|пожалуй)[.!?]*", lowered)):
         topic = recent_lines[-1][:150]
-        return random.choice((
+        return choose((
             f"Я слушаю. Ты про то, что только что сказал: «{topic}»?",
             f"Погоди, не потерял нить. Мы всё ещё говорим о таком: «{topic}»?",
-            "Ага, понял. Продолжай, я с тобой."
+            "Ага, понял. Продолжай, я с тобой.",
         ))
-    if re.search(r"\b(почему|зачем|как|что|где|когда|можешь|поможешь|думаешь)\b", lowered):
-        return random.choice((
+    if re.search(r"\\b(почему|зачем|как|что|где|когда|можешь|поможешь|думаешь)\\b", lowered):
+        return choose((
             "Тут я пока не уверен. Расскажешь чуть подробнее?",
             "Мне не хватает подробностей — что именно произошло?",
-            "Не хочу гадать. Добавь немного подробностей, и попробуем распутать."
+            "Не хочу гадать. Добавь немного подробностей, и попробуем распутать.",
         ))
     if query and len(query) > 2:
-        return random.choice((
+        return choose((
             f"Понял тебя. Про «{query[:90]}» стоит поговорить подробнее. Что случилось?",
             f"Хм. «{query[:90]}» — звучит занятно. И к чему это привело?",
-            "Слушаю тебя. Рассказывай дальше, не бросай историю на самом интересном месте."
+            "Слушаю тебя. Рассказывай дальше, не бросай историю на самом интересном месте.",
         ))
-    return random.choice((
+    return choose((
         "Я здесь. Рассказывай, что стряслось.",
         "Слушаю. Сегодня я никуда не тороплюсь.",
-        "Ну, я на месте. Что у тебя?"
+        "Ну, я на месте. Что у тебя?",
     ))
+
 
 def split_telegram_message(text,limit=3900):
     """Split long replies without cutting words or Markdown paragraphs when possible."""
@@ -1318,7 +1357,7 @@ async def respond(update,context):
         if github_token:
             asyncio.create_task(upload_diagnostics(github_token))
         if isinstance(error, OpenRouterDailyFreeLimit):
-            answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None),life_state={"location": world_snapshot_now.get("location"), "weather": world_snapshot_now.get("weather"), "adventure": adventure.get("summary")})
+            answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None),life_state={"location": world_snapshot_now.get("location"), "weather": world_snapshot_now.get("weather"), "adventure": adventure.get("summary")},user_id=update.effective_user.id)
             if chat_id not in _daily_quota_notice_sent:
                 _daily_quota_notice_sent.add(chat_id)
                 notice="Внешняя связь сегодня на исходе, но я всё равно здесь."
