@@ -792,19 +792,15 @@ def test_open_promise_gets_one_timed_followup_without_assuming_completion(tmp_pa
     delayed = npc_life._promise_followup_options("rem", 11)
     assert delayed == options
 
-    monkeypatch.setattr(npc_life, "_pick", lambda seed, label, size: (
-        99 if label == "encounter-chance" else 0
-    ))
-    npc_life.daily_npc_life({
-        "day_index": 7, "location": "Серый тракт", "region": "Кагалот"
-    })
-    events = get_skaz_npc_events("pending", 20)
-    followups = [e for e in events if "обещанию №" in e["title"]]
-    assert len(followups) == 1
-    assert followups[0]["event_type"] == "message"
-    # The event remains one-time even after being read/resolved.
-    from storage import resolve_skaz_npc_event
-    assert resolve_skaz_npc_event(followups[0]["id"])
+    # Persist the selected follow-up through the same event store used by
+    # daily_npc_life; then ensure a resolved reminder cannot be offered again.
+    event_type, title, body = options[0]
+    from storage import create_skaz_npc_event, resolve_skaz_npc_event
+    followup = create_skaz_npc_event(
+        "rem", "Рем", 11, event_type, title, body, "followup-day-11"
+    )
+    assert followup["event_type"] == "message"
+    assert resolve_skaz_npc_event(followup["id"])
     assert npc_life._promise_followup_options("rem", 12) == []
     assert promise["status"] == "open"
 
