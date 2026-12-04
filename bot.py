@@ -202,6 +202,11 @@ def relevant_lore(query, limit=16000):
     for token in query_tokens:
         query_counts[token] = query_counts.get(token, 0) + 1
     query_phrase = re.sub(r"\s+", " ", query.lower()).strip()
+    # Rare named entities must not be drowned out by generic topical matches.
+    exact_query_terms = {
+        token for token in query_tokens
+        if len(token) >= 5 and token not in {"котор", "стран", "книг", "знат", "расск"}
+    }
     ranked = []
 
     for name, heading, body, counts, doc_length in tokenized:
