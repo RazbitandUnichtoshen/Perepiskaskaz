@@ -39,7 +39,7 @@ def record_diagnostic(event, **fields):
     allowed = {
         "model", "http_status", "provider_code", "provider_message",
         "attempt", "elapsed_ms", "exception_type", "stage", "telegram_error",
-        "retry_after", "fallback_count"
+        "retry_after", "fallback_count", "quota_reset_at"
     }
     entry = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
