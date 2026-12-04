@@ -279,7 +279,7 @@ def test_group_enable_backfills_without_overriding_explicit_opt_out(tmp_path, mo
     assert storage.enable_chat_memory_for_existing_members(chat_id, "2026-12-04T10:00:00+00:00") == 2
     assert storage.has_memory_consent(chat_id, 10) is True
     assert storage.has_memory_consent(chat_id, 20) is False
-    assert len(storage.get_recent_messages(chat_id, 10)) == 2
+    assert [row["user_id"] for row in storage.get_recent_messages(chat_id, 10)] == [10]
 
 
 def test_group_proactive_schedule_only_lists_enabled_group_chats(tmp_path, monkeypatch):
