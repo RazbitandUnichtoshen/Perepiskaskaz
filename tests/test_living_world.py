@@ -595,3 +595,40 @@ def test_npc_context_carries_deeds_and_open_obligations_into_relationships(tmp_p
     assert "этот человек должен Сказу" in context
     assert debt["description"] in context
     assert "Не выдумывать возврат" in context
+
+
+def test_life_choices_are_rare_persistent_and_change_future_project_priority(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import (
+        get_pending_skaz_life_choice, get_skaz_life_focus,
+        resolve_skaz_life_choice,
+    )
+    from skaz_projects import (
+        ensure_skaz_projects, maybe_create_skaz_life_choice,
+        format_projects_context, advance_skaz_projects,
+    )
+
+    ensure_skaz_projects(0, "start")
+    assert maybe_create_skaz_life_choice(6, {}, {"location": "Кагалот"}, "day-6") is None
+    choice = maybe_create_skaz_life_choice(7, {}, {"location": "Кагалот"}, "day-7")
+    assert choice and choice["status"] == "pending"
+    assert len(choice["options"]) == 2
+    assert maybe_create_skaz_life_choice(8, {}, {"location": "Кагалот"}, "day-8")["id"] == choice["id"]
+
+    context = format_projects_context()
+    assert choice["prompt"] in context
+    assert f"/choose {choice['id']} 1" in context
+
+    selected = resolve_skaz_life_choice(choice["id"], "2", "chosen-at")
+    assert selected and selected["status"] == "chosen"
+    assert selected["selected_option"]["key"] == "2"
+    assert get_skaz_life_focus() == selected["selected_option"]["focus_project"]
+    assert get_pending_skaz_life_choice() is None
+    assert resolve_skaz_life_choice(choice["id"], "1", "replay") is None
+
+    # A chosen direction gets a strong, but not absolute, priority in later days.
+    monkeypatch.setattr("skaz_projects._pick", lambda day, label, size: 0)
+    progress = advance_skaz_projects(
+        9, {"kind": "ordinary"}, {"location": "Соляной ряд"}, "day-9"
+    )
+    assert progress and progress[0]["project_slug"] == selected["selected_option"]["focus_project"]
