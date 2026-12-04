@@ -75,14 +75,16 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_memory_revisions_chat ON memory_revisions(chat_id,id);
         """)
         if not consent_table_existed:
-            # Old archives predate per-member consent. Keep source rows for an
-            # explicit later deletion, but never reuse their derived portraits,
-            # summaries or pending analysis under the new opt-in policy.
-            c.execute("DELETE FROM profiles")
-            c.execute("DELETE FROM group_memory")
-            c.execute("DELETE FROM memory_revisions")
-            c.execute("DELETE FROM group_lore")
+            # Preserve source rows; the owner has confirmed that all chat participants
+            # agreed to automatic memory, so old messages can be used as history.
             c.execute("UPDATE messages SET analysed=1")
+        # Backfill old archived participants and reactivate their agreed memory.
+        c.execute(
+            "INSERT OR IGNORE INTO memory_consents(chat_id,user_id,enabled,updated_at) "
+            "SELECT chat_id,user_id,1,COALESCE(MIN(created_at),CURRENT_TIMESTAMP) "
+            "FROM messages GROUP BY chat_id,user_id"
+        )
+        c.execute("UPDATE memory_consents SET enabled=1")
     with connect() as c:
         message_columns = {row['name'] for row in c.execute('PRAGMA table_info(messages)')}
         if 'person_analysed' not in message_columns:
