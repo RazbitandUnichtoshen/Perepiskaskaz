@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import storage
-from canon_history import CANONICAL_CHARACTERS, extract_canon_stories_from_reply,format_skaz_canon_history_context,get_skaz_canon_relationships,get_skaz_canon_stories,record_canon_stories_from_reply,record_skaz_canon_story
+from canon_history import CANONICAL_CHARACTERS, extract_canon_stories_from_reply,format_canon_scene_opportunity,format_skaz_canon_history_context,get_skaz_canon_relationships,get_skaz_canon_stories,record_canon_stories_from_reply,record_skaz_canon_story
 
 def setup_db(tmp_path,monkeypatch):
     monkeypatch.setattr(storage,"DB",tmp_path/"canon-history.db")
@@ -17,6 +17,31 @@ def test_first_person_story_with_book_character_is_extracted():
     found=extract_canon_stories_from_reply("Вчера я встретил Китана у старой стены, и мы немного поговорили.")
     assert len(found)==1 and found[0]["character_id"]=="kitan"
     assert found[0]["event_type"]=="conversation"
+
+def test_negated_and_hypothetical_interactions_are_not_memories():
+    assert extract_canon_stories_from_reply("Я не встретил Китана и не поговорил с ним.") == []
+    assert extract_canon_stories_from_reply("Я бы встретил Китана, если бы оказался у старой стены.") == []
+    assert extract_canon_stories_from_reply("Может быть, я помогу Брену завтра.") == []
+
+def test_canon_scene_opportunity_is_rare_anchored_and_not_an_event():
+    outside = {"day_index": 3, "location": "Серый тракт"}
+    assert format_canon_scene_opportunity(outside) == ""
+    found = [
+        format_canon_scene_opportunity({"day_index": day, "location": "таверна «Пинта»"})
+        for day in range(120)
+    ]
+    assert any("Хозяйка Пинты" in item or "Заплатка" in item for item in found)
+    assert all("НЕ свершившийся факт" in item for item in found if item)
+    assert format_canon_scene_opportunity({"day_index": 7, "location": "таверна «Пинта»"}) == format_canon_scene_opportunity({"day_index": 7, "location": "таверна «Пинта»"})
+
+def test_canon_scene_opportunity_respects_recent_character_history(tmp_path,monkeypatch):
+    setup_db(tmp_path,monkeypatch)
+    record_skaz_canon_story("pinta_hozka",5,"conversation","Разговор","Я поговорил с хозяйкой Пинты у стойки.","day-5")
+    # The character's own cooldown is enforced; another anchored character may still qualify.
+    for day in range(6,17):
+        opportunity = format_canon_scene_opportunity({"day_index":day,"location":"таверна «Пинта»"})
+        assert "Хозяйка Пинты" not in opportunity
+
 
 def test_registry_contains_real_book_characters_not_artifacts_or_dead_people():
     assert "zaplatka" in CANONICAL_CHARACTERS

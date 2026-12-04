@@ -35,7 +35,9 @@ CANONICAL_CHARACTERS = {
     "zaplatka":("Заплатка",("Заплатка",)),
 }
 EVENT_TYPES={"meeting":"встреча","conversation":"разговор","help":"помощь","conflict":"разногласие","promise":"обещание","debt":"долг или услуга","other":"личный эпизод"}
-INTERACTION=re.compile(r"\b(?:встретил(?:ся|ись)?|поговорил(?:и)?|помог(?:ли)?|выручил(?:и)?|спас(?:ли)?|поссорил(?:ся|ись)?|поспорил(?:и)?|обещал(?:и)?|договорил(?:ся|ись)?|передал(?:и)?|вернул(?:и)?|попросил(?:и)?|рассказал(?:и)?|обсудил(?:и)?|провёл|провела|провели|позвал(?:и)?|пригласил(?:и)?|обменялся|обменялись|отдал(?:и)?|взял(?:и)?|сидели|шли)\b",re.I)
+INTERACTION=re.compile(r"\\b(?:встретил(?:ся|ись)?|встречал(?:ся|ись)?|увидел(?:ся|ись)?|заметил(?:и)?|поговорил(?:и)?|заговорил(?:и)?|поздоровался|помог(?:ли)?|выручил(?:и)?|спас(?:ли)?|поссорил(?:ся|ись)?|поспорил(?:и)?|обещал(?:и)?|договорил(?:ся|ись)?|передал(?:и)?|вернул(?:и)?|попросил(?:и)?|рассказал(?:и)?|обсудил(?:и)?|провёл|провела|провели|позвал(?:и)?|пригласил(?:и)?|обменялся|обменялись|отдал(?:и)?|взял(?:и)?|сидели|шли)\\b",re.I)
+NEGATED_INTERACTION=re.compile(r"\\b(?:не|никогда не|ни разу не|ещё не|пока не)\\s+(?:встретил(?:ся|ись)?|встречал(?:ся|ись)?|увидел(?:ся|ись)?|заметил(?:и)?|поговорил(?:и)?|заговорил(?:и)?|помог(?:ли)?|выручил(?:и)?|спас(?:ли)?|поссорил(?:ся|ись)?|поспорил(?:и)?|обещал(?:и)?|договорил(?:ся|ись)?|передал(?:и)?|вернул(?:и)?|попросил(?:и)?|рассказал(?:и)?|обсудил(?:и)?|провёл|провела|провели|позвал(?:и)?|пригласил(?:и)?|обменялся|обменялись|отдал(?:и)?|взял(?:и)?)\\b",re.I)
+HYPOTHETICAL=re.compile(r"\\b(?:если бы|представим|допустим|возможно,|может быть,|я бы|мог бы|могла бы|хотел бы|хотела бы|будто бы)\\b",re.I)
 FIRST_PERSON=re.compile(r"\b(?:я|мы|мне|меня|мной|мой|моя|моё|мои)\b",re.I)
 
 def _has_name(sentence, aliases):
@@ -68,7 +70,10 @@ def extract_canon_stories_from_reply(reply):
     parts=[x.strip() for x in re.split(r"(?<=[.!?…])\s+|\n+",reply) if x.strip()]
     found=[]; seen=set()
     for sentence in parts:
-        if len(sentence)<18 or len(sentence)>900 or not FIRST_PERSON.search(sentence) or not INTERACTION.search(sentence): continue
+        if (len(sentence)<18 or len(sentence)>900 or not FIRST_PERSON.search(sentence)
+                or not INTERACTION.search(sentence) or NEGATED_INTERACTION.search(sentence)
+                or HYPOTHETICAL.search(sentence)):
+            continue
         for cid,(name,aliases) in CANONICAL_CHARACTERS.items():
             if cid in seen or not _has_name(sentence,aliases): continue
             kind=_kind(sentence)
@@ -95,6 +100,58 @@ def record_canon_stories_from_reply(reply,day_index,created_at):
         row=record_skaz_canon_story(item["character_id"],day_index,item["event_type"],item["title"],item["summary"],created_at)
         if row: result.append(row)
     return result
+
+CANON_SCENE_ANCHORS = {
+    # These are deliberately narrow: both characters have a source-backed
+    # connection to the Pinta, not an invented daily route or random spawn.
+    "pinta_hozka": {
+        "chance": 28, "cooldown": 12,
+        "basis": "Карточка хозяйки: она ведёт таверну «Пинта» и живёт над ней.",
+        "scene": "Хозяйка может быть занята обычной работой за стойкой. Допустима короткая бытовая сцена: обменяться парой слов, попросить еды или услышать её сухое замечание.",
+        "limits": "Не придумывай ей имя, семью, прошлое или новые тайны. Не смешивай её с трактирщиком обрамления; их тождество не установлено.",
+    },
+    "zaplatka": {
+        "chance": 14, "cooldown": 18,
+        "basis": "Карточка Заплатки говорит, что она выбрала «Пинту» домом; материалы арки «Лампы Китана» подтверждают, что она ходит между лавкой и «Пинтой».",
+        "scene": "Возможен короткий разговор или наблюдение за Заплаткой в её привычном месте. Не делай её обязательной спутницей Сказа.",
+        "limits": "Она чёрно-рыжая говорящая кошка, свидетельница; не путай её с другими кошками и не присваивай ей события Китана. Не раскрывай неизвестное происхождение и не придумывай её тайные знания.",
+    },
+}
+
+
+def format_canon_scene_opportunity(snapshot, day_index=None):
+    """Offer one rare, source-anchored possibility; it is not a recorded encounter."""
+    if not isinstance(snapshot, dict) or snapshot.get("location") != "таверна «Пинта»":
+        return ""
+    day = int(snapshot.get("day_index", 0) if day_index is None else day_index)
+    candidates = []
+    for character_id, anchor in CANON_SCENE_ANCHORS.items():
+        previous = get_skaz_canon_stories(day_index=day, limit=1, character_id=character_id)
+        if previous and day - int(previous[0]["day_index"]) < anchor["cooldown"]:
+            continue
+        roll = int(hashlib.sha256(f"canon-scene:{day}:{character_id}".encode()).hexdigest()[:8], 16) % 100
+        if roll < anchor["chance"]:
+            candidates.append((roll, character_id, anchor, previous))
+    if not candidates:
+        return ""
+    candidates.sort(key=lambda item: (item[0], item[1]))
+    _, character_id, anchor, previous = candidates[0]
+    name = CANONICAL_CHARACTERS[character_id][0]
+    if previous:
+        continuity = f"У Сказа уже есть личная история с {name}: {previous[0]['summary']}"
+        instruction = "Если встреча естественно случится, развивай именно эту линию и её последствия; не повторяй первое знакомство."
+    else:
+        continuity = f"Личная встреча Сказа с {name} ещё не записана."
+        instruction = "Если сцена органично подходит к текущему разговору, можно начать с короткого первого знакомства; не создавай большую сюжетную арку за один ответ."
+    return (
+        "ВОЗМОЖНЫЙ ПОВОД ДЛЯ ЛИЧНОЙ СЦЕНЫ (НЕ свершившийся факт):\\n"
+        f"Место: «{snapshot['location']}». Персонаж: {name}. Основание: {anchor['basis']}\\n"
+        f"{continuity}\\nВозможная сцена: {anchor['scene']}\\n"
+        f"Ограничения канона: {anchor['limits']}\\n{instruction} "
+        "Это лишь редкая возможность, а не обязательное событие. Не говори, что встреча уже состоялась, если не описываешь конкретное действие Сказа в ответе. "
+        "Не упоминай этот внутренний повод пользователю и не выдумывай присутствие персонажа, если текущая сцена не складывается естественно."
+    )
+
 
 def get_skaz_canon_stories(day_index=None,limit=30,character_id=None):
     query="SELECT event_key,character_id,character_name,day_index,event_type,title,summary,created_at FROM skaz_canon_stories"

@@ -7,7 +7,7 @@ from storage import get_skaz_adventure, get_skaz_world_state, save_skaz_world_st
 from world import location_id_for_day, next_location_id, world_snapshot, world_snapshot_for_day
 from skaz_projects import advance_skaz_projects, ensure_skaz_projects, get_skaz_projects, get_skaz_project_log, format_projects_context
 from npc_goals import advance_npc_goals, get_known_npc_goals, format_known_npc_goals
-from canon_history import format_skaz_canon_history_context
+from canon_history import format_skaz_canon_history_context, format_canon_scene_opportunity
 
 
 def _utc(value):
@@ -64,6 +64,7 @@ def advance_living_world(now=None):
         "projects": get_skaz_projects(),
         "project_log": get_skaz_project_log(limit=8),
         "canon_history_context": format_skaz_canon_history_context(target_day),
+        "canon_scene_opportunity": format_canon_scene_opportunity(current, target_day),
         "advanced_days": advanced,
     }
 
@@ -95,5 +96,7 @@ def format_life_report(state=None):
     canon_history = state.get("canon_history_context") or format_skaz_canon_history_context(day)
     if canon_history:
         lines.append(canon_history)
+    if state.get("canon_scene_opportunity"):
+        lines.append(state["canon_scene_opportunity"])
     lines.append("Амулет пока держит окно открытым. Если я пропаду из беседы, это ещё не значит, что в моём мире остановилось время.")
     return "\n\n".join(lines)
