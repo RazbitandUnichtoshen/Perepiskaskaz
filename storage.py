@@ -1156,7 +1156,7 @@ def get_enabled_group_chats():
             "COALESCE(g.last_message,'') AS last_message "
             "FROM settings s JOIN messages m ON m.chat_id=s.chat_id "
             "LEFT JOIN group_proactive g ON g.chat_id=s.chat_id "
-            "WHERE s.enabled=1 GROUP BY s.chat_id,g.last_sent_at,g.last_message"
+            "WHERE s.enabled=1 AND s.chat_id<0 GROUP BY s.chat_id,g.last_sent_at,g.last_message"
         ).fetchall()
     return [dict(row) for row in rows]
 
