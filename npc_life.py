@@ -588,11 +588,12 @@ def format_npc_profile(query):
     if pending:
         lines.append("Незаконченные дела:")
         for event in pending:
-            action = (
-                f"(/meet_accept {event['id']} — согласиться; /meet_decline {event['id']} — отказаться)"
-                if event["event_type"] == "meeting"
-                else f"(/people_done {event['id']} — закрыть дело)"
-            )
+            if event["event_type"] == "meeting":
+                action = f"(/meet_accept {event['id']} — согласиться; /meet_decline {event['id']} — отказаться)"
+            elif event["event_type"] == "request":
+                action = f"(/people_done {event['id']} — отметить просьбу выполненной)"
+            else:
+                action = f"(/people_done {event['id']} — отметить прочитанным или закрыть)"
             lines.append(f"• №{event['id']} — {event['title']}: {event['body']} {action}")
     else:
         lines.append("Незаконченных дел пока нет.")
