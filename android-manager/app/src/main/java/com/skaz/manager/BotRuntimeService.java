@@ -136,7 +136,7 @@ public class BotRuntimeService extends Service {
             File directory = new File(getFilesDir(), "skaz");
             if (!directory.exists()) directory.mkdirs();
             try (FileOutputStream output = new FileOutputStream(new File(directory, "status.txt"), false)) {
-                output.write((value + "\\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                output.write((value + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
             }
         } catch (Exception error) {
             Log.w(TAG, "Could not persist runtime status: " + error.getClass().getSimpleName());
