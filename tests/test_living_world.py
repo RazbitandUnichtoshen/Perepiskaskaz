@@ -483,3 +483,56 @@ def test_life_report_includes_known_acquaintance_routines(tmp_path, monkeypatch)
     assert "По привычному распорядку знакомые сегодня заняты своим" in report
     assert "Рем: перебирает книги" in report
     assert "лично видел каждого" in report
+
+
+def test_acquaintance_goals_progress_independently_and_reveal_only_after_meeting(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import record_skaz_npc_encounter
+    from npc_goals import advance_npc_goals, get_known_npc_goals
+    record_skaz_npc_encounter(1, "rem", "Рем", "Нижний край", "Познакомились", "day-1")
+    # Search for a deterministic active day that advances Rem's private goal.
+    for day in range(2, 80):
+        advance_npc_goals(day, {"kind": "ordinary"}, None, f"day-{day}")
+        with storage.connect() as db:
+            row = db.execute("SELECT progress FROM skaz_npc_goals WHERE npc_id='rem'").fetchone()
+        if row["progress"]:
+            break
+    assert row["progress"] > 0
+    assert get_known_npc_goals() == []
+    # The next encounter reveals accumulated progress and its source.
+    advance_npc_goals(day + 1, {"kind": "quiet"},
+                      {"npc_id": "rem"}, f"day-{day+1}")
+    known = get_known_npc_goals()
+    assert known
+    assert all(item["discovery_source"] == "личная встреча" for item in known if item["description"])
+    assert any("Рем" == item["npc_name"] for item in known)
+
+
+def test_acquaintance_goal_day_is_idempotent(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import record_skaz_npc_encounter
+    from npc_goals import advance_npc_goals
+    record_skaz_npc_encounter(1, "tirsa", "Тирса", "Соляной ряд", "Познакомились", "day-1")
+    for day in range(2, 80):
+        advance_npc_goals(day, {"kind": "ordinary"}, None, f"day-{day}")
+        with storage.connect() as db:
+            row = db.execute("SELECT progress,last_progress_day FROM skaz_npc_goals WHERE npc_id='tirsa'").fetchone()
+        if row["last_progress_day"] == day:
+            break
+    before = row["progress"]
+    advance_npc_goals(day, {"kind": "ordinary"}, None, "replay")
+    with storage.connect() as db:
+        after = db.execute("SELECT progress,last_progress_day FROM skaz_npc_goals WHERE npc_id='tirsa'").fetchone()
+    assert after["progress"] == before
+    assert after["last_progress_day"] == day
+
+
+def test_canonical_mara_never_receives_a_bot_side_goal(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import record_skaz_npc_encounter
+    from npc_goals import advance_npc_goals
+    record_skaz_npc_encounter(1, "mara", "Мара", "Кагалот", "Познакомились", "day-1")
+    advance_npc_goals(2, {"kind": "ordinary"}, None, "day-2")
+    with storage.connect() as db:
+        rows = db.execute("SELECT npc_id FROM skaz_npc_goals").fetchall()
+    assert "mara" not in [row["npc_id"] for row in rows]

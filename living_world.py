@@ -6,6 +6,7 @@ from npc_life import daily_npc_life, npc_life_snapshot, format_acquaintances, fo
 from storage import get_skaz_adventure, get_skaz_world_state, save_skaz_world_state
 from world import location_id_for_day, next_location_id, world_snapshot, world_snapshot_for_day
 from skaz_projects import advance_skaz_projects, ensure_skaz_projects, get_skaz_projects, get_skaz_project_log, format_projects_context
+from npc_goals import advance_npc_goals, get_known_npc_goals, format_known_npc_goals
 
 
 def _utc(value):
@@ -40,7 +41,8 @@ def advance_living_world(now=None):
             daily_snapshot = world_snapshot_for_day(day, location_id)
             event_time = anchor + timedelta(days=day, hours=12)
             daily_event = daily_adventure(day, now=event_time, snapshot=daily_snapshot)
-            daily_npc_life(daily_snapshot, event_time.isoformat(), daily_event)
+            npc_result = daily_npc_life(daily_snapshot, event_time.isoformat(), daily_event)
+            advance_npc_goals(day, daily_event, npc_result.get('encounter'), event_time.isoformat())
             advance_skaz_projects(day, get_skaz_adventure(day), daily_snapshot, event_time.isoformat())
             state = get_skaz_world_state() or state
             state["life_tick_day"] = day
@@ -52,10 +54,12 @@ def advance_living_world(now=None):
     adventure = get_skaz_adventure(target_day)
     if adventure is None:
         adventure = daily_adventure(target_day, snapshot=current)
+    npc_state = npc_life_snapshot(current)
+    npc_state['known_goals'] = get_known_npc_goals()
     return {
         "snapshot": current,
         "adventure": adventure,
-        "npc_life": npc_life_snapshot(current),
+        "npc_life": npc_state,
         "projects": get_skaz_projects(),
         "project_log": get_skaz_project_log(limit=8),
         "advanced_days": advanced,
@@ -82,6 +86,9 @@ def format_life_report(state=None):
         lines.append("Последние дни:\n" + "\n".join(f"• {item}" for item in recent))
     lines.append(format_acquaintances())
     lines.append(format_npc_day_report(state.get('npc_life', {})))
+    known_goals = format_known_npc_goals(state.get('npc_life', {}).get('known_goals', []))
+    if known_goals:
+        lines.append(known_goals)
     lines.append(format_projects_context(state.get('projects'), state.get('project_log')))
     lines.append("Амулет пока держит окно открытым. Если я пропаду из беседы, это ещё не значит, что в моём мире остановилось время.")
     return "\n\n".join(lines)
