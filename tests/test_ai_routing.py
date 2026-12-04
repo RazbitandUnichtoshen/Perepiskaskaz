@@ -446,3 +446,63 @@ def test_fallback_does_not_read_another_users_reply_history(monkeypatch):
     monkeypatch.setattr(bot, "get_skaz_diary", lambda *args, **kwargs: calls.append(args) or [])
     bot.ordinary_fallback(-100, "Почему так вышло?", seed=79)
     assert calls == []
+
+
+def test_fallback_does_not_quote_its_own_previous_message(monkeypatch):
+    import bot
+    monkeypatch.setattr(bot, "is_enabled", lambda chat_id: False)
+    answer = bot.ordinary_fallback(
+        -100, "Что происходит в городе?",
+        context_text="Dementia: Чем занимаешься, Сказ?\nСказ: Сейчас я на чердаке старого дома."
+    )
+    assert "чердаке" not in answer.lower()
+    assert "что только что сказал" not in answer.lower()
+    assert "не хочу выдавать догадки за новости" in answer.lower()
+
+
+def test_fallback_reacts_to_cat_instead_of_repeating_generic_question(monkeypatch):
+    import bot
+    monkeypatch.setattr(bot, "is_enabled", lambda chat_id: False)
+    answer = bot.ordinary_fallback(-100, "Да вот глажу свою кошку Заплатку")
+    assert "Заплатке" in answer
+    assert "к чему это привело" not in answer.lower()
+
+
+def test_fallback_acknowledgement_does_not_echo_previous_bot_turn(monkeypatch):
+    import bot
+    monkeypatch.setattr(bot, "is_enabled", lambda chat_id: False)
+    answer = bot.ordinary_fallback(
+        -100, "Интересно",
+        context_text="Dementia: Что происходит в городе?\nСказ: Я слушаю. Ты про чердак?"
+    )
+    assert "чердак" not in answer.lower()
+    assert "я слушаю" in answer.lower() or "подумать" in answer.lower()
+
+
+def test_local_model_success_is_diagnosed_without_saving_response(monkeypatch):
+    import sys
+    import types
+    import bot
+
+    events = []
+    class ReadyRuntime:
+        def generate(self, system, prompt):
+            return "Ответ от Qwen."
+        def activeBackendName(self):
+            return "GPU"
+
+    java_module = types.ModuleType("java")
+    java_module.jclass = lambda name: ReadyRuntime()
+    monkeypatch.setitem(sys.modules, "java", java_module)
+    monkeypatch.setenv("SKAZ_LOCAL_LLM_AVAILABLE", "1")
+    monkeypatch.setattr(bot, "record_diagnostic", lambda name, **kwargs: events.append((name, kwargs)))
+
+    answer = bot._local_model_response("system", "prompt")
+
+    assert answer == "Ответ от Qwen."
+    assert len(events) == 1
+    assert events[0][0] == "local_model_success"
+    assert events[0][1]["backend"] == "GPU"
+    assert events[0][1]["response_chars"] == len(answer)
+    assert "response" not in events[0][1]
+    assert "prompt" not in events[0][1]
