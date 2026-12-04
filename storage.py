@@ -1118,7 +1118,7 @@ def resolve_skaz_npc_promise(promise_id, outcome, created_at):
         raise ValueError("Unsupported promise outcome")
     delta = 2 if outcome == "kept" else -2
     with connect() as c:
-        row = c.execute("SELECT npc_id,npc_name,event_id,status FROM skaz_npc_promises WHERE id=?", (int(promise_id),)).fetchone()
+        row = c.execute("SELECT npc_id,npc_name,event_id,promise_text,status FROM skaz_npc_promises WHERE id=?", (int(promise_id),)).fetchone()
         if not row or row["status"] != "open":
             return False
         c.execute("UPDATE skaz_npc_promises SET status=?,resolved_at=? WHERE id=? AND status='open'", (outcome,str(created_at),int(promise_id)))
@@ -1127,7 +1127,8 @@ def resolve_skaz_npc_promise(promise_id, outcome, created_at):
         c.execute("UPDATE skaz_npc_relationships SET trust=MAX(-10,MIN(10,trust+?)) WHERE npc_id=?", (delta,row["npc_id"]))
         if row["event_id"] is not None:
             c.execute("UPDATE skaz_npc_events SET status=? WHERE id=? AND status='accepted'", ("resolved" if outcome == "kept" else "dismissed", row["event_id"]))
-        description = "Сказ сдержал обещание." if outcome == "kept" else "Сказ не выполнил обещание."
+        action = "сдержал обещание" if outcome == "kept" else "не выполнил обещание"
+        description = f"Сказ {action} для {row['npc_name']}: «{row['promise_text']}»."
         c.execute("INSERT INTO skaz_npc_deeds(npc_id,npc_name,deed_type,description,trust_delta,created_at) VALUES(?,?,?,?,?,?)", (row["npc_id"],row["npc_name"],outcome,description,delta,str(created_at)))
     return True
 
@@ -1178,14 +1179,16 @@ def get_skaz_npc_debts(status='open', npc_id=None, limit=30):
 
 def settle_skaz_npc_debt(debt_id, created_at):
     with connect() as c:
-        row = c.execute('SELECT npc_id,npc_name,status FROM skaz_npc_debts WHERE id=?', (int(debt_id),)).fetchone()
+        row = c.execute('SELECT npc_id,npc_name,debtor,description,status FROM skaz_npc_debts WHERE id=?', (int(debt_id),)).fetchone()
         if not row or row['status'] != 'open':
             return False
         c.execute("UPDATE skaz_npc_debts SET status='settled',settled_at=? WHERE id=? AND status='open'", (str(created_at),int(debt_id)))
         if c.execute('SELECT changes()').fetchone()[0] != 1:
             return False
         c.execute('UPDATE skaz_npc_relationships SET trust=MAX(-10,MIN(10,trust+1)) WHERE npc_id=?', (row['npc_id'],))
-        c.execute("INSERT INTO skaz_npc_deeds(npc_id,npc_name,deed_type,description,trust_delta,created_at) VALUES(?,?, 'debt_settled', ?,1,?)", (row['npc_id'],row['npc_name'],'Долг возвращён: '+str(int(debt_id)),str(created_at)))
+        payer = "Сказ вернул" if row["debtor"] == "skaz" else f"{row['npc_name']} вернул Сказу"
+        description = f"{payer}: «{row['description']}»."
+        c.execute("INSERT INTO skaz_npc_deeds(npc_id,npc_name,deed_type,description,trust_delta,created_at) VALUES(?,?, 'debt_settled', ?,1,?)", (row['npc_id'],row['npc_name'],description,str(created_at)))
     return True
 
 def get_preferred_name(user_id):

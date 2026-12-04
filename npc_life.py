@@ -264,6 +264,33 @@ def _initiative_options(npc_id, trust, meeting_location='', allow_meeting=True):
     return choices
 
 
+
+def _promise_followup_options(npc_id, day_index):
+    """Offer one timely, non-accusatory check-in about an accepted promise.
+
+    The reminder is available only on the fifth world day after the request
+    that created the promise. It never claims the promise was kept or broken.
+    """
+    options = []
+    for promise in get_skaz_npc_promises("open", 50):
+        if promise.get("npc_id") != npc_id or promise.get("event_id") is None:
+            continue
+        source_event = get_skaz_npc_event(promise["event_id"])
+        if not source_event:
+            continue
+        if int(day_index) != int(source_event["day_index"]) + 5:
+            continue
+        npc_name = promise["npc_name"]
+        text = promise["promise_text"]
+        options.append((
+            "message",
+            f"Вопрос {npc_name} о старом обещании",
+            f"{npc_name} помнит, что Сказ обещал: «{text}». "
+            "Он без нажима спрашивает, как продвигается дело. "
+            "Это только вопрос: исход обещания пока неизвестен.",
+        ))
+    return options
+
 def daily_npc_life(snapshot, created_at=None, adventure=None):
     """Advance encounters and independent NPC initiatives once per simulated day."""
     day = int(snapshot["day_index"])
@@ -307,12 +334,17 @@ def daily_npc_life(snapshot, created_at=None, adventure=None):
         # An invitation must match the resident's actual next-day routine.
         # Otherwise a generated "wait for me there" would silently teleport them.
         meeting_is_geographically_plausible = snapshot["location"] in meeting_areas
+        trust = int(selected.get("trust", 0))
         options = _initiative_options(
             npc_id,
-            int(selected.get("trust", 0)),
+            trust,
             snapshot["location"],
             allow_meeting=meeting_is_geographically_plausible,
         )
+        # A resident may gently follow up on an old promise, but only once at
+        # its fixed fifth-day mark and only while the promise is still open.
+        if trust > -3:
+            options = _promise_followup_options(npc_id, day) + options
         if options:
             event_type, title, body = options[_pick(day, "initiative-kind", len(options))]
             create_skaz_npc_event(npc_id, NPCS[npc_id]["name"], day,

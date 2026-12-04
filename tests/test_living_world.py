@@ -760,3 +760,71 @@ def test_npc_meeting_invitations_require_next_day_routine_compatibility(tmp_path
     incompatible_events = get_skaz_npc_events("pending", 10)
     assert incompatible_events
     assert incompatible_events[0]["event_type"] != "meeting"
+
+
+def test_open_promise_gets_one_timed_followup_without_assuming_completion(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    import npc_life
+    from storage import (
+        record_skaz_npc_encounter, create_skaz_npc_event,
+        create_skaz_npc_promise, get_skaz_npc_events,
+    )
+    record_skaz_npc_encounter(
+        1, "rem", "Рем", "Нижний край", "Познакомились", "day-1"
+    )
+    request = create_skaz_npc_event(
+        "rem", "Рем", 2, "request", "Просьба Рема",
+        "Принести крепкую нить", "day-2"
+    )
+    promise = create_skaz_npc_promise(
+        request["id"], "Принесу крепкую нить", "promise-day-2"
+    )
+
+    assert npc_life._promise_followup_options("rem", 6) == []
+    options = npc_life._promise_followup_options("rem", 7)
+    assert len(options) == 1
+    assert options[0][0] == "message"
+    assert "Принесу крепкую нить" in options[0][2]
+    assert "исход обещания пока неизвестен" in options[0][2]
+    assert npc_life._promise_followup_options("rem", 8) == []
+
+    monkeypatch.setattr(npc_life, "_pick", lambda seed, label, size: (
+        99 if label == "encounter-chance" else 0
+    ))
+    npc_life.daily_npc_life({
+        "day_index": 7, "location": "Серый тракт", "region": "Кагалот"
+    })
+    events = get_skaz_npc_events("pending", 20)
+    followups = [e for e in events if "старом обещании" in e["title"]]
+    assert len(followups) == 1
+    assert followups[0]["event_type"] == "message"
+    assert promise["status"] == "open"
+
+
+def test_completed_promise_and_debt_keep_their_actual_details_in_deeds(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import (
+        record_skaz_npc_encounter, create_skaz_npc_event,
+        create_skaz_npc_promise, resolve_skaz_npc_promise,
+        create_skaz_npc_debt, settle_skaz_npc_debt, get_skaz_npc_deeds,
+    )
+    record_skaz_npc_encounter(
+        1, "rem", "Рем", "Нижний край", "Познакомились", "day-1"
+    )
+    request = create_skaz_npc_event(
+        "rem", "Рем", 2, "request", "Просьба Рема",
+        "Принести нить", "day-2"
+    )
+    promise = create_skaz_npc_promise(
+        request["id"], "Принесу крепкую синюю нить", "promise"
+    )
+    assert resolve_skaz_npc_promise(promise["id"], "kept", "promise-done")
+    debt = create_skaz_npc_debt(
+        "rem", "npc", "вернуть одолженную книгу", "debt"
+    )
+    assert settle_skaz_npc_debt(debt["id"], "debt-paid")
+    descriptions = [item["description"] for item in get_skaz_npc_deeds("rem", 10)]
+    assert any("Принесу крепкую синюю нить" in item and "сдержал обещание" in item
+               for item in descriptions)
+    assert any("Рем вернул Сказу" in item and "вернуть одолженную книгу" in item
+               for item in descriptions)
