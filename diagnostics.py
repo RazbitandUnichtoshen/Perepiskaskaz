@@ -1,6 +1,7 @@
 """Privacy-preserving runtime diagnostics and optional private GitHub sync."""
 import asyncio
 import base64
+import gzip
 import json
 import logging
 import os
@@ -88,7 +89,8 @@ async def upload_diagnostics(token, repository=REPOSITORY):
         snapshot = "\n".join(lines[-1500:]) + ("\n" if lines else "")
         if not snapshot:
             return False
-        encoded = base64.b64encode(snapshot.encode("utf-8")).decode("ascii")
+        compressed = gzip.compress(snapshot.encode("utf-8"), mtime=0)
+    encoded = base64.b64encode(compressed).decode("ascii")
         if len(encoded) > 900_000:
             encoded = base64.b64encode(snapshot[-650_000:].encode("utf-8")).decode("ascii")
 
@@ -149,7 +151,7 @@ def _redact_conversation_text(value):
 
 def build_conversation_snapshot(records, max_records=10000)
     """Build a bounded JSONL transcript from messages covered by memory consent."""
-    selected = list(records)[-max(1, min(int(max_records), 10000)):]
+    selected = list(records)[-max(1, min(int(max_records), 100000)):]
     lines = []
     for record in selected:
         role = "Сказ" if record.get("role") == "assistant" else _safe(record.get("speaker", "Собеседник"), 80)
@@ -176,12 +178,7 @@ async def upload_chat_conversation(token, chat_id, records, repository=REPOSITOR
         return False
     chat_number = int(chat_id)
     chat_kind = "private" if chat_number > 0 else "group"
-    latest_time = next((item.get("time") for item in reversed(list(records)) if item.get("time")), None)
-    try:
-        archive_day = datetime.fromisoformat(str(latest_time).replace("Z", "+00:00")).date().isoformat()
-    except (TypeError, ValueError):
-        archive_day = datetime.now(timezone.utc).date().isoformat()
-    remote_path = f"conversations/{chat_kind}_{abs(chat_number)}/{archive_day}.jsonl"
+    remote_path = f"conversations/{chat_kind}_{abs(chat_number)}.jsonl.gz"
     headers = {
         "Authorization": "Bearer " + token,
         "Accept": "application/vnd.github+json",
