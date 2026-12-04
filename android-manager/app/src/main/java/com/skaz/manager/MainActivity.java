@@ -341,9 +341,8 @@ public class MainActivity extends Activity {
         Intent service = new Intent(this, BotRuntimeService.class);
         if ("start".equals(action)) {
             try {
-                if (CredentialStore.get(this, "telegram_token").trim().isEmpty()
-                        || CredentialStore.get(this, "openrouter_key").trim().isEmpty()) {
-                    showStatus("Сначала сохрани Telegram Bot Token и OpenRouter API Key.");
+                if (CredentialStore.get(this, "telegram_token").trim().isEmpty()) {
+                    showStatus("Сначала сохрани Telegram Bot Token. OpenRouter API Key необязателен.");
                     return;
                 }
             } catch (Exception e) {
