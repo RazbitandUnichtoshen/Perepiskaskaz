@@ -214,3 +214,21 @@ def test_ask_ai_does_not_send_images_to_text_local_model(monkeypatch):
     else:
         raise AssertionError("image request should remain on the existing image fallback")
     assert not called
+
+
+def test_ask_ai_uses_local_model_when_online_queue_times_out(monkeypatch):
+    import bot
+
+    class BusyLock:
+        def locked(self):
+            return False
+
+        async def acquire(self):
+            raise asyncio.TimeoutError()
+
+        def release(self):
+            pass
+
+    monkeypatch.setattr(bot, "_AI_REQUEST_LOCK", BusyLock())
+    monkeypatch.setattr(bot, "_local_model_response", lambda system, prompt: "Ответ без ожидания очереди")
+    assert asyncio.run(bot.ask_ai("system", "prompt")) == "Ответ без ожидания очереди"
