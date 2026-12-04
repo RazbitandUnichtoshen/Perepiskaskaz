@@ -7,11 +7,14 @@ import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.ThinkingConfig
 import java.io.File
+import java.io.FileInputStream
+import java.security.MessageDigest
 
 /**
  * Optional on-device LLM. Failure never prevents Telegram or the rule-based core from running.
  */
 object LocalModelRuntime {
+    private const val EXPECTED_SHA256 = "03e7da1eb1108b50dffaa9bb52cc7bcbad2eb0c66ca990267f480c1e545d2856"
     private var engine: Engine? = null
     private var activeBackend: String = "none"
 
@@ -20,8 +23,8 @@ object LocalModelRuntime {
     fun initialize(modelPath: String): String {
         if (engine != null) return activeBackend
         val model = File(modelPath)
-        require(model.isFile && model.length() == 344671744L) {
-            "Local model is missing or incomplete"
+        require(model.isFile && model.length() == 344671744L && sha256(model) == EXPECTED_SHA256) {
+            "Local model is missing, incomplete, or failed integrity verification"
         }
 
         // Try GPU first; LiteRT-LM CPU remains the compatibility fallback.
@@ -35,6 +38,19 @@ object LocalModelRuntime {
         engine = createEngine(model.absolutePath, false)
         activeBackend = "CPU"
         return activeBackend
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).buffered().use { input ->
+            val buffer = ByteArray(1024 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun createEngine(path: String, useGpu: Boolean): Engine {
