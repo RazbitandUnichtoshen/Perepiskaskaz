@@ -30,7 +30,7 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id,id);
         CREATE INDEX IF NOT EXISTS idx_messages_pending ON messages(chat_id,analysed,id);
         CREATE TABLE IF NOT EXISTS profiles(chat_id INTEGER NOT NULL,user_id INTEGER NOT NULL,display_name TEXT NOT NULL,profile TEXT NOT NULL,PRIMARY KEY(chat_id,user_id));
-        CREATE TABLE IF NOT EXISTS person_profiles(user_id INTEGER PRIMARY KEY,display_name TEXT NOT NULL,profile TEXT NOT NULL,updated_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS person_profiles(user_id INTEGER PRIMARY KEY,display_name TEXT NOT NULL,profile TEXT NOT NULL,group_profile TEXT NOT NULL DEFAULT '',updated_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS group_lore(chat_id INTEGER PRIMARY KEY,summary TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS group_memory(chat_id INTEGER PRIMARY KEY,memory_json TEXT NOT NULL,updated_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_diary(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,reply TEXT NOT NULL,created_at TEXT NOT NULL);
@@ -83,6 +83,9 @@ def init_db():
             c.execute("DELETE FROM group_lore")
             c.execute("UPDATE messages SET analysed=1")
     with connect() as c:
+        person_columns = {row['name'] for row in c.execute('PRAGMA table_info(person_profiles)')}
+        if 'group_profile' not in person_columns:
+            c.execute("ALTER TABLE person_profiles ADD COLUMN group_profile TEXT NOT NULL DEFAULT ''")
         columns = {row['name'] for row in c.execute('PRAGMA table_info(skaz_npc_relationships)')}
         if 'trust' not in columns:
             c.execute('ALTER TABLE skaz_npc_relationships ADD COLUMN trust INTEGER NOT NULL DEFAULT 0')
@@ -156,22 +159,24 @@ def count_person_unanalysed(user):
         ).fetchone()[0]
 
 
-def save_person_profile(user, display_name, profile, updated_at):
+def save_person_profile(user, display_name, profile, updated_at, group_profile=""):
     with connect() as c:
         c.execute(
-            "INSERT INTO person_profiles(user_id,display_name,profile,updated_at) VALUES(?,?,?,?) "
+            "INSERT INTO person_profiles(user_id,display_name,profile,group_profile,updated_at) VALUES(?,?,?,?,?) "
             "ON CONFLICT(user_id) DO UPDATE SET display_name=excluded.display_name,"
-            "profile=excluded.profile,updated_at=excluded.updated_at",
-            (int(user), str(display_name)[:120], str(profile)[:8000], str(updated_at)),
+            "profile=excluded.profile,group_profile=excluded.group_profile,updated_at=excluded.updated_at",
+            (int(user), str(display_name)[:120], str(profile)[:8000],
+             str(group_profile)[:4000], str(updated_at)),
         )
 
 
-def get_person_profile(user):
+def get_person_profile(user, for_group=False):
+    column = "group_profile" if for_group else "profile"
     with connect() as c:
         row = c.execute(
-            "SELECT profile FROM person_profiles WHERE user_id=?", (int(user),)
+            f"SELECT {column} AS profile FROM person_profiles WHERE user_id=?", (int(user),)
         ).fetchone()
-    return row["profile"] if row else None
+    return row["profile"] if row and row["profile"] else None
 
 
 def mark_person_messages_analysed(user):
