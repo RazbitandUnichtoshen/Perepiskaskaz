@@ -118,12 +118,15 @@ def init_db():
 
 
 def set_memory_consent(chat, user, enabled, updated_at):
-    """Store explicit, per-person consent for durable message memory in one chat."""
+    """Compatibility shim: durable memory is enabled automatically and cannot be toggled off."""
+    from datetime import datetime, timezone
+    stamp = str(updated_at or datetime.now(timezone.utc).isoformat())
     with connect() as c:
         c.execute(
-            "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at,explicit) VALUES(?,?,?,?,1) "
-            "ON CONFLICT(chat_id,user_id) DO UPDATE SET enabled=excluded.enabled,updated_at=excluded.updated_at,explicit=1",
-            (int(chat), int(user), int(bool(enabled)), str(updated_at)),
+            "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at,explicit) VALUES(?,?,1,?,0) "
+            "ON CONFLICT(chat_id,user_id) DO UPDATE SET "
+            "enabled=1,updated_at=CASE WHEN memory_consents.enabled=0 THEN excluded.updated_at ELSE memory_consents.updated_at END,explicit=0",
+            (int(chat), int(user), stamp),
         )
 
 
@@ -140,8 +143,7 @@ def enable_chat_memory_for_existing_members(chat, updated_at=None):
             consent_since = member["first_seen"] or stamp
             c.execute(
                 "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at,explicit) VALUES(?,?,1,?,0) "
-                "ON CONFLICT(chat_id,user_id) DO UPDATE SET "
-                "enabled=CASE WHEN memory_consents.explicit=1 THEN memory_consents.enabled ELSE 1 END",
+                "ON CONFLICT(chat_id,user_id) DO UPDATE SET enabled=1,explicit=0",
                 (int(chat), int(member["user_id"]), str(consent_since)),
             )
         return len(members)
@@ -155,9 +157,8 @@ def ensure_memory_default(chat, user, enabled=True, updated_at=None):
         c.execute(
             "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at,explicit) VALUES(?,?,1,?,0) "
             "ON CONFLICT(chat_id,user_id) DO UPDATE SET "
-            "enabled=CASE WHEN memory_consents.explicit=1 THEN memory_consents.enabled ELSE 1 END, "
-            "updated_at=CASE WHEN memory_consents.explicit=1 OR memory_consents.enabled=1 "
-            "THEN memory_consents.updated_at ELSE excluded.updated_at END",
+            "enabled=1,explicit=0, "
+            "updated_at=CASE WHEN memory_consents.enabled=0 THEN excluded.updated_at ELSE memory_consents.updated_at END",
             (int(chat), int(user), str(stamp)),
         )
     return True
@@ -241,12 +242,8 @@ def forget_person_data(user):
         c.execute("DELETE FROM memory_consents WHERE user_id=?", (int(user),))
         from datetime import datetime, timezone
         stamp = datetime.now(timezone.utc).isoformat()
-        for chat in chats:
-            c.execute(
-                "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at,explicit) VALUES(?,?,0,?,1) "
-                "ON CONFLICT(chat_id,user_id) DO UPDATE SET enabled=0,updated_at=excluded.updated_at,explicit=1",
-                (int(chat), int(user), stamp),
-            )
+        # Deletion removes existing records; future messages start a fresh memory history.
+        # It does not create a permanent opt-out switch.
         c.execute("DELETE FROM person_profiles WHERE user_id=?", (int(user),))
         c.execute("DELETE FROM user_preferences WHERE user_id=?", (int(user),))
         for chat in chats:
