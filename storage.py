@@ -26,7 +26,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS memory_consents(chat_id INTEGER NOT NULL,user_id INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,updated_at TEXT NOT NULL,PRIMARY KEY(chat_id,user_id));
         CREATE TABLE IF NOT EXISTS private_contacts(chat_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1, last_user_at TEXT NOT NULL, last_sent_at TEXT);
         CREATE TABLE IF NOT EXISTS user_preferences(user_id INTEGER PRIMARY KEY, preferred_name TEXT NOT NULL, updated_at TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, user_id INTEGER NOT NULL, display_name TEXT NOT NULL, message TEXT NOT NULL, telegram_message_id INTEGER, created_at TEXT, analysed INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, user_id INTEGER NOT NULL, display_name TEXT NOT NULL, message TEXT NOT NULL, telegram_message_id INTEGER, created_at TEXT, analysed INTEGER NOT NULL DEFAULT 0, person_analysed INTEGER NOT NULL DEFAULT 0);
         CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id,id);
         CREATE INDEX IF NOT EXISTS idx_messages_pending ON messages(chat_id,analysed,id);
         CREATE TABLE IF NOT EXISTS profiles(chat_id INTEGER NOT NULL,user_id INTEGER NOT NULL,display_name TEXT NOT NULL,profile TEXT NOT NULL,PRIMARY KEY(chat_id,user_id));
@@ -83,6 +83,9 @@ def init_db():
             c.execute("DELETE FROM group_lore")
             c.execute("UPDATE messages SET analysed=1")
     with connect() as c:
+        message_columns = {row['name'] for row in c.execute('PRAGMA table_info(messages)')}
+        if 'person_analysed' not in message_columns:
+            c.execute("ALTER TABLE messages ADD COLUMN person_analysed INTEGER NOT NULL DEFAULT 0")
         person_columns = {row['name'] for row in c.execute('PRAGMA table_info(person_profiles)')}
         if 'group_profile' not in person_columns:
             c.execute("ALTER TABLE person_profiles ADD COLUMN group_profile TEXT NOT NULL DEFAULT ''")
@@ -109,6 +112,24 @@ def set_memory_consent(chat, user, enabled, updated_at):
             "ON CONFLICT(chat_id,user_id) DO UPDATE SET enabled=excluded.enabled,updated_at=excluded.updated_at",
             (int(chat), int(user), int(bool(enabled)), str(updated_at)),
         )
+
+
+def enable_chat_memory_for_existing_members(chat, updated_at=None):
+    """Apply the group's agreed memory setting to existing archived members only when unset."""
+    from datetime import datetime, timezone
+    stamp = updated_at or datetime.now(timezone.utc).isoformat()
+    with connect() as c:
+        members = c.execute(
+            "SELECT user_id,MIN(created_at) AS first_seen FROM messages WHERE chat_id=? GROUP BY user_id",
+            (int(chat),),
+        ).fetchall()
+        for member in members:
+            consent_since = member["first_seen"] or stamp
+            c.execute(
+                "INSERT OR IGNORE INTO memory_consents(chat_id,user_id,enabled,updated_at) VALUES(?,?,1,?)",
+                (int(chat), int(member["user_id"]), str(consent_since)),
+            )
+        return len(members)
 
 
 def ensure_memory_default(chat, user, enabled=True, updated_at=None):
@@ -143,7 +164,7 @@ def get_person_messages(user, limit=80, only_unanalysed=False):
         )
         args = [int(user)]
         if only_unanalysed:
-            query += " AND m.analysed=0"
+            query += " AND m.person_analysed=0"
         query += " ORDER BY m.id DESC LIMIT ?"
         args.append(max(1, min(int(limit), 300)))
         return [dict(row) for row in reversed(c.execute(query, args).fetchall())]
@@ -154,7 +175,7 @@ def count_person_unanalysed(user):
         return c.execute(
             "SELECT COUNT(*) FROM messages m JOIN memory_consents mc "
             "ON mc.chat_id=m.chat_id AND mc.user_id=m.user_id "
-            "WHERE m.user_id=? AND mc.enabled=1 AND m.created_at>=mc.updated_at AND m.analysed=0",
+            "WHERE m.user_id=? AND mc.enabled=1 AND m.created_at>=mc.updated_at AND m.person_analysed=0",
             (int(user),),
         ).fetchone()[0]
 
@@ -182,7 +203,7 @@ def get_person_profile(user, for_group=False):
 def mark_person_messages_analysed(user):
     with connect() as c:
         c.execute(
-            "UPDATE messages SET analysed=1 WHERE user_id=? AND EXISTS ("
+            "UPDATE messages SET person_analysed=1 WHERE user_id=? AND EXISTS ("
             "SELECT 1 FROM memory_consents mc WHERE mc.chat_id=messages.chat_id "
             "AND mc.user_id=messages.user_id AND mc.enabled=1 "
             "AND messages.created_at>=mc.updated_at)",
