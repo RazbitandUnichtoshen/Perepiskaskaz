@@ -774,8 +774,13 @@ async def owner_only_commands(update, context):
         # Give new private contacts a natural introduction; all other commands
         # remain completely unavailable to ordinary participants.
         command = (msg.text or "").split(maxsplit=1)[0].split("@", 1)[0].lower() if msg and msg.text else ""
-        if command == "/start" and chat and chat.type == "private":
-            await start(update, context)
+        if chat and chat.type == "private":
+            if command == "/start":
+                await start(update, context)
+            elif command == "/quiet":
+                await quiet_cmd(update, context)
+            elif command == "/wake":
+                await wake_cmd(update, context)
         raise ApplicationHandlerStop
 
 
