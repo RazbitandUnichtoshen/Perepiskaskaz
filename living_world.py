@@ -5,7 +5,7 @@ from adventures import daily_adventure
 from npc_life import daily_npc_life, npc_life_snapshot, format_acquaintances, format_npc_day_report
 from storage import get_skaz_adventure, get_skaz_world_state, save_skaz_world_state
 from world import location_id_for_day, next_location_id, world_snapshot, world_snapshot_for_day
-from skaz_projects import advance_skaz_projects, ensure_skaz_projects, get_skaz_projects, get_skaz_project_log, format_projects_context
+from skaz_projects import advance_skaz_projects, ensure_skaz_projects, get_skaz_projects, get_skaz_project_log, format_projects_context, maybe_create_skaz_life_choice
 from npc_goals import advance_npc_goals, get_known_npc_goals, format_known_npc_goals
 from canon_history import format_skaz_canon_history_context, format_canon_scene_opportunity
 
@@ -45,6 +45,7 @@ def advance_living_world(now=None):
             npc_result = daily_npc_life(daily_snapshot, event_time.isoformat(), daily_event)
             advance_npc_goals(day, daily_event, npc_result.get('encounter'), event_time.isoformat())
             advance_skaz_projects(day, get_skaz_adventure(day), daily_snapshot, event_time.isoformat())
+            maybe_create_skaz_life_choice(day, daily_event, daily_snapshot, event_time.isoformat())
             state = get_skaz_world_state() or state
             state["life_tick_day"] = day
             state["life_tick_at"] = now.isoformat()
