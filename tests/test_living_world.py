@@ -832,3 +832,48 @@ def test_completed_promise_and_debt_keep_their_actual_details_in_deeds(tmp_path,
                for item in descriptions)
     assert any("Рем вернул Сказу" in item and "вернуть одолженную книгу" in item
                for item in descriptions)
+
+
+def test_npc_goal_completion_is_hidden_until_a_later_meeting(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import record_skaz_npc_encounter
+    import npc_goals
+
+    monkeypatch.setattr(npc_goals, "_roll", lambda npc_id, day, label, size=100: 0)
+    record_skaz_npc_encounter(
+        1, "rem", "Рем", "Нижний край", "Познакомились", "day-1"
+    )
+
+    # First progress step is learned at the next actual meeting.
+    npc_goals.advance_npc_goals(2, {"kind": "ordinary"}, None, "day-2")
+    npc_goals.advance_npc_goals(
+        3, {"kind": "quiet"}, {"npc_id": "rem"}, "day-3"
+    )
+    known = npc_goals.get_known_npc_goals()
+    assert known
+    assert {row["status"] for row in known} == {"active"}
+    assert max(row["progress"] for row in known) == 1
+
+    # Rem completes the remaining steps independently, without meeting Skaz.
+    for day in (4, 5, 6):
+        npc_goals.advance_npc_goals(day, {"kind": "ordinary"}, None, f"day-{day}")
+
+    with storage.connect() as db:
+        actual = db.execute(
+            "SELECT status,progress FROM skaz_npc_goals WHERE npc_id='rem'"
+        ).fetchone()
+    assert actual["status"] == "completed"
+    assert actual["progress"] == 4
+
+    # Skaz must still know only the first step until he meets Rem again.
+    known = npc_goals.get_known_npc_goals()
+    assert {row["status"] for row in known} == {"active"}
+    assert max(row["progress"] for row in known) == 1
+    assert all("собрать листы в единый переплёт" not in row["description"] for row in known)
+
+    npc_goals.advance_npc_goals(
+        7, {"kind": "quiet"}, {"npc_id": "rem"}, "day-7"
+    )
+    known = npc_goals.get_known_npc_goals()
+    assert {row["status"] for row in known} == {"completed"}
+    assert max(row["progress"] for row in known) == 4
