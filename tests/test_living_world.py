@@ -923,3 +923,19 @@ def test_stale_pending_npc_events_expire_but_recent_and_accepted_survive(tmp_pat
     assert get_skaz_npc_event(stale["id"])["status"] == "dismissed"
     assert get_skaz_npc_event(recent["id"])["status"] == "pending"
     assert get_skaz_npc_event(meeting_event["id"])["status"] == "accepted"
+
+
+def test_npc_initiatives_have_distinct_character_voice(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from npc_life import _initiative_options
+
+    signatures = {
+        "rem": "не мни бумагу",
+        "tirsa": "просто так её не раздают",
+        "vel": "Следы — ещё не беда",
+        "lior": "телега не бездонная",
+        "ennek": "Река редко возвращает одно и то же",
+    }
+    for npc_id, signature in signatures.items():
+        options = _initiative_options(npc_id, 5, "Соляной ряд")
+        assert any(signature in body for _, _, body in options), npc_id
