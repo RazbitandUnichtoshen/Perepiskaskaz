@@ -42,7 +42,20 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             return " ".join(details)
 
     if re.search(r"\b(?:как дела|как ты|как поживаешь|как сам)\b", lower):
-        return "Да потихоньку. Сегодня без больших происшествий — и это, пожалуй, неплохо. А у тебя как?"
+        if life_state:
+            location = str(life_state.get("location") or "").strip()
+            activity = str(life_state.get("adventure") or "").strip()
+            weather = str(life_state.get("weather") or "").strip()
+            details = []
+            if activity:
+                details.append(activity)
+            elif location:
+                details.append(f"Сейчас я в {location}.")
+            if weather:
+                details.append(f"Погода у нас {weather.lower()}.")
+            if details:
+                return "Да ничего, жив-здоров. " + " ".join(details)
+        return None
     if re.search(r"\b(?:кто ты|ты кто|расскажи о себе|что ты такое)\b", lower):
         return "Я Сказ. Чёрный кот, шесть лап, два хвоста. Живу в Кагалоте, занимаюсь своими делами и временами связываюсь с вашим миром через амулет."
 
