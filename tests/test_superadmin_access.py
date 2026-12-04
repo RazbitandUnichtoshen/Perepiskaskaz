@@ -19,7 +19,7 @@ def test_configured_telegram_id_overrides_username_bootstrap(monkeypatch):
 
 
 def _command_update(command, chat_type="group", user_id=123):
-    chat = SimpleNamespace(id=-100123, type=chat_type)
+    chat = SimpleNamespace(id=user_id if chat_type == "private" else -100123, type=chat_type)
     user = SimpleNamespace(id=user_id, username="ordinary_user", is_bot=False)
     message = SimpleNamespace(text=command, message_id=10)
     return SimpleNamespace(effective_chat=chat, effective_user=user, effective_message=message)
@@ -96,7 +96,7 @@ def test_private_users_can_pause_and_resume_only_their_own_proactive_messages(mo
             pass
         else:
             raise AssertionError("private preference commands must stop before owner handlers")
-    assert called == [("quiet", -100123), ("wake", -100123)]
+    assert called == [("quiet", 321), ("wake", 321)]
 
 
 def test_ordinary_group_members_cannot_use_private_proactive_controls(monkeypatch):
