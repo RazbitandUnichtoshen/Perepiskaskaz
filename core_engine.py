@@ -74,7 +74,7 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             "Да пустяки. Рад, если пригодилось.",
             "Не за что. Хорошо, что помогло.",
             "Обращайся, если снова понадобится.",
-            "Пустяки. Главное, что дело сдвинулось.",
+            "Да пустяки. Главное, что дело сдвинулось.",
         ), context=context, seed=text)
     if re.search(r"\b(?:чем занимаешься|что делаешь|что поделываешь|как проводишь время)\b", lower) and life_state:
         location = str(life_state.get("location") or "").strip()
