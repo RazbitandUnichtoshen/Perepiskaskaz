@@ -18,15 +18,15 @@ android {
         }
     }
 
-    sourceSets {
-        main {
-            // The bot's existing modules are kept in the repository root.
-            python.srcDir '../../'
-        }
-    }
 }
 
 chaquopy {
+    sourceSets {
+        main {
+            // The bot's existing modules are kept in the repository root.
+            srcDir '../../'
+        }
+    }
     defaultConfig {
         version = '3.13'
         pip {
