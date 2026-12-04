@@ -30,6 +30,7 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id,id);
         CREATE INDEX IF NOT EXISTS idx_messages_pending ON messages(chat_id,analysed,id);
         CREATE TABLE IF NOT EXISTS profiles(chat_id INTEGER NOT NULL,user_id INTEGER NOT NULL,display_name TEXT NOT NULL,profile TEXT NOT NULL,PRIMARY KEY(chat_id,user_id));
+        CREATE TABLE IF NOT EXISTS person_profiles(user_id INTEGER PRIMARY KEY,display_name TEXT NOT NULL,profile TEXT NOT NULL,updated_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS group_lore(chat_id INTEGER PRIMARY KEY,summary TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS group_memory(chat_id INTEGER PRIMARY KEY,memory_json TEXT NOT NULL,updated_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_diary(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,reply TEXT NOT NULL,created_at TEXT NOT NULL);
@@ -107,14 +108,101 @@ def set_memory_consent(chat, user, enabled, updated_at):
         )
 
 
+def ensure_memory_default(chat, user, enabled=True, updated_at=None):
+    """Apply the chat's agreed default once; explicit opt-outs are never overwritten."""
+    from datetime import datetime, timezone
+    stamp = updated_at or datetime.now(timezone.utc).isoformat()
+    with connect() as c:
+        c.execute(
+            "INSERT OR IGNORE INTO memory_consents(chat_id,user_id,enabled,updated_at) VALUES(?,?,?,?)",
+            (int(chat), int(user), int(bool(enabled)), str(stamp)),
+        )
+    return has_memory_consent(chat, user)
+
+
 def has_memory_consent(chat, user):
-    """Memory is opt-in; absence of a consent row always means disabled."""
+    """Return whether this participant's memory is enabled in this specific chat."""
     with connect() as c:
         row = c.execute(
             "SELECT enabled FROM memory_consents WHERE chat_id=? AND user_id=?",
             (int(chat), int(user)),
         ).fetchone()
     return bool(row and row["enabled"])
+
+
+def get_person_messages(user, limit=80, only_unanalysed=False):
+    """Read one person's opted-in/default-enabled messages across private and group chats."""
+    with connect() as c:
+        query = (
+            "SELECT m.* FROM messages m JOIN memory_consents mc "
+            "ON mc.chat_id=m.chat_id AND mc.user_id=m.user_id "
+            "WHERE m.user_id=? AND mc.enabled=1 AND m.created_at>=mc.updated_at"
+        )
+        args = [int(user)]
+        if only_unanalysed:
+            query += " AND m.analysed=0"
+        query += " ORDER BY m.id DESC LIMIT ?"
+        args.append(max(1, min(int(limit), 300)))
+        return [dict(row) for row in reversed(c.execute(query, args).fetchall())]
+
+
+def count_person_unanalysed(user):
+    with connect() as c:
+        return c.execute(
+            "SELECT COUNT(*) FROM messages m JOIN memory_consents mc "
+            "ON mc.chat_id=m.chat_id AND mc.user_id=m.user_id "
+            "WHERE m.user_id=? AND mc.enabled=1 AND m.created_at>=mc.updated_at AND m.analysed=0",
+            (int(user),),
+        ).fetchone()[0]
+
+
+def save_person_profile(user, display_name, profile, updated_at):
+    with connect() as c:
+        c.execute(
+            "INSERT INTO person_profiles(user_id,display_name,profile,updated_at) VALUES(?,?,?,?) "
+            "ON CONFLICT(user_id) DO UPDATE SET display_name=excluded.display_name,"
+            "profile=excluded.profile,updated_at=excluded.updated_at",
+            (int(user), str(display_name)[:120], str(profile)[:8000], str(updated_at)),
+        )
+
+
+def get_person_profile(user):
+    with connect() as c:
+        row = c.execute(
+            "SELECT profile FROM person_profiles WHERE user_id=?", (int(user),)
+        ).fetchone()
+    return row["profile"] if row else None
+
+
+def mark_person_messages_analysed(user):
+    with connect() as c:
+        c.execute(
+            "UPDATE messages SET analysed=1 WHERE user_id=? AND EXISTS ("
+            "SELECT 1 FROM memory_consents mc WHERE mc.chat_id=messages.chat_id "
+            "AND mc.user_id=messages.user_id AND mc.enabled=1 "
+            "AND messages.created_at>=mc.updated_at)",
+            (int(user),),
+        )
+
+
+def forget_person_data(user):
+    """Delete one person's source messages and cross-chat profile from every conversation."""
+    with connect() as c:
+        chats = [row[0] for row in c.execute(
+            "SELECT DISTINCT chat_id FROM messages WHERE user_id=?", (int(user),)
+        ).fetchall()]
+        count = c.execute("SELECT COUNT(*) FROM messages WHERE user_id=?", (int(user),)).fetchone()[0]
+        c.execute("DELETE FROM messages WHERE user_id=?", (int(user),))
+        c.execute("DELETE FROM memory_consents WHERE user_id=?", (int(user),))
+        c.execute("DELETE FROM person_profiles WHERE user_id=?", (int(user),))
+        c.execute("DELETE FROM user_preferences WHERE user_id=?", (int(user),))
+        for chat in chats:
+            c.execute("DELETE FROM profiles WHERE chat_id=?", (chat,))
+            c.execute("DELETE FROM group_memory WHERE chat_id=?", (chat,))
+            c.execute("DELETE FROM memory_revisions WHERE chat_id=?", (chat,))
+            c.execute("DELETE FROM group_lore WHERE chat_id=?", (chat,))
+            c.execute("UPDATE messages SET analysed=0 WHERE chat_id=?", (chat,))
+        return count
 
 
 def is_enabled(chat):
