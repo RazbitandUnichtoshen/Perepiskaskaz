@@ -274,7 +274,7 @@ public class MainActivity extends Activity {
                 }
                 java.io.File statusFile = new java.io.File(directory, "status.txt");
                 try (java.io.FileOutputStream output = new java.io.FileOutputStream(statusFile, false)) {
-                    output.write((result + "\\n").getBytes(StandardCharsets.UTF_8));
+                    output.write((result + "\n").getBytes(StandardCharsets.UTF_8));
                 }
             } catch (Exception ignored) {
                 // The result is still shown in the app even if the report file cannot be written.
