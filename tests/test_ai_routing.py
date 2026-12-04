@@ -210,6 +210,91 @@ def test_system_prompt_encourages_original_but_clear_expressions():
     assert "не повторяй недавно использованные" in prompt
 
 
+
+def test_local_model_does_not_queue_behind_an_inference_still_running(monkeypatch):
+    import bot
+
+    monkeypatch.setenv("SKAZ_LOCAL_LLM_AVAILABLE", "1")
+    events = []
+    monkeypatch.setattr(bot, "record_diagnostic", lambda name, **kwargs: events.append(name))
+    assert bot._LOCAL_MODEL_CALL_LOCK.acquire(blocking=False)
+    try:
+        assert bot._local_model_response("system", "prompt") == ""
+    finally:
+        bot._LOCAL_MODEL_CALL_LOCK.release()
+    assert events == ["local_model_busy"]
+
+
+def test_local_model_failure_disables_unrecoverable_bridge_until_restart(monkeypatch):
+    import os
+    import sys
+    import types
+    import bot
+
+    class BrokenRuntime:
+        def generate(self, system, prompt):
+            raise RuntimeError("native inference failed")
+
+    java_module = types.ModuleType("java")
+    java_module.jclass = lambda name: BrokenRuntime()
+    monkeypatch.setitem(sys.modules, "java", java_module)
+    monkeypatch.setenv("SKAZ_LOCAL_LLM_AVAILABLE", "1")
+    monkeypatch.setattr(bot, "record_diagnostic", lambda *args, **kwargs: None)
+
+    assert bot._local_model_response("system", "prompt") == ""
+    assert os.getenv("SKAZ_LOCAL_LLM_AVAILABLE") is None
+    assert bot._LOCAL_MODEL_CALL_LOCK.acquire(blocking=False)
+    bot._LOCAL_MODEL_CALL_LOCK.release()
+
+
+def test_openrouter_auth_failure_skips_remaining_models(monkeypatch):
+    import bot
+
+    calls = []
+
+    class FakeResponse:
+        status = 401
+        headers = {}
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def text(self):
+            return '{"error":{"code":401,"message":"invalid API key"}}'
+
+    class FakeSession:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        def post(self, url, **kwargs):
+            calls.append(kwargs.get("json", {}).get("model"))
+            return FakeResponse()
+
+    monkeypatch.setattr(bot.aiohttp, "ClientSession", FakeSession)
+    monkeypatch.setattr(bot, "API_KEY", "test-key")
+    monkeypatch.setattr(bot, "MODEL", "provider/model-a")
+    monkeypatch.setattr(bot, "FALLBACK_MODELS", ["provider/model-b", "provider/model-c"])
+    monkeypatch.setattr(bot, "free_model_quota", bot.FreeModelQuota())
+    monkeypatch.setattr(bot, "record_diagnostic", lambda *args, **kwargs: None)
+
+    try:
+        asyncio.run(bot._ask_ai_locked("system", "prompt", deadline_seconds=3))
+    except RuntimeError as error:
+        assert "OpenRouter" in str(error)
+    else:
+        raise AssertionError("authentication failure must not return a response")
+
+    assert calls == ["provider/model-a"]
+
 def test_ask_ai_uses_local_model_after_provider_failure(monkeypatch):
     import bot
 
