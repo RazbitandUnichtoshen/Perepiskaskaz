@@ -19,6 +19,7 @@ def test_storage_round_trip(tmp_path, monkeypatch):
 
     storage.set_enabled(chat_id, True)
     assert storage.is_enabled(chat_id) is True
+    storage.set_memory_consent(chat_id, user_id, True, "2026-12-03T11:00:00+00:00")
 
     storage.save_message(chat_id, user_id, "Путник", "Проверочная реплика", 7, "2026-12-03T12:00:00+00:00")
     assert storage.count_unanalysed(chat_id) == 1
@@ -41,6 +42,8 @@ def test_group_memory_round_trip_and_member_forget(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "DB", tmp_path / "memory.db")
     storage.init_db()
     chat_id = -100777
+    storage.set_memory_consent(chat_id, 11, True, "2026-12-03T11:00:00+00:00")
+    storage.set_memory_consent(chat_id, 22, True, "2026-12-03T11:00:00+00:00")
     storage.save_message(chat_id, 11, "Аня", "сообщение Ани", 101, "2026-12-03T12:00:00+00:00")
     storage.save_message(chat_id, 22, "Борис", "сообщение Бориса", 102, "2026-12-03T12:01:00+00:00")
     storage.save_profile(chat_id, 11, "Аня", "портрет Ани")
@@ -71,6 +74,7 @@ def test_imported_messages_are_idempotent_and_searchable(tmp_path, monkeypatch):
     storage.init_db()
     chat_id = -100555
     storage.set_enabled(chat_id, True)
+    storage.set_memory_consent(chat_id, 99, True, "2025-04-30T00:00:00+00:00")
     rows = [{
         "telegram_message_id": 7001,
         "user_id": 99,
@@ -90,6 +94,7 @@ def test_imported_messages_are_idempotent_and_searchable(tmp_path, monkeypatch):
 def test_archive_search_normalizes_russian_endings_and_ignores_filler(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "DB", tmp_path / "search.db")
     storage.init_db()
+    storage.set_memory_consent(-100222, 1, True, "2024-12-31T00:00:00+00:00")
     storage.import_messages(-100222, [{
         "telegram_message_id": 8001,
         "user_id": 1,
@@ -124,6 +129,7 @@ def test_group_memory_revisions_and_evidence_lookup(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "DB", tmp_path / "memory_revisions.db")
     storage.init_db()
     chat_id = -100991
+    storage.set_memory_consent(chat_id, 7, True, "2025-01-31T00:00:00")
     storage.save_message(chat_id, 7, "Китан", "Мы нашли старый ключ у таверны", 901, "2025-02-01T10:00:00")
     first = {"events": [{"text": "Нашли старый ключ", "participants": ["Китан"],
                          "status": "confirmed", "evidence_ids": ["901"]}]}
