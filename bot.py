@@ -48,6 +48,13 @@ GROUP_PROACTIVE_MIN_GAP_SECONDS=18*3600
 LORE_DIR=Path(os.getenv("SKAZ_LORE_DIR", str(Path(__file__).with_name("lore"))))
 log=logging.getLogger("chronicle")
 logging.basicConfig(level=logging.INFO)
+
+
+def parse_utc_timestamp(value):
+    parsed = datetime.fromisoformat(value)
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
 # Telegram Bot API URLs contain the bot token; suppress request logs to avoid leaking it.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
@@ -1432,8 +1439,8 @@ async def private_initiative_loop(app):
             if not contact.get("enabled") or not has_memory_consent(contact["chat_id"], contact["chat_id"]):
                 continue
             try:
-                last_user=datetime.fromisoformat(contact["last_user_at"])
-                last_sent=datetime.fromisoformat(contact["last_sent_at"]) if contact.get("last_sent_at") else None
+                last_user=parse_utc_timestamp(contact["last_user_at"])
+                last_sent=parse_utc_timestamp(contact["last_sent_at"]) if contact.get("last_sent_at") else None
                 if (now-last_user).total_seconds() < PRIVATE_PROACTIVE_MIN_IDLE_SECONDS:
                     continue
                 if last_sent and (now-last_sent).total_seconds() < PRIVATE_PROACTIVE_MIN_GAP_SECONDS:
@@ -1503,8 +1510,8 @@ async def group_initiative_loop(app):
         for group in get_enabled_group_chats():
             chat_id = group["chat_id"]
             try:
-                last_user = datetime.fromisoformat(group["last_user_at"]) if group.get("last_user_at") else None
-                last_sent = datetime.fromisoformat(group["last_sent_at"]) if group.get("last_sent_at") else None
+                last_user = parse_utc_timestamp(group["last_user_at"]) if group.get("last_user_at") else None
+                last_sent = parse_utc_timestamp(group["last_sent_at"]) if group.get("last_sent_at") else None
                 if not last_user or (now - last_user).total_seconds() < GROUP_PROACTIVE_MIN_IDLE_SECONDS:
                     continue
                 if last_sent and (now - last_sent).total_seconds() < GROUP_PROACTIVE_MIN_GAP_SECONDS:
