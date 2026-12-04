@@ -304,17 +304,17 @@ async def ask_ai(system, prompt, temperature=0.7, images=None, background=False)
         raise AIBackgroundDeferred("Фоновый анализ отложен: сейчас Сказ отвечает собеседнику")
     wait_started = time.monotonic()
     try:
-        await asyncio.wait_for(_AI_REQUEST_LOCK.acquire(), timeout=8)
+        await asyncio.wait_for(_AI_REQUEST_LOCK.acquire(), timeout=13)
     except asyncio.TimeoutError as error:
         record_diagnostic("openrouter_queue_timeout", elapsed_ms=int((time.monotonic()-wait_started)*1000), stage="user_queue")
         raise RuntimeError("Очередь связи с ИИ занята. Попробуй ещё раз через несколько секунд.") from error
     try:
-        return await _ask_ai_locked(system, prompt, temperature, images)
+        return await _ask_ai_locked(system, prompt, temperature, images, deadline_seconds=10 if background else 32)
     finally:
         _AI_REQUEST_LOCK.release()
 
 
-async def _ask_ai_locked(system,prompt,temperature=0.7,images=None):
+async def _ask_ai_locked(system,prompt,temperature=0.7,images=None,deadline_seconds=32):
     """Call OpenRouter with account-wide quota detection and bounded retries."""
     if not API_KEY:
         record_diagnostic("openrouter_missing_key", stage="configuration")
@@ -334,7 +334,7 @@ async def _ask_ai_locked(system,prompt,temperature=0.7,images=None):
     retry_delays=(1,3)
     failures=[]
     started=time.monotonic()
-    deadline=started+32
+    deadline=started+deadline_seconds
     async with aiohttp.ClientSession(timeout=timeout) as session:
         for model in models:
             if is_free_model(model) and free_model_quota.is_blocked():
@@ -345,7 +345,7 @@ async def _ask_ai_locked(system,prompt,temperature=0.7,images=None):
             for attempt in range(len(retry_delays)+1):
                 remaining=deadline-time.monotonic()
                 if remaining<=1:
-                    failures.append("общий лимит ожидания 65 секунд исчерпан")
+                    failures.append(f"общий лимит ожидания {deadline_seconds} секунд исчерпан")
                     model_done=True
                     break
                 request_timeout=aiohttp.ClientTimeout(total=min(18,remaining),connect=min(8,remaining),sock_read=min(14,remaining))
@@ -1261,6 +1261,9 @@ async def safe_person_analyze(user_id):
         if count_person_unanalysed(user_id) >= 5:
             return await update_person_profile(user_id)
         return False
+    except (AIBackgroundDeferred, OpenRouterDailyFreeLimit) as error:
+        log.info("Person memory analysis deferred: %s", type(error).__name__)
+        return False
     except Exception:
         log.exception("Person memory analysis failed for user %s", user_id)
         return False
@@ -1334,6 +1337,9 @@ async def safe_analyze(chat_id):
                 if after>=before:
                     break
             return True
+        except (AIBackgroundDeferred, OpenRouterDailyFreeLimit) as error:
+            log.info("Group memory analysis deferred: %s", type(error).__name__)
+            return False
         except Exception:
             log.exception("analysis failed for chat %s",chat_id)
             return False
@@ -1691,7 +1697,7 @@ async def private_initiative_loop(app):
                     f"ПРЕДЫДУЩИЕ ДНИ МОЕЙ ЖИЗНИ:\n{life_ledger_context}\n\n"
                     f"ТВОИ ДОЛГИЕ ДЕЛА И ПОСЛЕДНИЕ ПОДВИЖКИ:\n{project_context}\n\n{interworld_context}"
                 )
-                answer=await ask_ai(build_skaz_system_prompt(),prompt)
+                answer=await ask_ai(build_skaz_system_prompt(),prompt,background=True)
                 answer=answer.strip()
                 if not answer:
                     continue
