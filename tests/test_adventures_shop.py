@@ -108,7 +108,7 @@ def test_daily_adventure_changes_scene_for_different_places(tmp_path, monkeypatc
     port = _place_scene(7, {"location": "Тихая Заводь"})
     forest = _place_scene(7, {"location": "Лес колокольцев"})
     market = _place_scene(7, {"location": "Соляной ряд"})
-    assert port and "лод" in port["summary"].lower() or port and "пристан" in port["summary"].lower()
+    assert port and ("лод" in port["summary"].lower() or "пристан" in port["summary"].lower())
     assert forest and ("лес" in forest["summary"].lower() or "ствол" in forest["summary"].lower())
     assert market and "соляном ряду" in market["summary"].lower()
 
@@ -119,4 +119,7 @@ def test_daily_adventure_adds_only_grounded_weather_detail(tmp_path, monkeypatch
 
     assert _weather_note(1, {"weather": "густой утренний туман"})
     assert "Туман" in _weather_note(1, {"weather": "густой утренний туман"})
+    assert _weather_note(1, {"weather": "редкое ясное небо после долгой сырости"})
     assert _weather_note(1, {"weather": "необычно тихое, неподвижное небо"}) == ""
+    from adventures import _place_scene
+    assert _place_scene(1, {"location": "неизвестный переулок"}) is None
