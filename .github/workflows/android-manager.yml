@@ -2,32 +2,6 @@ name: Build Skaz Manager APK
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'android-manager/app/**'
-      - 'android-manager/build.gradle'
-      - 'android-manager/settings.gradle'
-      - 'android-manager/gradle.properties'
-      - 'android-manager/gradle/**'
-      - 'android_entry.py'
-      - 'bot.py'
-      - 'core_engine.py'
-      - 'openrouter_policy.py'
-      - 'storage.py'
-      - 'world.py'
-      - 'adventures.py'
-      - 'living_world.py'
-      - 'skaz_projects.py'
-      - 'shop.py'
-      - 'npc_life.py'
-      - 'npc_goals.py'
-      - 'canon_history.py'
-      - 'interworld_research.py'
-      - 'diagnostics.py'
-      - 'bot/**'
-      - 'lore/**'
-      - '.github/workflows/android-manager.yml'
 
 concurrency:
   group: skaz-android-${{ github.ref }}
@@ -38,6 +12,7 @@ permissions:
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
