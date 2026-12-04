@@ -2,6 +2,26 @@ name: Build Skaz Manager APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/android-manager.yml'
+      - 'android-manager/**'
+      - 'android_entry.py'
+      - 'bot.py'
+      - 'storage.py'
+      - 'world.py'
+      - 'adventures.py'
+      - 'living_world.py'
+      - 'skaz_projects.py'
+      - 'shop.py'
+      - 'npc_life.py'
+      - 'npc_goals.py'
+      - 'canon_history.py'
+      - 'interworld_research.py'
+      - 'diagnostics.py'
+      - 'bot/**'
+      - 'lore/**'
 
 permissions:
   contents: read
