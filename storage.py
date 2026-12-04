@@ -220,6 +220,14 @@ def forget_person_data(user):
         count = c.execute("SELECT COUNT(*) FROM messages WHERE user_id=?", (int(user),)).fetchone()[0]
         c.execute("DELETE FROM messages WHERE user_id=?", (int(user),))
         c.execute("DELETE FROM memory_consents WHERE user_id=?", (int(user),))
+        from datetime import datetime, timezone
+        stamp = datetime.now(timezone.utc).isoformat()
+        for chat in chats:
+            c.execute(
+                "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at) VALUES(?,?,0,?) "
+                "ON CONFLICT(chat_id,user_id) DO UPDATE SET enabled=0,updated_at=excluded.updated_at",
+                (int(chat), int(user), stamp),
+            )
         c.execute("DELETE FROM person_profiles WHERE user_id=?", (int(user),))
         c.execute("DELETE FROM user_preferences WHERE user_id=?", (int(user),))
         for chat in chats:
