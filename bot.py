@@ -618,7 +618,7 @@ async def sync_chat_archive(chat_id, user_id):
         record_diagnostic("conversation_upload_skipped", stage="missing_github_token")
         return False
     rows = get_recent_messages(chat_id, limit=400)
-    diary = get_skaz_diary(chat_id, limit=30, user_id=user_id)
+    diary = get_skaz_diary(chat_id, limit=400, user_id=user_id)
     transcript = [
         {"role": "user", "speaker": row.get("display_name", "Собеседник"),
          "time": row.get("created_at"), "text": row.get("message", "")}
