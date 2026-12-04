@@ -66,6 +66,21 @@ class AIBackgroundDeferred(RuntimeError):
     """A low-priority memory task was deferred to keep replies responsive."""
 
 
+def _local_model_response(system, prompt):
+    """Call the optional Android LiteRT-LM bridge; return empty when unavailable."""
+    if os.getenv("SKAZ_LOCAL_LLM_AVAILABLE", "") != "1":
+        return ""
+    try:
+        from java import jclass
+        runtime = jclass("com.skaz.manager.LocalModelRuntime")
+        answer = runtime.generate(str(system or "")[:6000], str(prompt or "")[-9000:])
+        value = re.sub(r"<think>.*?</think>", "", str(answer or ""), flags=re.IGNORECASE | re.DOTALL).strip()
+        return value[:7000]
+    except Exception as error:
+        record_diagnostic("local_model_generation_failed", exception_type=type(error).__name__)
+        return ""
+
+
 def parse_utc_timestamp(value):
     parsed = datetime.fromisoformat(value)
     if parsed.tzinfo is None:
@@ -313,7 +328,15 @@ async def ask_ai(system, prompt, temperature=0.7, images=None, background=False)
         record_diagnostic("openrouter_queue_timeout", elapsed_ms=int((time.monotonic()-wait_started)*1000), stage="user_queue")
         raise RuntimeError("Очередь связи с ИИ занята. Попробуй ещё раз через несколько секунд.") from error
     try:
-        return await _ask_ai_locked(system, prompt, temperature, images, deadline_seconds=10 if background else 32)
+        try:
+            return await _ask_ai_locked(system, prompt, temperature, images, deadline_seconds=10 if background else 32)
+        except Exception as error:
+            if not background and not images:
+                local_answer = await asyncio.to_thread(_local_model_response, system, prompt)
+                if local_answer:
+                    record_diagnostic("local_model_fallback", reason=type(error).__name__)
+                    return local_answer
+            raise
     finally:
         _AI_REQUEST_LOCK.release()
 
