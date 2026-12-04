@@ -242,7 +242,8 @@ def relevant_lore(query, limit=16000):
         # Character dossiers are compact entity summaries; retain them beside
         # primary book passages instead of letting long chapters crowd them out.
         if "/characters/" in "/" + lower_name.replace("\\", "/"):
-            score += 2.8
+            # Character dossiers anchor named-entity queries above incidental mentions.
+            score += 12.0
         # Exact character mentions inside full book files deserve enough room
         # to provide chronology and context across several books.
         if "/books/" in "/" + lower_name.replace("\\", "/"):
