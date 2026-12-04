@@ -545,7 +545,8 @@ async def start(update,context):
         greeting="Я — Сказ. Живу в Кагалоте. Однажды стащил у Сквозника амулет, а он вдруг открыл мне окно в какой-то другой мир. Похоже, через него я могу с вами разговаривать. У меня тут своя жизнь, между прочим: дни идут, знакомые попадаются, дела случаются. /world — где я сейчас; /life — что творится в моей жизни; /plans — чем я занят надолго; /help — остальные команды. И да, если не хочешь, чтобы я писал первым, есть /quiet."
     await update.effective_message.reply_text(greeting)
     if update.effective_chat and update.effective_chat.type == "private":
-        save_skaz_diary(update.effective_chat.id,greeting,datetime.now(timezone.utc).isoformat())
+        if has_memory_consent(update.effective_chat.id, user.id):
+            save_skaz_diary(update.effective_chat.id,greeting,datetime.now(timezone.utc).isoformat())
         if not has_memory_consent(update.effective_chat.id, user.id):
             await update.effective_message.reply_text("Небольшое уточнение: я не сохраняю историю личной переписки, пока ты сам не включишь память командой /remember_me. /privacy — как это устроено; /forget_me — удалить сохранённую переписку и мои записи о ней.")
  
@@ -933,7 +934,7 @@ async def respond(update,context):
     history=[item for item in history if item.get("telegram_message_id") != msg.message_id]
     # Keep a durable, chronological transcript in private chats: both sides of
     # the conversation survive process restarts and expired in-memory sessions.
-    skaz_diary=get_skaz_diary(chat_id,limit=30)
+    skaz_diary=get_skaz_diary(chat_id,limit=30) if has_memory_consent(chat_id, update.effective_user.id) else []
     group_lore=get_group_summary(chat_id) or "Хроника пока не написана."
     group_memory=json.dumps(get_group_memory(chat_id),ensure_ascii=False)[:7000]
     session=dialogue_context.get(chat_id,{})
@@ -1035,7 +1036,8 @@ async def respond(update,context):
             answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None))
         for part in split_telegram_message(answer):
             await msg.reply_text(part)
-    save_skaz_diary(chat_id, answer, datetime.now(timezone.utc).isoformat())
+    if has_memory_consent(chat_id, update.effective_user.id):
+        save_skaz_diary(chat_id, answer, datetime.now(timezone.utc).isoformat())
     session=dialogue_context.get(chat_id)
     if session and session.get("expires",0)>time.monotonic():
         session["lines"].append(f"Сказ: {answer[:700]}")
@@ -1329,7 +1331,7 @@ async def private_initiative_loop(app):
         await asyncio.sleep(PRIVATE_PROACTIVE_CHECK_SECONDS)
         now=datetime.now(timezone.utc)
         for contact in get_private_contacts():
-            if not contact.get("enabled"):
+            if not contact.get("enabled") or not has_memory_consent(contact["chat_id"], contact["chat_id"]):
                 continue
             try:
                 last_user=datetime.fromisoformat(contact["last_user_at"])
