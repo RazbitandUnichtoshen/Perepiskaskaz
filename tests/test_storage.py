@@ -218,6 +218,10 @@ def test_person_memory_joins_private_and_group_chats_by_telegram_user_id(tmp_pat
     )
     assert "Личный портрет" in storage.get_person_profile(user_id)
     assert "Общий портрет" in storage.get_person_profile(user_id, for_group=True)
+    group_profiles = storage.get_group_person_profiles(group_chat)
+    assert len(group_profiles) == 1
+    assert group_profiles[0]["user_id"] == user_id
+    assert "Общий портрет" in group_profiles[0]["group_profile"]
 
     storage.mark_person_messages_analysed(user_id)
     assert storage.count_person_unanalysed(user_id) == 0
