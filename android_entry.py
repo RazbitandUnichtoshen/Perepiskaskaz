@@ -52,14 +52,20 @@ def run_bot(telegram_token, openrouter_key, model, data_dir, lore_dir, github_to
         sys.path.insert(0, str(data))
     local_runtime = None
     if local_model_path and Path(str(local_model_path)).is_file():
+        candidate_runtime = None
         try:
             from java import jclass
-            local_runtime = jclass("com.skaz.manager.LocalModelRuntime")
-            backend = local_runtime.initialize(str(local_model_path))
+            candidate_runtime = jclass("com.skaz.manager.LocalModelRuntime")
+            backend = candidate_runtime.initialize(str(local_model_path))
+            local_runtime = candidate_runtime
             logging.getLogger("chronicle").info("Local model ready; backend=%s", str(backend))
             os.environ["SKAZ_LOCAL_LLM_AVAILABLE"] = "1"
         except Exception as error:
-            local_runtime = None
+            if candidate_runtime is not None:
+                try:
+                    candidate_runtime.shutdown()
+                except Exception:
+                    pass
             os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
             logging.getLogger("chronicle").warning(
                 "Local model unavailable; using offline core (%s)", type(error).__name__
