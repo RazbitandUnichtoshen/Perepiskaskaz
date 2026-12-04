@@ -125,3 +125,21 @@ def test_daily_adventure_adds_only_grounded_weather_detail(tmp_path, monkeypatch
     assert _weather_note(1, {"weather": "необычно тихое, неподвижное небо"}) == ""
     from adventures import _place_scene
     assert _place_scene(1, {"location": "неизвестный переулок"}) is None
+
+
+def test_every_world_location_has_a_matching_personal_scene(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from adventures import _place_scene
+
+    locations = (
+        "чердак старого дома в Нижнем крае", "Соляной ряд", "улица Скорняков",
+        "Квартал Охотников", "таверна «Пинта»", "Малая Скобяная",
+        "Соляные ворота", "Серый тракт", "Долгий Брод", "Ветряные холмы",
+        "Лес колокольцев", "старая почтовая дорога", "Мерев",
+        "Тихая Заводь", "развалины Счётной башни",
+    )
+    for day, location in enumerate(locations, start=1):
+        scene = _place_scene(day, {"location": location})
+        assert scene is not None, location
+        assert scene["kind"] == "local_scene"
+        assert scene["summary"]
