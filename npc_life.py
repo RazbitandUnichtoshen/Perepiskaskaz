@@ -410,6 +410,38 @@ def format_npc_context(life):
             lines.append("  Поведение: доверяет заметно больше, охотнее делится мелочами и может предложить помощь, но не обязан соглашаться на всё.")
         elif trust >= 2:
             lines.append("  Поведение: становится теплее и охотнее поддерживает разговор.")
+
+        # Concrete deeds are the relationship's lived history, not decorative
+        # statistics. Keep their direction and wording intact; never invent a
+        # matching scene or claim the other person witnessed something unseen.
+        deeds = get_skaz_npc_deeds(item["npc_id"], 3)
+        if deeds:
+            lines.append("  Поступки, которые уже записаны в нашей истории:")
+            for deed in deeds:
+                lines.append(
+                    f"  • {deed['description']} (изменение доверия {int(deed['trust_delta']):+d})."
+                )
+
+        npc_promises = [
+            promise for promise in life.get("promises", [])
+            if promise.get("npc_id") == item["npc_id"]
+        ]
+        for promise in npc_promises:
+            lines.append(
+                f"  • Незакрытое обещание Сказа: «{promise['promise_text']}». "
+                "Не считать выполненным, пока Сказ явно не подтвердит результат."
+            )
+
+        npc_debts = [
+            debt for debt in life.get("debts", [])
+            if debt.get("npc_id") == item["npc_id"]
+        ]
+        for debt in npc_debts:
+            owner = "Сказ должен этому человеку" if debt["debtor"] == "skaz" else "этот человек должен Сказу"
+            lines.append(
+                f"  • Незакрытый долг: {owner} — «{debt['description']}». "
+                "Не выдумывать возврат или новую договорённость."
+            )
     if not life.get("relationships"):
         lines.append("У Сказа пока нет устойчивых знакомств.")
 
