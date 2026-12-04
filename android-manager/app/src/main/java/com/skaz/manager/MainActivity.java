@@ -83,13 +83,10 @@ public class MainActivity extends Activity {
         statusView.setPadding(dp(14), dp(12), dp(14), dp(12));
         statusView.setBackgroundColor(0xFF202833); root.addView(statusView, matchWrap());
 
-        section(root, "ПЕРВОЕ ПОДКЛЮЧЕНИЕ");
-        addButton(root, "1 · ОТКРЫТЬ TERMUX", v -> openPackage(TERMUX_PACKAGE));
-        addButton(root, "2 · СКОПИРОВАТЬ НАСТРОЙКУ TERMUX", v -> copyTermuxConfig());
-        addButton(root, "3 · РАЗРЕШЕНИЯ ПУЛЬТА", v -> openAppSettings());
-        addButton(root, "4 · ФОНОВАЯ РАБОТА / БЕЗ ОГРАНИЧЕНИЙ", v -> requestBatteryExemption());
-        addButton(root, "5 · АВТОНАСТРОИТЬ TERMUX", v -> runManager("setup"));
-        addButton(root, "ПРОВЕРИТЬ ПОДКЛЮЧЕНИЕ", v -> runManager("status"));
+        section(root, "АВТОНОМНАЯ РАБОТА");
+        addButton(root, "РАЗРЕШЕНИЯ ПРИЛОЖЕНИЯ", v -> openAppSettings());
+        addButton(root, "РАЗРЕШИТЬ ФОНОВУЮ РАБОТУ", v -> requestBatteryExemption());
+        addButton(root, "ПРОВЕРИТЬ СОСТОЯНИЕ", v -> runManager("status"));
 
         section(root, "СЕКРЕТЫ И НАСТРОЙКИ");
         addSecretField(root, "Telegram Bot Token", true, 1);
@@ -235,25 +232,49 @@ public class MainActivity extends Activity {
     }
 
     private void runManager(String action) {
-        if (!isPackageInstalled(TERMUX_PACKAGE)) {
-            showStatus("Termux не найден. Установи Termux из F-Droid или официального GitHub-релиза.");
+        Intent service = new Intent(this, BotRuntimeService.class);
+        if ("start".equals(action)) {
+            try {
+                if (CredentialStore.get(this, "telegram_token").trim().isEmpty()
+                        || CredentialStore.get(this, "openrouter_key").trim().isEmpty()) {
+                    showStatus("Сначала сохрани Telegram Bot Token и OpenRouter API Key.");
+                    return;
+                }
+            } catch (Exception e) {
+                showStatus("Не удалось прочитать защищённые настройки: " + e.getMessage());
+                return;
+            }
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(service);
+                else startService(service);
+                showStatus("Запускаю встроенный Python и Сказа. Termux не требуется.");
+                handler.postDelayed(this::refreshFiles, 2500);
+            } catch (Exception e) {
+                showStatus("Android не разрешил запуск фоновой службы: " + e.getMessage());
+            }
             return;
         }
-        try {
-            Intent intent = new Intent("com.termux.RUN_COMMAND");
-            intent.setComponent(new ComponentName(TERMUX_PACKAGE, "com.termux.app.RunCommandService"));
-            intent.putExtra("com.termux.RUN_COMMAND_PATH", BASH);
-            intent.putExtra("com.termux.RUN_COMMAND_ARGUMENTS", new String[]{"-lc", "bash '" + SCRIPT + "' " + action});
-            intent.putExtra("com.termux.RUN_COMMAND_WORKDIR", TERMUX_HOME);
-            intent.putExtra("com.termux.RUN_COMMAND_BACKGROUND", true);
-            intent.putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", "Пульт Сказа: " + action);
-            startService(intent);
-            showStatus("Команда «" + action + "» отправлена. Проверяю результат…");
-            handler.postDelayed(this::refreshFiles, 1800);
-            handler.postDelayed(this::refreshFiles, 4500);
-        } catch (SecurityException e) {
-            showStatus("Termux отклонил запуск. Сначала разреши внешние команды в Termux и доступ «Запуск команд в Termux».");
-        } catch (Exception e) { showStatus("Ошибка связи с Termux: " + e.getMessage()); }
+        if ("stop".equals(action)) {
+            stopService(service);
+            showStatus("Команда остановки отправлена.");
+            return;
+        }
+        if ("restart".equals(action)) {
+            stopService(service);
+            handler.postDelayed(() -> runManager("start"), 700);
+            showStatus("Перезапускаю Сказа…");
+            return;
+        }
+        if ("update".equals(action)) {
+            showStatus("Код бота встроен в приложение. Обновление файлов без переустановки будет добавлено отдельным безопасным механизмом.");
+            return;
+        }
+        if ("status".equals(action)) {
+            String status = getSharedPreferences("skaz_runtime", MODE_PRIVATE)
+                    .getString("status", "Состояние ещё не определено. Нажми «Запустить Сказа».");
+            showStatus(status);
+            refreshFiles();
+        }
     }
 
     private void chooseLogFolder() {
@@ -275,8 +296,23 @@ public class MainActivity extends Activity {
     }
 
     private void refreshFiles() {
+        java.io.File embeddedLog = new java.io.File(new java.io.File(getFilesDir(), "skaz"), "bot.log");
+        if (embeddedLog.isFile()) {
+            try (InputStream in = new java.io.FileInputStream(embeddedLog);
+                 BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+                StringBuilder out = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) out.append(line).append('\n');
+                if (logView != null) logView.setText(tail(out.toString(), 16000));
+                String status = getSharedPreferences("skaz_runtime", MODE_PRIVATE).getString("status", "");
+                if (!status.isEmpty()) showStatus(status);
+                return;
+            } catch (Exception e) {
+                showStatus("Не удалось прочитать журнал Сказа: " + e.getMessage());
+            }
+        }
         if (logFolder == null) {
-            if (logView != null) logView.setText("Для чтения журнала один раз выбери папку Download. Остальное управление работает без неё.");
+            if (logView != null) logView.setText("Встроенный журнал появится после запуска Сказа.");
             return;
         }
         try {
