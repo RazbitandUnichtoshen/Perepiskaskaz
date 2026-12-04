@@ -8,9 +8,9 @@ from typing import Optional
 
 
 def _clean(text: str) -> str:
-    value = re.sub(r"@\\w+", " ", str(text or ""))
-    value = re.sub(r"(?i)(?<![\\w])сказ(?![\\w])[:,]?", " ", value)
-    return re.sub(r"\\s+", " ", value).strip(" \\t\\n,.:;!?—-")
+    value = re.sub(r"@\w+", " ", str(text or ""))
+    value = re.sub(r"(?i)(?<![\w])сказ(?![\w])[:,]?", " ", value)
+    return re.sub(r"\s+", " ", value).strip(" \t\n,.:;!?—-")
 
 
 def respond(message: str, *, context: str = "", has_image: bool = False, life_state: Optional[dict] = None) -> Optional[str]:
@@ -22,13 +22,13 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
     if not text:
         return None
 
-    if re.search(r"(?<!\\w)(?:почему|что за) долго (?:отвечаешь|молчишь)|задержк[аи] (?:связи|ответа)", lower):
+    if re.search(r"(?<!\w)(?:почему|что за) долго (?:отвечаешь|молчишь)|задержк[аи] (?:связи|ответа)", lower):
         return "Прости, связь между мирами сегодня запаздывает. Амулет иногда тянет время, но я на месте."
     if re.fullmatch(r"(?:привет|здравствуй|доброе утро|добрый день|добрый вечер|хай|ку)[!. ]*", lower):
         return "Привет. Рад, что заглянул. Как день проходит?"
     if re.fullmatch(r"(?:спасибо|благодарю|спс|спасибо большое)[!. ]*", lower):
         return "Да пустяки. Рад, если пригодилось."
-    if re.search(r"\\b(?:чем занимаешься|что делаешь|что поделываешь|как проводишь время)\\b", lower) and life_state:
+    if re.search(r"\b(?:чем занимаешься|что делаешь|что поделываешь|как проводишь время)\b", lower) and life_state:
         location = str(life_state.get("location") or "").strip()
         activity = str(life_state.get("adventure") or "").strip()
         weather = str(life_state.get("weather") or "").strip()
@@ -41,7 +41,7 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
         if details:
             return " ".join(details)
 
-    if re.search(r"\\b(?:как дела|как ты|как поживаешь|как сам)\\b", lower):
+    if re.search(r"\b(?:как дела|как ты|как поживаешь|как сам)\b", lower):
         if life_state:
             location = str(life_state.get("location") or "").strip()
             activity = str(life_state.get("adventure") or "").strip()
@@ -56,10 +56,10 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             if details:
                 return "Да ничего, жив-здоров. " + " ".join(details)
         return None
-    if re.search(r"\\b(?:кто ты|ты кто|расскажи о себе|что ты такое)\\b", lower):
+    if re.search(r"\b(?:кто ты|ты кто|расскажи о себе|что ты такое)\b", lower):
         return "Я Сказ. Чёрный кот, шесть лап, два хвоста. Живу в Кагалоте, занимаюсь своими делами и временами связываюсь с вашим миром через амулет."
 
-    if re.search(r"\\b(?:мне (?:страшно|тревожно|одиноко)|я (?:устал|устала|измотан|измотана|переживаю|боюсь)|тяжело на душе)\\b", lower):
+    if re.search(r"\b(?:мне (?:страшно|тревожно|одиноко)|я (?:устал|устала|измотан|измотана|переживаю|боюсь)|тяжело на душе)\b", lower):
         return ("Понимаю. Не буду делать вид, что это пустяк. Попробуй сейчас немного замедлиться: "
                 "сядь в спокойном месте, сделай несколько неторопливых вдохов и выбери одного человека, которому можно написать. "
                 "Если хочешь, можем спокойно разобрать, что именно давит сильнее всего.")
