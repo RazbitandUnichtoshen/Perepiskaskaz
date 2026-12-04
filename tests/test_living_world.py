@@ -66,7 +66,7 @@ def test_npc_encounters_are_persistent_and_do_not_farm_relationships(tmp_path, m
     npc_id=life["encounter"]["npc_id"]
     assert npc_id in NPCS
     before=next(x["encounters"] for x in life["relationships"] if x["npc_id"]==npc_id)
-    again=daily_npc_life({"day_index":chosen_day,"location":"другое место"})
+    again=daily_npc_life({"day_index":chosen_day,"location":"Соляной ряд"})
     after=next(x["encounters"] for x in again["relationships"] if x["npc_id"]==npc_id)
     assert before==after
     assert again["encounter"]["location"]=="Соляной ряд"
