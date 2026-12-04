@@ -114,6 +114,13 @@ public class MainActivity extends Activity {
         addSecretField(root, "OpenRouter API Key (необязательно — без него работает офлайн-ядро)", true, 2);
         addSecretField(root, "Модель OpenRouter (если подключён ключ)", false, 3);
         addSecretField(root, "GitHub token для архива памяти и диагностики (необязательно)", true, 4);
+
+        section(root, "ЛОКАЛЬНАЯ МОДЕЛЬ (РАБОТАЕТ БЕЗ ИНТЕРНЕТА)");
+        TextView localModelHelp = new TextView(this);
+        localModelHelp.setText("Необязательная Qwen3 0.6B INT4 (~328 МиБ). Скачивается отдельно по нажатию; после загрузки перезапусти Сказа. Если модель не подходит телефону или памяти не хватает, бот продолжит работать на встроенном офлайн-ядре.");
+        localModelHelp.setTextColor(0xFF9BA7B4); localModelHelp.setTextSize(12);
+        root.addView(localModelHelp, matchWrap());
+        addButton(root, "СКАЧАТЬ ЛОКАЛЬНУЮ МОДЕЛЬ (~328 МБ)", v -> downloadLocalModel());
         TextView githubHelp = new TextView(this);
         githubHelp.setText("Нужен Fine-grained token только для Perepiskaskaz с разрешением Contents: Read and write. В закрытый репозиторий отправляются сжатые архивы переписки и отдельный журнал технических событий. Журнал не содержит текста сообщений и ключей; архив переписки содержит сообщения и ответы Сказа. Токен хранится на телефоне в зашифрованном хранилище Android.");
         githubHelp.setTextColor(0xFF9BA7B4); githubHelp.setTextSize(12);
@@ -206,6 +213,24 @@ public class MainActivity extends Activity {
                     checked ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
                             : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD));
             root.addView(reveal, matchWrap());
+        }
+    }
+
+
+    private void downloadLocalModel() {
+        try {
+            if (LocalModelManager.isReady(this)) {
+                showStatus("Локальная модель уже загружена. Перезапусти Сказа, чтобы подключить её.");
+                return;
+            }
+            long id = LocalModelManager.enqueueDownload(this);
+            if (id == -1L) {
+                showStatus("Локальная модель уже готова. Перезапусти Сказа.");
+            } else {
+                showStatus("Загрузка модели началась. Android покажет ход загрузки в уведомлениях. После завершения перезапусти Сказа.");
+            }
+        } catch (Exception e) {
+            showStatus("Не удалось начать загрузку локальной модели: " + e.getMessage());
         }
     }
 
