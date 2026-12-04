@@ -73,7 +73,7 @@ def _local_model_response(system, prompt):
     try:
         from java import jclass
         runtime = jclass("com.skaz.manager.LocalModelRuntime")
-        answer = runtime.generate(str(system or "")[:6000], str(prompt or "")[-9000:])
+        answer = runtime.generate(str(system or "")[:3200], str(prompt or "")[-6000:])
         value = re.sub(r"<think>.*?</think>", "", str(answer or ""), flags=re.IGNORECASE | re.DOTALL).strip()
         return value[:7000]
     except Exception as error:
