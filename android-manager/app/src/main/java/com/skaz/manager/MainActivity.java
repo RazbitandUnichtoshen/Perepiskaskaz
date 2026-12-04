@@ -124,6 +124,7 @@ public class MainActivity extends Activity {
         localModelHelp.setTextColor(0xFF9BA7B4); localModelHelp.setTextSize(12);
         root.addView(localModelHelp, matchWrap());
         addButton(root, "СКАЧАТЬ ЛОКАЛЬНУЮ МОДЕЛЬ (~328 МБ)", v -> downloadLocalModel());
+        addButton(root, "ОСТАНОВИТЬ СКАЗА И ПРОВЕРИТЬ QWEN3", v -> runQwenDiagnostic());
         TextView githubHelp = new TextView(this);
         githubHelp.setText("Нужен Fine-grained token только для Perepiskaskaz с разрешением Contents: Read and write. В закрытый репозиторий отправляются сжатые архивы переписки и отдельный журнал технических событий. Журнал не содержит текста сообщений и ключей; архив переписки содержит сообщения и ответы Сказа. Токен хранится на телефоне в зашифрованном хранилище Android.");
         githubHelp.setTextColor(0xFF9BA7B4); githubHelp.setTextSize(12);
@@ -239,6 +240,43 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             showStatus("Не удалось начать загрузку локальной модели: " + e.getMessage());
         }
+    }
+
+    private void runQwenDiagnostic() {
+        if (!LocalModelManager.supportsRuntime()) {
+            showStatus("QWEN FAILED · этому устройству нужен 64-битный процессор.");
+            return;
+        }
+        if (!LocalModelManager.isReady(this)) {
+            showStatus("QWEN NOT READY · сначала скачай локальную модель.");
+            return;
+        }
+        // The probe can use close to 2 GiB RAM. Stop the Telegram service first.
+        showStatus("Останавливаю Сказа перед отдельной проверкой Qwen3…");
+        stopService(new Intent(this, BotRuntimeService.class));
+        handler.postDelayed(() -> new Thread(() -> {
+            String report;
+            try {
+                report = LocalModelRuntime.diagnosticProbe(
+                        LocalModelManager.modelFile(this).getAbsolutePath());
+            } catch (Throwable error) {
+                report = "QWEN FAILED · " + error.getClass().getSimpleName()
+                        + " · output_not_saved=true";
+            }
+            final String result = report;
+            try {
+                java.io.File directory = new java.io.File(getFilesDir(), "skaz");
+                if (!directory.exists()) directory.mkdirs();
+                java.io.File reportFile = new java.io.File(directory, "qwen_self_test.txt");
+                try (java.io.FileOutputStream output = new java.io.FileOutputStream(reportFile, true)) {
+                    String entry = System.currentTimeMillis() + " UTC-ms · " + result + "\n";
+                    output.write(entry.getBytes(StandardCharsets.UTF_8));
+                }
+            } catch (Exception ignored) {
+                // The result is still shown in the app even if the report file cannot be written.
+            }
+            handler.post(() -> showStatus(result + " · Сказа можно запустить снова."));
+        }, "skaz-qwen-diagnostic").start(), 2200);
     }
 
     private void saveCredentials() {
@@ -422,12 +460,14 @@ public class MainActivity extends Activity {
             StringBuilder out = new StringBuilder();
             String[] logNames = {
                     "bot.log.2", "bot.log.1", "bot.log",
-                    "diagnostics.jsonl.2", "diagnostics.jsonl.1", "diagnostics.jsonl"
+                    "diagnostics.jsonl.2", "diagnostics.jsonl.1", "diagnostics.jsonl",
+                    "qwen_self_test.txt"
             };
             for (String name : logNames) {
                 java.io.File file = new java.io.File(runtimeDir, name);
                 if (!file.isFile()) continue;
                 if (name.startsWith("diagnostics")) out.append("\n--- ДИАГНОСТИКА (").append(name).append(") ---\n");
+                else if (name.equals("qwen_self_test.txt")) out.append("\n--- ПРЯМАЯ ПРОВЕРКА QWEN3 (без текста ответов) ---\n");
                 else out.append("\n--- ЖУРНАЛ (").append(name).append(") ---\n");
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                         new java.io.FileInputStream(file), StandardCharsets.UTF_8))) {
