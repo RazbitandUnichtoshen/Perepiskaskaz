@@ -107,7 +107,7 @@ def format_projects_context(projects=None,recent_log=None):
  if latest and latest.get("status")=="chosen":
   lines.append(f"ПОСЛЕДСТВИЕ ПРЕЖНЕГО ВЫБОРА: {latest['consequence']}")
  lines.append("Не объявляй проект завершённым без статуса completed и не выдумывай шаги, которых нет в журнале. Не превращай каждый разговор в отчёт: упоминай проекты только когда уместно.")
- return "\\n".join(lines)
+ return "\n".join(lines)
 def format_projects_report():
  projects=get_skaz_projects()
  if not projects:return "Пока я не завёл ни одного большого дела."
