@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 
 
-def run_bot(telegram_token, openrouter_key, model, data_dir, lore_dir):
+def run_bot(telegram_token, openrouter_key, model, data_dir, lore_dir, github_token=''):
     data = Path(str(data_dir))
     lore = Path(str(lore_dir))
     data.mkdir(parents=True, exist_ok=True)
@@ -15,6 +15,10 @@ def run_bot(telegram_token, openrouter_key, model, data_dir, lore_dir):
     os.environ["TELEGRAM_BOT_TOKEN"] = str(telegram_token)
     os.environ["OPENROUTER_API_KEY"] = str(openrouter_key)
     os.environ["OPENROUTER_MODEL"] = str(model or "openrouter/free")
+    if github_token:
+        os.environ["SKAZ_GITHUB_TOKEN"] = str(github_token)
+    else:
+        os.environ.pop("SKAZ_GITHUB_TOKEN", None)
     os.environ["SKAZ_DATA_DIR"] = str(data)
     os.environ["SKAZ_LORE_DIR"] = str(lore)
     os.environ["SKAZ_STATUS_FILE"] = str(data / "status.txt")
