@@ -37,7 +37,7 @@ def run_bot(telegram_token, openrouter_key, model, data_dir, lore_dir):
     ))
     root_logger.addHandler(file_handler)
     def write_status(message):
-        (data / "status.txt").write_text(message + "\\n", encoding="utf-8")
+        (data / "status.txt").write_text(message + "\n", encoding="utf-8")
     write_status("Python загружен. Подключаюсь к Telegram…")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
