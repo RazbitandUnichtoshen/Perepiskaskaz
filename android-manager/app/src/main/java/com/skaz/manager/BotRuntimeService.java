@@ -6,7 +6,6 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
-import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
 import android.util.Log;
@@ -36,6 +35,7 @@ public class BotRuntimeService extends Service {
             return START_NOT_STICKY;
         }
         startForegroundCompat();
+        setStatus("Запускается встроенный Python…");
         if (pythonThread != null && pythonThread.isAlive()) return START_STICKY;
 
         pythonThread = new Thread(this::runPythonBot, "skaz-python-runtime");
@@ -104,18 +104,17 @@ public class BotRuntimeService extends Service {
         Intent open = new Intent(this, MainActivity.class);
         PendingIntent pending = PendingIntent.getActivity(this, 0, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification notification = new Notification.Builder(this, CHANNEL_ID)
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, CHANNEL_ID)
+                : new Notification.Builder(this);
+        Notification notification = builder
                 .setContentTitle("Сказ живёт")
                 .setContentText("Бот работает в автономном режиме")
                 .setSmallIcon(android.R.drawable.stat_notify_chat)
                 .setContentIntent(pending)
                 .setOngoing(true)
                 .build();
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MANIFEST);
-        } else {
-            startForeground(NOTIFICATION_ID, notification);
-        }
+        startForeground(NOTIFICATION_ID, notification);
     }
 
     private void createNotificationChannel() {
