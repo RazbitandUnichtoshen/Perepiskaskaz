@@ -219,6 +219,10 @@ def relevant_lore(query, limit=16000):
         searchable = (heading + " " + body).lower()
         if len(query_phrase) >= 7 and query_phrase in searchable:
             score += 5.0
+        # Exact rare-name matches outrank generic topical overlap.
+        searchable_tokens = set(_lore_tokens(searchable))
+        exact_matches = exact_query_terms & searchable_tokens
+        score += 9.0 * len(exact_matches)
         # A heading match is a strong clue that the passage is about the entity.
         heading_tokens = set(_lore_tokens(heading))
         score += 1.8 * len(set(query_tokens) & heading_tokens)
