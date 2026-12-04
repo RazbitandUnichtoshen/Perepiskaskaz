@@ -184,7 +184,7 @@ def test_preferred_names_are_persistent_editable_and_isolated(tmp_path, monkeypa
 
 
 
-def test_memory_defaults_restore_agreed_automatic_memory(tmp_path, monkeypatch):
+def test_memory_defaults_never_override_explicit_opt_out(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "DB", tmp_path / "memory_defaults.db")
     storage.init_db()
     chat_id, user_id = -100900, 501
@@ -194,7 +194,29 @@ def test_memory_defaults_restore_agreed_automatic_memory(tmp_path, monkeypatch):
 
     storage.set_memory_consent(chat_id, user_id, False, "2026-12-04T11:00:00Z")
     assert storage.ensure_memory_default(chat_id, user_id, True, "2026-12-04T12:00:00Z") is True
+    assert storage.has_memory_consent(chat_id, user_id) is False
+    storage.init_db()
+    assert storage.has_memory_consent(chat_id, user_id) is False
+
+    storage.set_memory_consent(chat_id, user_id, True, "2026-12-04T13:00:00Z")
+    assert storage.ensure_memory_default(chat_id, user_id, True, "2026-12-04T14:00:00Z")
     assert storage.has_memory_consent(chat_id, user_id) is True
+
+
+def test_memory_migration_preserves_legacy_opt_out(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "legacy_memory.db")
+    with storage.connect() as connection:
+        connection.execute(
+            "CREATE TABLE memory_consents(chat_id INTEGER NOT NULL,user_id INTEGER NOT NULL,"
+            "enabled INTEGER NOT NULL DEFAULT 0,updated_at TEXT NOT NULL,PRIMARY KEY(chat_id,user_id))"
+        )
+        connection.execute(
+            "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at) VALUES(-1001,77,0,'2026-12-01T00:00:00Z')"
+        )
+    storage.init_db()
+    assert storage.has_memory_consent(-1001, 77) is False
+    assert storage.ensure_memory_default(-1001, 77, True, "2026-12-04T00:00:00Z")
+    assert storage.has_memory_consent(-1001, 77) is False
 
 
 def test_person_memory_joins_private_and_group_chats_by_telegram_user_id(tmp_path, monkeypatch):
