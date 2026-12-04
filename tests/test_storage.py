@@ -194,9 +194,9 @@ def test_memory_is_always_enabled_and_cannot_be_toggled_off(tmp_path, monkeypatc
 
     storage.set_memory_consent(chat_id, user_id, False, "2026-12-04T11:00:00Z")
     assert storage.ensure_memory_default(chat_id, user_id, True, "2026-12-04T12:00:00Z") is True
-    assert storage.has_memory_consent(chat_id, user_id) is False
+    assert storage.has_memory_consent(chat_id, user_id) is True
     storage.init_db()
-    assert storage.has_memory_consent(chat_id, user_id) is False
+    assert storage.has_memory_consent(chat_id, user_id) is True
 
     storage.set_memory_consent(chat_id, user_id, True, "2026-12-04T13:00:00Z")
     assert storage.ensure_memory_default(chat_id, user_id, True, "2026-12-04T14:00:00Z")
