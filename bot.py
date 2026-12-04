@@ -860,7 +860,7 @@ async def chatid(update,context):
 
 
 async def help_cmd(update,context):
-    await update.effective_message.reply_text("/choices — узнать, о чём я хочу спросить\n/choose НОМЕР 1|2 — повлиять на мой выбор и дальнейшие дела\n/quiet — не писать первым в личной переписке\n/wake — снова разрешить редкие личные сообщения\n/name [имя] — узнать или изменить обращение\n/name_reset — забыть сохранённое обращение\n/debt [имя] [описание] — записать долг Сказа знакомому\n/debt_from [имя] [описание] — записать долг знакомого Сказу\n/debts — список долгов\n/debt_paid [номер] — отметить возвращённый долг\n/promise [номер просьбы] [обещание] — принять просьбу\n/promise_done [номер] — отметить выполненное обещание\n/promise_break [номер] — признать невыполненное обещание\n/favor [имя] [описание] — записать оказанную услугу\n/favor_return [имя] [описание] — записать полученную услугу\n/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; чужой доступен админу\n/lore — краткая хроника группы\n/memory — подробная память группы (админ)\n/world — моё местонахождение, погода, местные события и новости из дальних мест\n/life — мой календарь, сегодняшние дела и последние дни\n/plans — мои долгие дела, планы и их продвижение\n/notebook — мои записи о границах миров и поиске пути к вашему миру\n/people [имя] — история встреч и незаконченные дела\n/people_done [номер] — закрыть завершённое дело\n/meetings — принятые встречи\n/meet_accept [номер] — согласиться на встречу\n/meet_decline [номер] — отказаться от встречи\n/chatid — показать ID чата для локального импорта архива\n/stats — статистика архива (админ)\n/analyze — обновить портреты и хронику (админ)\nЗовите меня «Сказ» или отвечайте на мои сообщения — я подключусь к разговору. Архив старой истории можно импортировать локально из Telegram Desktop.")
+    await update.effective_message.reply_text("/remember_me — разрешить Сказу запоминать тебя в этом чате\n/memory_off — остановить новые записи памяти\n/forget_me — удалить сохранённые сообщения и связанные записи\n/privacy — правила хранения переписки\n/choices — узнать, о чём я хочу спросить\n/choose НОМЕР 1|2 — повлиять на мой выбор и дальнейшие дела\n/quiet — не писать первым в личной переписке\n/wake — снова разрешить редкие личные сообщения\n/name [имя] — узнать или изменить обращение\n/name_reset — забыть сохранённое обращение\n/debt [имя] [описание] — записать долг Сказа знакомому\n/debt_from [имя] [описание] — записать долг знакомого Сказу\n/debts — список долгов\n/debt_paid [номер] — отметить возвращённый долг\n/promise [номер просьбы] [обещание] — принять просьбу\n/promise_done [номер] — отметить выполненное обещание\n/promise_break [номер] — признать невыполненное обещание\n/favor [имя] [описание] — записать оказанную услугу\n/favor_return [имя] [описание] — записать полученную услугу\n/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; чужой доступен админу\n/lore — краткая хроника группы\n/memory — подробная память группы (админ)\n/world — моё местонахождение, погода, местные события и новости из дальних мест\n/life — мой календарь, сегодняшние дела и последние дни\n/plans — мои долгие дела, планы и их продвижение\n/notebook — мои записи о границах миров и поиске пути к вашему миру\n/people [имя] — история встреч и незаконченные дела\n/people_done [номер] — закрыть завершённое дело\n/meetings — принятые встречи\n/meet_accept [номер] — согласиться на встречу\n/meet_decline [номер] — отказаться от встречи\n/chatid — показать ID чата для локального импорта архива\n/stats — статистика архива (админ)\n/analyze — обновить портреты и хронику (админ)\nЗовите меня «Сказ» или отвечайте на мои сообщения — я подключусь к разговору. Архив старой истории можно импортировать локально из Telegram Desktop.")
 
 async def enable(update,context):
     if not await admin(update):
@@ -891,7 +891,7 @@ async def on_message(update,context):
         if time.monotonic() - pending_at <= 600:
             chosen_name = extract_preferred_name(content, allow_bare=True)
         pending_name_prompts.pop(pending_key, None)
-    if chosen_name:
+    if chosen_name and has_memory_consent(chat.id, user.id):
         set_preferred_name(user.id, chosen_name, datetime.now(timezone.utc).isoformat())
     # Private conversations with Skaz are personal by design: persist them
     # independently of the opt-in group chronicle switch. Group collection
@@ -934,7 +934,7 @@ async def respond(update,context):
     history=[item for item in history if item.get("telegram_message_id") != msg.message_id]
     # Keep a durable, chronological transcript in private chats: both sides of
     # the conversation survive process restarts and expired in-memory sessions.
-    skaz_diary=get_skaz_diary(chat_id,limit=30) if has_memory_consent(chat_id, update.effective_user.id) else []
+    skaz_diary=get_skaz_diary(chat_id,limit=30,user_id=update.effective_user.id) if has_memory_consent(chat_id, update.effective_user.id) else []
     group_lore=get_group_summary(chat_id) or "Хроника пока не написана."
     group_memory_data=get_group_memory(chat_id)
     shared_memory={key: group_memory_data.get(key,[]) for key in ("events","running_jokes","shared_facts","open_threads")}
