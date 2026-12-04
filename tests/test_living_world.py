@@ -896,6 +896,40 @@ def test_npc_encounter_scene_avoids_recent_repeats_deterministically(tmp_path, m
     assert _scene_for_npc("rem", 4) == selected
 
 
+
+
+def test_npc_scene_options_respect_weather_location_and_trust():
+    from npc_life import _scene_options_for_context
+
+    shelter = "вместе переждали непогоду под одним навесом"
+    friendly_help = "помогли друг другу с небольшим делом"
+    friendly_chat = "встретились мельком; разговор вышел коротким, но доброжелательным"
+
+    clear = _scene_options_for_context("Соляной ряд", "ясно", trust=0)
+    rain = _scene_options_for_context("Соляной ряд", "сильный дождь", trust=0)
+    strained = _scene_options_for_context("таверна «Пинта»", "ясно", trust=-3)
+    trusted = _scene_options_for_context("таверна «Пинта»", "ясно", trust=4)
+
+    assert shelter not in clear
+    assert shelter in rain
+    assert any("торгового шума" in scene for scene in clear)
+    assert any("у стойки" in scene for scene in trusted)
+    assert friendly_help not in strained
+    assert friendly_chat not in strained
+    assert friendly_help in trusted
+
+
+def test_contextual_npc_scene_selection_is_deterministic(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from npc_life import _scene_for_npc
+
+    args = ("rem", 21)
+    context = {"location": "таверна «Пинта»", "weather": "ливень", "trust": 3}
+    first = _scene_for_npc(*args, **context)
+    second = _scene_for_npc(*args, **context)
+    assert first == second
+    from npc_life import _scene_options_for_context\n    assert first in _scene_options_for_context(**context)
+
 def test_stale_pending_npc_events_expire_but_recent_and_accepted_survive(tmp_path, monkeypatch):
     setup_db(tmp_path, monkeypatch)
     from storage import (
