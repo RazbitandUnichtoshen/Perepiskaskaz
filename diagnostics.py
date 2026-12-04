@@ -147,9 +147,9 @@ def _redact_conversation_text(value):
     return text
 
 
-def build_conversation_snapshot(records, max_records=400):
+def build_conversation_snapshot(records, max_records=10000)
     """Build a bounded JSONL transcript from messages covered by memory consent."""
-    selected = list(records)[-max(1, min(int(max_records), 400)):]
+    selected = list(records)[-max(1, min(int(max_records), 10000)):]
     lines = []
     for record in selected:
         role = "Сказ" if record.get("role") == "assistant" else _safe(record.get("speaker", "Собеседник"), 80)
