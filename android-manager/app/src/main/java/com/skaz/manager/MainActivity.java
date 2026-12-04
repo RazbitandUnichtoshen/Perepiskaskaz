@@ -145,6 +145,7 @@ public class MainActivity extends Activity {
 
         EditText field = new EditText(this);
         field.setSingleLine(true);
+        if (secret) field.setSaveEnabled(false);
         field.setTextColor(0xFFF0E6D2);
         field.setHintTextColor(0xFF8995A3);
         field.setHint(secret ? "Вставь значение — оно будет сохранено зашифрованным" : "openrouter/free");
