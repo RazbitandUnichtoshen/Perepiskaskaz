@@ -304,13 +304,20 @@ async def ask_ai(system,prompt,temperature=0.7,images=None):
     retry_delays=(2,5)
     failures=[]
     started=time.monotonic()
+    deadline=started+65
     async with aiohttp.ClientSession(timeout=timeout) as session:
         for model in models:
             payload["model"]=model
             model_done=False
             for attempt in range(len(retry_delays)+1):
+                remaining=deadline-time.monotonic()
+                if remaining<=1:
+                    failures.append("общий лимит ожидания 65 секунд исчерпан")
+                    model_done=True
+                    break
+                request_timeout=aiohttp.ClientTimeout(total=min(22,remaining),connect=min(8,remaining),sock_read=min(16,remaining))
                 try:
-                    async with session.post("https://openrouter.ai/api/v1/chat/completions",json=payload,headers=headers) as response:
+                    async with session.post("https://openrouter.ai/api/v1/chat/completions",json=payload,headers=headers,timeout=request_timeout) as response:
                         raw=await response.text()
                         try:
                             data=json.loads(raw) if raw else {}
