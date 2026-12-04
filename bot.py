@@ -15,6 +15,7 @@ from interworld_research import format_interworld_context, format_interworld_not
 from shop import is_shop_intent, process_purchase, format_shop_context, record_shop_visit
 from npc_life import format_npc_context, format_acquaintances, format_npc_profile, format_npc_meetings, accept_npc_meeting, decline_npc_meeting, NPCS
 from canon_history import record_canon_stories_from_reply
+from diagnostics import record_diagnostic, upload_diagnostics
 
 load_dotenv()
 TOKEN=os.getenv("TELEGRAM_BOT_TOKEN","").strip()
@@ -284,24 +285,29 @@ def build_openrouter_content(prompt, images=None):
 
 
 async def ask_ai(system,prompt,temperature=0.7,images=None):
-    """Call configured free OpenRouter models in order, retrying transient failures."""
+    """Call OpenRouter with bounded retries, useful diagnostics, and model failover."""
     if not API_KEY:
+        record_diagnostic("openrouter_missing_key", stage="configuration")
         raise RuntimeError("Не задан OPENROUTER_API_KEY")
     models=[]
     for candidate in [MODEL, *FALLBACK_MODELS]:
         if candidate and candidate not in models:
             models.append(candidate)
+    if not models:
+        raise RuntimeError("Не настроена ни одна модель OpenRouter")
     payload={"messages":[
         {"role":"system","content":system},
         {"role":"user","content":build_openrouter_content(prompt,images)}
     ],"temperature":temperature,"max_tokens":900}
     headers={"Authorization":f"Bearer {API_KEY}","Content-Type":"application/json","HTTP-Referer":"https://openrouter.ai/","X-Title":"Slomaniy Skaz Chronicle"}
-    timeout=aiohttp.ClientTimeout(total=90,connect=20)
-    retry_delays=(2,5,12)
+    timeout=aiohttp.ClientTimeout(total=38,connect=10,sock_read=28)
+    retry_delays=(2,5)
     failures=[]
+    started=time.monotonic()
     async with aiohttp.ClientSession(timeout=timeout) as session:
         for model in models:
             payload["model"]=model
+            model_done=False
             for attempt in range(len(retry_delays)+1):
                 try:
                     async with session.post("https://openrouter.ai/api/v1/chat/completions",json=payload,headers=headers) as response:
@@ -311,34 +317,64 @@ async def ask_ai(system,prompt,temperature=0.7,images=None):
                         except ValueError:
                             data={}
                         if response.status==429 or response.status>=500:
+                            retry_after=response.headers.get("Retry-After")
                             if attempt<len(retry_delays):
-                                retry_after=response.headers.get("Retry-After")
-                                try: delay=min(30,max(1,float(retry_after))) if retry_after else retry_delays[attempt]
-                                except ValueError: delay=retry_delays[attempt]
-                                log.warning("OpenRouter temporary HTTP %s; retry %s",response.status,attempt+1)
+                                try: delay=min(20,max(1,float(retry_after))) if retry_after else retry_delays[attempt]
+                                except (TypeError,ValueError): delay=retry_delays[attempt]
+                                record_diagnostic("openrouter_retry",model=model,http_status=response.status,attempt=attempt+1,retry_after=delay)
+                                log.warning("OpenRouter temporary HTTP %s for %s; retrying",response.status,model)
                                 await asyncio.sleep(delay)
                                 continue
                         if response.status>=400:
-                            failures.append(f"{model}: HTTP {response.status}")
-                            log.warning("Configured OpenRouter model unavailable (HTTP %s); trying next free model",response.status)
+                            error=data.get("error",{}) if isinstance(data,dict) else {}
+                            code=error.get("code") if isinstance(error,dict) else ""
+                            message=error.get("message") if isinstance(error,dict) else ""
+                            record_diagnostic("openrouter_http_error",model=model,http_status=response.status,provider_code=code,provider_message=message,attempt=attempt+1)
+                            failures.append(f"{model}: HTTP {response.status}"+(f" ({_safe_provider_code(code)})" if code else ""))
+                            log.warning("OpenRouter rejected model %s with HTTP %s",model,response.status)
+                            # Authentication/configuration failures affect every model.
+                            if response.status in (401,403):
+                                model_done=True
+                                break
+                            model_done=True
                             break
                         try:
                             answer=data["choices"][0]["message"]["content"]
                         except (KeyError,IndexError,TypeError):
+                            record_diagnostic("openrouter_invalid_response",model=model,http_status=response.status,attempt=attempt+1)
                             failures.append(f"{model}: unexpected response")
+                            model_done=True
                             break
                         if not isinstance(answer,str) or not answer.strip():
+                            record_diagnostic("openrouter_empty_response",model=model,http_status=response.status,attempt=attempt+1)
                             failures.append(f"{model}: empty response")
+                            model_done=True
                             break
-                        log.info("Skaz response generated by configured OpenRouter model: %s",model)
+                        elapsed=int((time.monotonic()-started)*1000)
+                        record_diagnostic("openrouter_success",model=model,elapsed_ms=elapsed,fallback_count=models.index(model))
+                        log.info("AI response generated by %s in %sms",model,elapsed)
                         return answer.strip()
-                except (aiohttp.ClientError, asyncio.TimeoutError):
+                except (aiohttp.ClientError, asyncio.TimeoutError) as error:
+                    record_diagnostic("openrouter_network_error",model=model,attempt=attempt+1,exception_type=type(error).__name__)
                     if attempt>=len(retry_delays):
-                        failures.append(f"{model}: network/timeout")
+                        failures.append(f"{model}: {type(error).__name__}")
+                        model_done=True
                         break
-                    log.warning("OpenRouter network/timeout error; retry %s",attempt+1)
-                    await asyncio.sleep(retry_delays[attempt])
-    raise RuntimeError("Не удалось получить ответ ни от одной бесплатной модели OpenRouter. " + "; ".join(failures))
+                    delay=retry_delays[attempt]
+                    log.warning("OpenRouter network/timeout error for %s; retrying",model)
+                    await asyncio.sleep(delay)
+            if model_done:
+                continue
+    elapsed=int((time.monotonic()-started)*1000)
+    record_diagnostic("openrouter_all_models_failed",elapsed_ms=elapsed,fallback_count=len(models))
+    raise RuntimeError("Не удалось получить ответ от OpenRouter: " + "; ".join(failures))
+
+
+def _safe_provider_code(value):
+    if isinstance(value,dict):
+        value=value.get("code","")
+    return re.sub(r"[^a-zA-Z0-9_.-]","",str(value or ""))[:50]
+
 
 
 def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentioned=True, seed=None):
@@ -971,7 +1007,18 @@ async def on_message(update,context):
         session["lines"]=session["lines"][-18:]
         if proactive:
             proactive_last_spoke[chat.id]=now
-        await respond(update,context)
+        try:
+            await respond(update,context)
+        except Exception as error:
+            log.exception("Unhandled message processing failure")
+            record_diagnostic("message_handler_failure",exception_type=type(error).__name__,stage="telegram_update")
+            token=os.getenv("SKAZ_GITHUB_TOKEN","")
+            if token:
+                asyncio.create_task(upload_diagnostics(token))
+            try:
+                await msg.reply_text("Прости, связь сейчас споткнулась. Я уже пытаюсь восстановить её — попробуй написать ещё раз через минуту.")
+            except Exception:
+                log.exception("Could not send message-handler fallback")
     else:
         dialogue_sessions.pop(session_key,None)
 
@@ -1627,9 +1674,26 @@ def write_runtime_status(message):
         log.exception("Cannot write Android runtime status")
 
 
+async def diagnostics_upload_loop(app):
+    """Send only redacted operational events to the private repository."""
+    token=os.getenv("SKAZ_GITHUB_TOKEN","").strip()
+    if not token:
+        log.info("GitHub diagnostics sync is disabled; local autosave remains active")
+        return
+    while True:
+        try:
+            uploaded=await upload_diagnostics(token)
+            if uploaded:
+                log.info("Private GitHub diagnostics sync completed")
+        except Exception:
+            log.exception("Unexpected diagnostics sync failure")
+        await asyncio.sleep(900)
+
+
 async def start_background_loops(app):
     # post_init runs only after Telegram bot initialization succeeds.
     write_runtime_status("Сказ подключился к Telegram и готов к работе.")
+    app.create_task(diagnostics_upload_loop(app), name="skaz-diagnostics-upload")
     app.create_task(private_initiative_loop(app), name="skaz-private-initiative")
     app.create_task(group_initiative_loop(app), name="skaz-group-initiative")
     app.create_task(living_world_loop(app), name="skaz-living-world")
@@ -1646,6 +1710,14 @@ def main():
         app.add_handler(CommandHandler(name,fn))
     app.add_handler(CallbackQueryHandler(life_choice_callback, pattern=r"^life_choice:\d+:[12]$"))
     app.add_handler(MessageHandler(build_message_filter(),on_message))
+    async def telegram_error_handler(update, context):
+        error=context.error
+        log.error("Telegram application handler error",exc_info=(type(error),error,error.__traceback__))
+        record_diagnostic("telegram_application_error",exception_type=type(error).__name__,stage="application_handler")
+        token=os.getenv("SKAZ_GITHUB_TOKEN","").strip()
+        if token:
+            asyncio.create_task(upload_diagnostics(token))
+    app.add_error_handler(telegram_error_handler)
     # Keep the bot alive through temporary Telegram/VPN/mobile-network outages.
     # Negative bootstrap_retries means retry startup instead of exiting on the first
     # failed getUpdates request.
