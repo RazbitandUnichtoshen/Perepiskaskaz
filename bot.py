@@ -54,6 +54,7 @@ logging.basicConfig(level=logging.INFO)
 # One shared gate for the account-wide OpenRouter free-model quota and AI queue.
 free_model_quota = FreeModelQuota()
 _AI_REQUEST_LOCK = asyncio.Lock()
+_daily_quota_notice_sent = set()
 
 
 class OpenRouterDailyFreeLimit(RuntimeError):
@@ -299,6 +300,8 @@ def build_openrouter_content(prompt, images=None):
 
 async def ask_ai(system, prompt, temperature=0.7, images=None, background=False):
     """Serialize AI calls; never let background memory work crowd out replies."""
+    if not free_model_quota.is_blocked():
+        _daily_quota_notice_sent.clear()
     if background and _AI_REQUEST_LOCK.locked():
         record_diagnostic("openrouter_background_deferred", stage="busy_queue")
         raise AIBackgroundDeferred("Фоновый анализ отложен: сейчас Сказ отвечает собеседнику")
@@ -1233,12 +1236,18 @@ async def respond(update,context):
     except Exception as error:
         log.exception("AI reply failed; using ordinary bot mode")
         record_diagnostic("ai_reply_fallback",exception_type=type(error).__name__,stage="response_generation")
-        write_runtime_status("Сказ подключен к Telegram, но сейчас не может получить ответ от ИИ. Проверь журнал диагностики.")
+        if isinstance(error, OpenRouterDailyFreeLimit):
+            write_runtime_status("Telegram работает. Дневной лимит бесплатных моделей исчерпан; ожидание обновления квоты.")
+        else:
+            write_runtime_status("Сказ подключен к Telegram, но сейчас не может получить ответ от ИИ. Проверь журнал диагностики.")
         github_token=os.getenv("SKAZ_GITHUB_TOKEN","").strip()
         if github_token:
             asyncio.create_task(upload_diagnostics(github_token))
-        if isinstance(error, OpenRouterDailyFreeLimit):
+        if isinstance(error, OpenRouterDailyFreeLimit) and chat_id not in _daily_quota_notice_sent:
+            _daily_quota_notice_sent.add(chat_id)
             answer="Похоже, амулет израсходовал весь дневной запас бесплатных связей между мирами. Я здесь, но голос из-за Завесы пока не проходит. Попробуй обратиться ко мне после обновления запаса."
+        elif isinstance(error, OpenRouterDailyFreeLimit):
+            answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None))
         elif re.search(r"(?iu)\b(умер|умерла|погиб|погибла|убил|убили|страж|ворот|китан|сквозник|изнанк|оборот|топях|гарт|рик|мара|персонаж|артефакт|канон|книг|глав[аеуы])\b", content):
             answer="Не хочу сочинять о том, чего не помню. Сейчас не получается свериться с записями мира — спроси меня об этом чуть позже, когда смогу проверить."
         else:
@@ -1707,6 +1716,8 @@ async def private_initiative_loop(app):
                 mark_private_proactive_sent(contact["chat_id"],created)
                 save_skaz_diary(contact["chat_id"],answer,created,user_id=contact["chat_id"])
                 schedule_chat_archive_sync(contact["chat_id"], contact["chat_id"])
+            except (AIBackgroundDeferred, OpenRouterDailyFreeLimit) as error:
+                log.info("Private initiative deferred: %s", type(error).__name__)
             except Exception:
                 log.exception("Private proactive message failed for chat %s",contact["chat_id"])
 
@@ -1761,12 +1772,14 @@ async def group_initiative_loop(app):
                     f"НЕПРЕРЫВНАЯ ЛЕТОПИСЬ:\n{living.get('life_ledger_context', '')}\n"
                     f"МЕСТО И ОБСТАНОВКА:\n{format_world_context(snapshot)}"
                 )
-                answer = (await ask_ai(build_skaz_system_prompt(), prompt)).strip()
+                answer = (await ask_ai(build_skaz_system_prompt(), prompt, background=True)).strip()
                 if not answer:
                     continue
                 for part in split_telegram_message(answer):
                     await app.bot.send_message(chat_id=chat_id, text=part)
                 mark_group_proactive_sent(chat_id, now.isoformat(), answer)
+            except (AIBackgroundDeferred, OpenRouterDailyFreeLimit) as error:
+                log.info("Group initiative deferred: %s", type(error).__name__)
             except Exception:
                 log.exception("Group initiative failed for chat %s", chat_id)
 
