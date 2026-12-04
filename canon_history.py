@@ -102,30 +102,44 @@ def record_canon_stories_from_reply(reply,day_index,created_at):
     return result
 
 CANON_SCENE_ANCHORS = {
-    # These are deliberately narrow: both characters have a source-backed
-    # connection to the Pinta, not an invented daily route or random spawn.
+    # Only explicit, source-backed home/work locations are eligible.
     "pinta_hozka": {
-        "chance": 28, "cooldown": 12,
+        "location": "таверна «Пинта»", "chance": 28, "cooldown": 12,
         "basis": "Карточка хозяйки: она ведёт таверну «Пинта» и живёт над ней.",
         "scene": "Хозяйка может быть занята обычной работой за стойкой. Допустима короткая бытовая сцена: обменяться парой слов, попросить еды или услышать её сухое замечание.",
         "limits": "Не придумывай ей имя, семью, прошлое или новые тайны. Не смешивай её с трактирщиком обрамления; их тождество не установлено.",
     },
     "zaplatka": {
-        "chance": 14, "cooldown": 18,
+        "location": "таверна «Пинта»", "chance": 14, "cooldown": 18,
         "basis": "Карточка Заплатки говорит, что она выбрала «Пинту» домом; материалы арки «Лампы Китана» подтверждают, что она ходит между лавкой и «Пинтой».",
         "scene": "Возможен короткий разговор или наблюдение за Заплаткой в её привычном месте. Не делай её обязательной спутницей Сказа.",
         "limits": "Она чёрно-рыжая говорящая кошка, свидетельница; не путай её с другими кошками и не присваивай ей события Китана. Не раскрывай неизвестное происхождение и не придумывай её тайные знания.",
+    },
+    "anya_yana": {
+        "location": "Малая Скобяная", "chance": 10, "cooldown": 24,
+        "basis": "Карточка Ани/Яны указывает, что Дом «Звонкое» и её дело находятся на Малой Скобяной в Кагалоте.",
+        "scene": "Возможен короткий деловой или бытовой разговор у Дома «Звонкое»; не превращай встречу в обязательный сюжетный поворот.",
+        "limits": "Аня и Яна — две стороны одного человека. Не решай заранее, какая сторона активна: это зависит от того, как произнесено её имя. Не придумывай романтическую историю, прошлую близость или тайные договорённости со Сказом.",
+    },
+    "bren": {
+        "location": "Квартал Охотников", "chance": 12, "cooldown": 20,
+        "basis": "Карточка Брена прямо указывает его жильё в Квартале Охотников, Кагалот.",
+        "scene": "Возможен короткий разговор у двора гильдии или казармы, если это естественно для текущего дела Сказа.",
+        "limits": "Брен — молчаливый, жёсткий охотник. Не приписывай Сказу наставничество Брена, его отношения с Китаном или события книжных глав.",
     },
 }
 
 
 def format_canon_scene_opportunity(snapshot, day_index=None):
     """Offer one rare, source-anchored possibility; it is not a recorded encounter."""
-    if not isinstance(snapshot, dict) or snapshot.get("location") != "таверна «Пинта»":
+    if not isinstance(snapshot, dict):
         return ""
+    location = snapshot.get("location")
     day = int(snapshot.get("day_index", 0) if day_index is None else day_index)
     candidates = []
     for character_id, anchor in CANON_SCENE_ANCHORS.items():
+        if anchor["location"] != location:
+            continue
         previous = get_skaz_canon_stories(day_index=day, limit=1, character_id=character_id)
         if previous and day - int(previous[0]["day_index"]) < anchor["cooldown"]:
             continue

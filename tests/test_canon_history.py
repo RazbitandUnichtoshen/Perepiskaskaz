@@ -35,6 +35,20 @@ def test_canon_scene_opportunity_is_rare_anchored_and_not_an_event(tmp_path,monk
     assert all("НЕ свершившийся факт" in item for item in found if item)
     assert format_canon_scene_opportunity({"day_index": 7, "location": "таверна «Пинта»"}) == format_canon_scene_opportunity({"day_index": 7, "location": "таверна «Пинта»"})
 
+def test_canon_scene_opportunities_use_only_each_characters_confirmed_place(tmp_path,monkeypatch):
+    setup_db(tmp_path,monkeypatch)
+    places = {
+        "Малая Скобяная": "Аня-Яна",
+        "Квартал Охотников": "Брен",
+    }
+    for location, expected_name in places.items():
+        opportunities = [
+            format_canon_scene_opportunity({"day_index":day,"location":location})
+            for day in range(150)
+        ]
+        assert any(expected_name in item for item in opportunities)
+        assert all(not item or expected_name in item for item in opportunities)
+
 def test_canon_scene_opportunity_respects_recent_character_history(tmp_path,monkeypatch):
     setup_db(tmp_path,monkeypatch)
     record_skaz_canon_story("pinta_hozka",5,"conversation","Разговор","Я поговорил с хозяйкой Пинты у стойки.","day-5")
