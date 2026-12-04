@@ -10,3 +10,9 @@ __pycache__/
 result.json
 telegram-export/
 exports/
+
+# Android signing material and local secret bundles
+*.jks
+*.keystore
+*.p12
+GITHUB_SECRETS.txt
