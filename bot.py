@@ -41,7 +41,7 @@ PROACTIVE_REPLY_COOLDOWN_SECONDS=600
 PRIVATE_PROACTIVE_CHECK_SECONDS=2*3600
 PRIVATE_PROACTIVE_MIN_IDLE_SECONDS=6*3600
 PRIVATE_PROACTIVE_MIN_GAP_SECONDS=18*3600
-LORE_DIR=Path(__file__).with_name("lore")
+LORE_DIR=Path(os.getenv("SKAZ_LORE_DIR", str(Path(__file__).with_name("lore"))))
 log=logging.getLogger("chronicle")
 logging.basicConfig(level=logging.INFO)
 # Telegram Bot API URLs contain the bot token; suppress request logs to avoid leaking it.
