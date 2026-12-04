@@ -355,7 +355,7 @@ async def ask_ai(system, prompt, temperature=0.7, images=None, background=False)
             return await _ask_ai_locked(system, prompt, temperature, images, deadline_seconds=10 if background else 32)
         except Exception as error:
             if not background and not images:
-                local_answer = await asyncio.to_thread(_local_model_response, system, prompt)
+                local_answer = await _local_model_response_async(system, prompt)
                 if local_answer:
                     record_diagnostic("local_model_fallback", reason=type(error).__name__)
                     return local_answer
