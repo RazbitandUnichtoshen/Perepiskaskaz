@@ -651,3 +651,21 @@ def test_life_ledger_context_contains_only_saved_facts(tmp_path, monkeypatch):
     assert "Сказ провёл день у Соляного ряда" in context
     assert "Обменялся новостями с Тирсой" in context
     assert "не добавляй" in context.lower()
+
+
+
+def test_life_ledger_backfills_existing_adventures_and_encounters(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import record_skaz_npc_encounter
+    from living_world import backfill_life_ledger, format_life_ledger_context
+
+    event = daily_adventure(2)
+    record_skaz_npc_encounter(
+        2, "rem", "Рем", "Нижний край",
+        "Обсудили старые переплёты", "2026-12-04T10:00:00Z"
+    )
+    backfill_life_ledger(2)
+    context = format_life_ledger_context(day_index=2)
+    assert event["summary"] in context
+    assert "Рем" in context
+    assert "Обсудили старые переплёты" in context

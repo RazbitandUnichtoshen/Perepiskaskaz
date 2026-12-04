@@ -4,12 +4,14 @@ from datetime import datetime, timedelta, timezone
 from adventures import daily_adventure
 from npc_life import daily_npc_life, npc_life_snapshot, format_acquaintances, format_npc_day_report
 from storage import (get_skaz_adventure, get_skaz_world_state, save_skaz_world_state,
-                     save_skaz_life_ledger, get_skaz_life_ledger)
+                     save_skaz_life_ledger, get_skaz_life_ledger, get_skaz_npc_encounter)
 from world import location_id_for_day, next_location_id, world_snapshot, world_snapshot_for_day
 from skaz_projects import advance_skaz_projects, ensure_skaz_projects, get_skaz_projects, get_skaz_project_log, format_projects_context, maybe_create_skaz_life_choice
 from npc_goals import advance_npc_goals, get_known_npc_goals, format_known_npc_goals
-from canon_history import format_skaz_canon_history_context, format_canon_scene_opportunity
-from interworld_research import ensure_interworld_notebook, advance_interworld_research, format_interworld_context
+from canon_history import (format_skaz_canon_history_context, format_canon_scene_opportunity,
+                           get_skaz_canon_stories)
+from interworld_research import (ensure_interworld_notebook, advance_interworld_research,
+                                  format_interworld_context, get_interworld_notebook)
 
 
 def _utc(value):
@@ -86,6 +88,7 @@ def advance_living_world(now=None):
         adventure = daily_adventure(target_day, snapshot=current)
     npc_state = npc_life_snapshot(current)
     npc_state['known_goals'] = get_known_npc_goals()
+    backfill_life_ledger(target_day)
     return {
         "snapshot": current,
         "adventure": adventure,
@@ -98,6 +101,46 @@ def advance_living_world(now=None):
         "life_ledger_context": format_life_ledger_context(target_day),
         "advanced_days": advanced,
     }
+
+
+def backfill_life_ledger(day_index, days=30):
+    """Rebuild recent daily ledger rows from already persisted, factual life records."""
+    target = int(day_index)
+    first = max(0, target - max(1, min(int(days), 60)) + 1)
+    existing = {
+        row["day_index"] for row in get_skaz_life_ledger(day_index=target, limit=60)
+    }
+    project_log = get_skaz_project_log(limit=100)
+    research_entries = get_interworld_notebook()
+    for day in range(first, target + 1):
+        if day in existing:
+            continue
+        adventure = get_skaz_adventure(day)
+        if not adventure:
+            continue
+        entries = [{"kind": "daily", "summary": adventure["summary"]}]
+        encounter = get_skaz_npc_encounter(day)
+        if encounter:
+            entries.append({"kind": "meeting", "summary": (
+                f"Встретил {encounter['npc_name']} в «{encounter['location']}»: {encounter['scene']}"
+            )})
+        for event in project_log:
+            if int(event.get("day_index", -1)) == day:
+                entries.append({"kind": "project", "summary": (
+                    f"{event.get('project_slug', 'Долгое дело')}: {event['description']}"
+                )})
+        for event in research_entries:
+            if int(event.get("day_index", -1)) == day:
+                entries.append({"kind": "research", "summary": (
+                    f"{event['title']}: {event['finding']}"
+                )})
+        for event in get_skaz_canon_stories(day_index=day, limit=100):
+            if int(event.get("day_index", -1)) == day:
+                entries.append({"kind": "canon_character", "summary": (
+                    f"Личный эпизод с {event['character_name']}: {event['summary']}"
+                )})
+        save_skaz_life_ledger(day, entries, adventure.get("created_at", ""))
+        existing.add(day)
 
 
 def format_life_ledger_context(day_index=None, limit=8):
