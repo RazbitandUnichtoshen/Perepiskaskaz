@@ -22,6 +22,11 @@ class OfflineCoreTests(unittest.TestCase):
         answer = respond("Посоветуй, что делать: мы поссорились, и меня сильно обидели.")
         self.assertIn("сгоряча", answer)
 
+    def test_emotional_support_is_kind_and_practical(self):
+        answer = respond("Мне тревожно и страшно, не могу успокоиться.")
+        self.assertIn("Понимаю", answer)
+        self.assertIn("написать", answer)
+
     def test_uncertain_question_falls_through(self):
         self.assertIsNone(respond("Кто такой Китан и что с ним случилось?"))
 
