@@ -326,6 +326,11 @@ async def ask_ai(system, prompt, temperature=0.7, images=None, background=False)
         await asyncio.wait_for(_AI_REQUEST_LOCK.acquire(), timeout=13)
     except asyncio.TimeoutError as error:
         record_diagnostic("openrouter_queue_timeout", elapsed_ms=int((time.monotonic()-wait_started)*1000), stage="user_queue")
+        if not background and not images:
+            local_answer = await asyncio.to_thread(_local_model_response, system, prompt)
+            if local_answer:
+                record_diagnostic("local_model_fallback", reason="openrouter_queue_timeout")
+                return local_answer
         raise RuntimeError("Очередь связи с ИИ занята. Попробуй ещё раз через несколько секунд.") from error
     try:
         try:
