@@ -77,8 +77,14 @@ object LocalModelRuntime {
             thinkingConfig = ThinkingConfig(enableThinking = false, thinkingTokenBudget = 0),
             maxOutputToken = 512,
         )
-        active.createConversation(config).use { conversation ->
-            return conversation.sendMessage(userPrompt).text.orEmpty().trim()
+        try {
+            active.createConversation(config).use { conversation ->
+                return conversation.sendMessage(userPrompt).text.orEmpty().trim()
+            }
+        } catch (error: Throwable) {
+            closeEngine()
+            activeBackend = "failed"
+            throw error
         }
     }
 
