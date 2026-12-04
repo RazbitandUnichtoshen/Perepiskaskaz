@@ -200,6 +200,8 @@ def test_skaz_system_prompt_loads_dedicated_natural_voice_guide():
     assert "Чередуй короткие и средние предложения" in prompt
     assert "Не заканчивай каждый ответ вопросом" in prompt
     assert "Основной язык — естественный современный русский" in prompt
+    assert "Не обращайся к собеседнику именами книжных персонажей" in prompt
+    assert "Проверь согласование слов, падежи и завершённость предложений" in prompt
 
 
 def test_system_prompt_encourages_original_but_clear_expressions():
