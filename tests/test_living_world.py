@@ -877,3 +877,20 @@ def test_npc_goal_completion_is_hidden_until_a_later_meeting(tmp_path, monkeypat
     known = npc_goals.get_known_npc_goals()
     assert {row["status"] for row in known} == {"completed"}
     assert max(row["progress"] for row in known) == 4
+
+
+def test_npc_encounter_scene_avoids_recent_repeats_deterministically(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import record_skaz_npc_encounter
+    from npc_life import SCENES, _scene_for_npc
+
+    repeated_scene = SCENES[0]
+    for day in (1, 2, 3):
+        record_skaz_npc_encounter(
+            day, "rem", "Рем", "Нижний край", repeated_scene, f"day-{day}"
+        )
+
+    selected = _scene_for_npc("rem", 4)
+    assert selected not in {repeated_scene}
+    assert selected in SCENES
+    assert _scene_for_npc("rem", 4) == selected
