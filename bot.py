@@ -1383,6 +1383,7 @@ def main():
     # failed getUpdates request.
     app.run_polling(
         allowed_updates=Update.ALL_TYPES,
+        stop_signals=None,
         bootstrap_retries=-1,
         timeout=30,
         read_timeout=30,
