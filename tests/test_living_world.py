@@ -632,3 +632,22 @@ def test_life_choices_are_rare_persistent_and_change_future_project_priority(tmp
         9, {"kind": "ordinary"}, {"location": "Соляной ряд"}, "day-9"
     )
     assert progress and progress[0]["project_slug"] == selected["selected_option"]["focus_project"]
+
+
+
+def test_life_ledger_context_contains_only_saved_facts(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import save_skaz_life_ledger
+    from living_world import format_life_ledger_context
+
+    save_skaz_life_ledger(
+        2,
+        [{"kind": "daily", "summary": "Сказ провёл день у Соляного ряда"},
+         {"kind": "meeting", "summary": "Обменялся новостями с Тирсой"}],
+        "2026-12-04T10:00:00Z",
+    )
+    context = format_life_ledger_context(day_index=2)
+    assert "День 3" in context
+    assert "Сказ провёл день у Соляного ряда" in context
+    assert "Обменялся новостями с Тирсой" in context
+    assert "не добавляй" in context.lower()

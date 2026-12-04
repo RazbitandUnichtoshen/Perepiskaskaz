@@ -1,5 +1,6 @@
 import os
 import sqlite3
+import json
 from pathlib import Path
 
 DB = Path(os.getenv("SKAZ_DATA_DIR", str(Path(__file__).parent))) / "group_chronicle.db"
@@ -37,6 +38,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS skaz_diary(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,user_id INTEGER,reply TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_world_state(state_key TEXT PRIMARY KEY,state_json TEXT NOT NULL,updated_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_adventures(day_index INTEGER PRIMARY KEY,event_json TEXT NOT NULL,created_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS skaz_life_ledger(day_index INTEGER PRIMARY KEY,entries_json TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_life_choices(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             day_index INTEGER NOT NULL UNIQUE,
@@ -518,6 +520,50 @@ def forget_user_data(chat, user):
         # messages do not survive solely inside a derived summary.
         c.execute("UPDATE messages SET analysed=0 WHERE chat_id=?", (chat,))
         return count
+
+
+def save_skaz_life_ledger(day_index, entries, created_at):
+    """Persist one immutable daily record of Skaz's own verified life events."""
+    day = int(day_index)
+    if day < 0:
+        raise ValueError("day_index must be non-negative")
+    clean = []
+    for item in list(entries or [])[:20]:
+        if not isinstance(item, dict):
+            continue
+        kind = str(item.get("kind") or "event")[:40]
+        summary = " ".join(str(item.get("summary") or "").split())[:700]
+        if summary:
+            clean.append({"kind": kind, "summary": summary})
+    payload = json.dumps(clean, ensure_ascii=False, separators=(",", ":"))
+    with connect() as c:
+        c.execute(
+            "INSERT OR IGNORE INTO skaz_life_ledger(day_index,entries_json,created_at) VALUES(?,?,?)",
+            (day, payload, str(created_at)),
+        )
+        row = c.execute(
+            "SELECT day_index,entries_json,created_at FROM skaz_life_ledger WHERE day_index=?",
+            (day,),
+        ).fetchone()
+    return {"day_index": row["day_index"], "entries": json.loads(row["entries_json"]),
+            "created_at": row["created_at"]} if row else None
+
+
+def get_skaz_life_ledger(day_index=None, limit=12):
+    query = "SELECT day_index,entries_json,created_at FROM skaz_life_ledger"
+    args = []
+    if day_index is not None:
+        query += " WHERE day_index<=?"
+        args.append(int(day_index))
+    query += " ORDER BY day_index DESC LIMIT ?"
+    args.append(max(1, min(int(limit), 60)))
+    with connect() as c:
+        rows = c.execute(query, args).fetchall()
+    return [
+        {"day_index": row["day_index"], "entries": json.loads(row["entries_json"]),
+         "created_at": row["created_at"]}
+        for row in reversed(rows)
+    ]
 
 
 def save_skaz_diary(chat, reply, created_at, limit=None, user_id=None):

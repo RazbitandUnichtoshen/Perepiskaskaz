@@ -329,3 +329,27 @@ def test_skaz_diary_user_id_migration_preserves_existing_replies(tmp_path, monke
     assert "user_id" in columns
     assert old_reply["reply"] == "Старый ответ"
     assert old_reply["user_id"] is None
+
+
+
+def test_skaz_life_ledger_is_immutable_and_chronological(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "life_ledger.db")
+    storage.init_db()
+    first = storage.save_skaz_life_ledger(
+        3,
+        [{"kind": "daily", "summary": "Сказ переждал дождь у старого моста"},
+         {"kind": "meeting", "summary": "Поговорил с Ремом"}],
+        "2026-12-04T10:00:00Z",
+    )
+    repeated = storage.save_skaz_life_ledger(
+        3, [{"kind": "daily", "summary": "Эту запись нельзя переписывать"}],
+        "2026-12-04T11:00:00Z",
+    )
+    storage.save_skaz_life_ledger(
+        4, [{"kind": "project", "summary": "Починил застёжку дорожной сумки"}],
+        "2026-12-05T10:00:00Z",
+    )
+    rows = storage.get_skaz_life_ledger(limit=5)
+    assert first == repeated
+    assert [row["day_index"] for row in rows] == [3, 4]
+    assert rows[0]["entries"][0]["summary"] == "Сказ переждал дождь у старого моста"

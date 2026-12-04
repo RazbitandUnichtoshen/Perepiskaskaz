@@ -3,7 +3,8 @@ from datetime import datetime, timedelta, timezone
 
 from adventures import daily_adventure
 from npc_life import daily_npc_life, npc_life_snapshot, format_acquaintances, format_npc_day_report
-from storage import get_skaz_adventure, get_skaz_world_state, save_skaz_world_state
+from storage import (get_skaz_adventure, get_skaz_world_state, save_skaz_world_state,
+                     save_skaz_life_ledger, get_skaz_life_ledger)
 from world import location_id_for_day, next_location_id, world_snapshot, world_snapshot_for_day
 from skaz_projects import advance_skaz_projects, ensure_skaz_projects, get_skaz_projects, get_skaz_project_log, format_projects_context, maybe_create_skaz_life_choice
 from npc_goals import advance_npc_goals, get_known_npc_goals, format_known_npc_goals
@@ -46,9 +47,33 @@ def advance_living_world(now=None):
             daily_event = daily_adventure(day, now=event_time, snapshot=daily_snapshot)
             npc_result = daily_npc_life(daily_snapshot, event_time.isoformat(), daily_event)
             advance_npc_goals(day, daily_event, npc_result.get('encounter'), event_time.isoformat())
-            advance_skaz_projects(day, get_skaz_adventure(day), daily_snapshot, event_time.isoformat())
-            advance_interworld_research(day, daily_snapshot, daily_event, event_time.isoformat())
+            project_events = advance_skaz_projects(day, get_skaz_adventure(day), daily_snapshot, event_time.isoformat())
+            research_event = advance_interworld_research(day, daily_snapshot, daily_event, event_time.isoformat())
             maybe_create_skaz_life_choice(day, daily_event, daily_snapshot, event_time.isoformat())
+            ledger_entries = [{"kind": "daily", "summary": daily_event["summary"]}]
+            encounter = npc_result.get("encounter")
+            if encounter:
+                ledger_entries.append({"kind": "meeting", "summary": (
+                    f"Встретил {encounter['npc_name']} в «{encounter['location']}»: {encounter['scene']}"
+                )})
+            for outcome in npc_result.get("meeting_outcomes", []):
+                if outcome.get("status") == "met":
+                    ledger_entries.append({"kind": "meeting", "summary": (
+                        f"Состоялась назначенная встреча с {outcome['npc_name']} в «{outcome['location']}»"
+                    )})
+                else:
+                    ledger_entries.append({"kind": "missed_meeting", "summary": (
+                        f"{outcome['npc_name']} ждал Сказа в «{outcome['location']}», но встреча сорвалась"
+                    )})
+            for event in project_events or []:
+                ledger_entries.append({"kind": "project", "summary": (
+                    f"{event['title']}: {event['description']}"
+                )})
+            if research_event:
+                ledger_entries.append({"kind": "research", "summary": (
+                    f"{research_event['title']}: {research_event['finding']}"
+                )})
+            save_skaz_life_ledger(day, ledger_entries, event_time.isoformat())
             state = get_skaz_world_state() or state
             state["life_tick_day"] = day
             state["life_tick_at"] = now.isoformat()
@@ -70,8 +95,27 @@ def advance_living_world(now=None):
         "interworld_context": format_interworld_context(),
         "canon_history_context": format_skaz_canon_history_context(target_day),
         "canon_scene_opportunity": format_canon_scene_opportunity(current, target_day),
+        "life_ledger_context": format_life_ledger_context(target_day),
         "advanced_days": advanced,
     }
+
+
+def format_life_ledger_context(day_index=None, limit=8):
+    """Give the model a concise, chronological record of lived events, not guesses."""
+    rows = get_skaz_life_ledger(day_index=day_index, limit=limit)
+    if not rows:
+        return "ОБЩАЯ ЛЕТОПИСЬ ЖИЗНИ СКАЗА: пока нет записей."
+    lines = ["ОБЩАЯ ЛЕТОПИСЬ ЖИЗНИ СКАЗА (только сохранённые события, не книжный канон):"]
+    for row in rows:
+        lines.append(f"День {int(row['day_index']) + 1}:")
+        for entry in row.get("entries", []):
+            lines.append(f"- [{entry['kind']}] {entry['summary']}")
+    lines.append(
+        "Считай эти записи устойчивыми фактами прошлого. Не меняй их задним числом, "
+        "не добавляй к ним участников или подробности, которых в записи нет. "
+        "Тихий день тоже является частью истории."
+    )
+    return "\n".join(lines)
 
 
 def format_life_report(state=None):
@@ -98,6 +142,7 @@ def format_life_report(state=None):
     if known_goals:
         lines.append(known_goals)
     lines.append(format_projects_context(state.get('projects'), state.get('project_log')))
+    lines.append(format_life_ledger_context(day))
     canon_history = state.get("canon_history_context") or format_skaz_canon_history_context(day)
     if canon_history:
         lines.append(canon_history)
