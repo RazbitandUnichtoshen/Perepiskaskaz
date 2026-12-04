@@ -426,8 +426,9 @@ def test_fallback_avoids_recent_reply_from_current_user_memory(monkeypatch):
     assert calls == [(-100, 8, 42)]
 
 
-def test_fallback_uses_recent_session_replies_when_no_memory_is_available():
+def test_fallback_uses_recent_session_replies_when_no_memory_is_available(monkeypatch):
     import bot
+    monkeypatch.setattr(bot, "is_enabled", lambda chat_id: False)
 
     previous = "Слушаю тебя. Рассказывай дальше, не бросай историю на самом интересном месте."
     answer = bot.ordinary_fallback(
