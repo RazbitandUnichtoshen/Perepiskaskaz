@@ -20,6 +20,7 @@ def init_db():
         c.execute("PRAGMA synchronous=NORMAL")
         c.executescript("""
         CREATE TABLE IF NOT EXISTS settings(chat_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS memory_consents(chat_id INTEGER NOT NULL,user_id INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,updated_at TEXT NOT NULL,PRIMARY KEY(chat_id,user_id));
         CREATE TABLE IF NOT EXISTS private_contacts(chat_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1, last_user_at TEXT NOT NULL, last_sent_at TEXT);
         CREATE TABLE IF NOT EXISTS user_preferences(user_id INTEGER PRIMARY KEY, preferred_name TEXT NOT NULL, updated_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, user_id INTEGER NOT NULL, display_name TEXT NOT NULL, message TEXT NOT NULL, telegram_message_id INTEGER, created_at TEXT, analysed INTEGER NOT NULL DEFAULT 0);
@@ -82,6 +83,26 @@ def init_db():
             DB.chmod(0o600)
         except OSError:
             pass
+
+
+def set_memory_consent(chat, user, enabled, updated_at):
+    """Store explicit, per-person consent for durable message memory in one chat."""
+    with connect() as c:
+        c.execute(
+            "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at) VALUES(?,?,?,?) "
+            "ON CONFLICT(chat_id,user_id) DO UPDATE SET enabled=excluded.enabled,updated_at=excluded.updated_at",
+            (int(chat), int(user), int(bool(enabled)), str(updated_at)),
+        )
+
+
+def has_memory_consent(chat, user):
+    """Memory is opt-in; absence of a consent row always means disabled."""
+    with connect() as c:
+        row = c.execute(
+            "SELECT enabled FROM memory_consents WHERE chat_id=? AND user_id=?",
+            (int(chat), int(user)),
+        ).fetchone()
+    return bool(row and row["enabled"])
 
 
 def is_enabled(chat):
@@ -328,6 +349,7 @@ def forget_user_data(chat, user):
             (chat, user),
         ).fetchone()[0]
         c.execute("DELETE FROM messages WHERE chat_id=? AND user_id=?", (chat, user))
+        c.execute("DELETE FROM memory_consents WHERE chat_id=? AND user_id=?", (chat, user))
         # Other portraits may indirectly reference the member being forgotten.
         # Clear all portraits; they can be rebuilt from remaining messages.
         c.execute("DELETE FROM profiles WHERE chat_id=?", (chat,))
