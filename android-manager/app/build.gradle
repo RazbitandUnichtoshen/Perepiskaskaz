@@ -1,6 +1,7 @@
 plugins {
     id 'com.android.application'
     id 'com.chaquo.python'
+    id 'org.jetbrains.kotlin.android'
 }
 
 def stableKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
@@ -66,6 +67,7 @@ chaquopy {
 
 dependencies {
     implementation 'androidx.documentfile:documentfile:1.0.1'
+    implementation 'com.google.ai.edge.litertlm:litertlm-android:0.19.0'
 }
 
 tasks.register('copySkazPython', Copy) {
