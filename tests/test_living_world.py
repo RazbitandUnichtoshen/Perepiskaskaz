@@ -558,3 +558,40 @@ def test_canonical_mara_never_receives_a_bot_side_goal(tmp_path, monkeypatch):
     with storage.connect() as db:
         rows = db.execute("SELECT npc_id FROM skaz_npc_goals").fetchall()
     assert "mara" not in [row["npc_id"] for row in rows]
+
+
+def test_npc_context_carries_deeds_and_open_obligations_into_relationships(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import (
+        record_skaz_npc_encounter, record_skaz_npc_favor,
+        create_skaz_npc_event, create_skaz_npc_promise,
+        create_skaz_npc_debt, get_skaz_npc_relationships,
+        get_skaz_npc_promises, get_skaz_npc_debts,
+    )
+    from npc_life import format_npc_context
+
+    record_skaz_npc_encounter(1, "rem", "Рем", "Нижний край", "Познакомились", "day-1")
+    record_skaz_npc_favor("rem", "helped", "Сказ починил ставню переплётной", "favor-1")
+    event = create_skaz_npc_event(
+        "rem", "Рем", 2, "request", "Просьба Рема",
+        "Принести крепкую нить", "day-2"
+    )
+    promise = create_skaz_npc_promise(event["id"], "Принести крепкую нить", "promise-1")
+    debt = create_skaz_npc_debt("rem", "npc", "вернуть одолженную книгу", "debt-1")
+
+    context = format_npc_context({
+        "relationships": get_skaz_npc_relationships(),
+        "promises": get_skaz_npc_promises("open"),
+        "debts": get_skaz_npc_debts("open"),
+        "initiatives": [],
+        "meetings": [],
+        "meeting_outcomes": [],
+        "daily_routines": [],
+    })
+
+    assert "Сказ починил ставню переплётной" in context
+    assert "Незакрытое обещание Сказа" in context
+    assert promise["promise_text"] in context
+    assert "этот человек должен Сказу" in context
+    assert debt["description"] in context
+    assert "Не выдумывать возврат" in context
