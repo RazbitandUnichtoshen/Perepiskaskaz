@@ -197,14 +197,51 @@ def _pick(seed, label, size):
     return int.from_bytes(digest[:8], "big") % size
 
 
-def _scene_for_npc(npc_id, day_index):
-    """Choose a reproducible encounter scene without repeating the last three."""
+def _scene_options_for_context(location=None, weather=None, trust=0):
+    """Return only scenes supported by today's place, weather and relationship."""
+    options = list(SCENES)
+    weather_scene = "вместе переждали непогоду под одним навесом"
+    if weather is not None:
+        weather_text = str(weather).casefold()
+        bad_weather = any(word in weather_text for word in (
+            "дожд", "лив", "гроз", "снег", "метел", "ветер", "бур", "туман", "мороз",
+        ))
+        if not bad_weather and weather_scene in options:
+            options.remove(weather_scene)
+
+    if int(trust or 0) <= -2:
+        for scene in (
+            "помогли друг другу с небольшим делом",
+            "встретились мельком; разговор вышел коротким, но доброжелательным",
+        ):
+            if scene in options:
+                options.remove(scene)
+
+    place = str(location or "").casefold()
+    local_scene = None
+    if "таверн" in place or "пинт" in place:
+        local_scene = "обменялись новостями у стойки, пока в зале шумели посетители"
+    elif any(word in place for word in ("ряд", "рын", "скобян")):
+        local_scene = "перебросились словами среди торгового шума; разговор то и дело прерывали покупатели"
+    elif any(word in place for word in ("завод", "пристан", "берег", "мерев", "переправ")):
+        local_scene = "поговорили у воды, перекрикивая плеск у берега"
+    elif any(word in place for word in ("тракт", "брод", "ворот")):
+        local_scene = "коротко поговорили у дороги, пропуская гружёную телегу"
+    if local_scene:
+        options.append(local_scene)
+    return options or list(SCENES)
+
+
+def _scene_for_npc(npc_id, day_index, location=None, weather=None, trust=0):
+    """Choose a reproducible contextual scene without repeating the last three."""
+    options = _scene_options_for_context(location, weather, trust)
     recent = {
         item["scene"] for item in get_skaz_npc_history(npc_id, 3)
         if item.get("scene")
     }
-    options = [scene for scene in SCENES if scene not in recent] or list(SCENES)
-    return options[_pick(f"{npc_id}:{int(day_index)}", "scene", len(options))]
+    available = [scene for scene in options if scene not in recent] or options
+    seed = f"{npc_id}:{int(day_index)}:{location or ''}:{weather or ''}:{int(trust or 0)}"
+    return available[_pick(seed, "scene", len(available))]
 
 
 def available_npcs(snapshot, routines=None):
@@ -324,7 +361,15 @@ def daily_npc_life(snapshot, created_at=None, adventure=None):
     if available and _pick(day, "encounter-chance", 100) < encounter_chance:
         npc_id = available[_pick(day, "npc", len(available))]
         npc = NPCS[npc_id]
-        scene = _scene_for_npc(npc_id, day)
+        trust_by_npc = {
+            item["npc_id"]: int(item.get("trust", 0)) for item in relationships
+        }
+        scene = _scene_for_npc(
+            npc_id, day,
+            location=snapshot.get("location"),
+            weather=snapshot.get("weather"),
+            trust=trust_by_npc.get(npc_id, 0),
+        )
         record_skaz_npc_encounter(day, npc_id, npc["name"], snapshot["location"], scene, created)
         history = get_skaz_npc_history(npc_id, 1)
         encounter = history[-1] if history and history[-1]["day_index"] == day else None
