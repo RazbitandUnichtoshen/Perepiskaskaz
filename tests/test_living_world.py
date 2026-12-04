@@ -894,3 +894,32 @@ def test_npc_encounter_scene_avoids_recent_repeats_deterministically(tmp_path, m
     assert selected not in {repeated_scene}
     assert selected in SCENES
     assert _scene_for_npc("rem", 4) == selected
+
+
+def test_stale_pending_npc_events_expire_but_recent_and_accepted_survive(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import (
+        create_skaz_npc_event, create_skaz_npc_meeting,
+        get_skaz_npc_event,
+    )
+    from npc_life import daily_npc_life
+
+    stale = create_skaz_npc_event(
+        "rem", "Рем", 1, "message", "Старая записка", "Текст", "day-1"
+    )
+    recent = create_skaz_npc_event(
+        "tirsa", "Тирса", 8, "message", "Свежая записка", "Текст", "day-8"
+    )
+    meeting_event = create_skaz_npc_event(
+        "vel", "Вель", 2, "meeting", "Встреча", "Ждёт у складов", "day-2",
+        location="склады Нижнего края",
+    )
+    meeting = create_skaz_npc_meeting(meeting_event["id"], "accepted")
+    assert meeting and get_skaz_npc_event(meeting_event["id"])["status"] == "accepted"
+
+    # The normal world tick performs expiry; seven full days are allowed.
+    daily_npc_life({"day_index": 10, "location": "Соляной ряд"})
+
+    assert get_skaz_npc_event(stale["id"])["status"] == "dismissed"
+    assert get_skaz_npc_event(recent["id"])["status"] == "pending"
+    assert get_skaz_npc_event(meeting_event["id"])["status"] == "accepted"
