@@ -520,6 +520,18 @@ async def admin(update):
     m=await update.effective_chat.get_member(update.effective_user.id)
     return m.status in ("administrator","creator")
 
+async def archive_private_command(update, context):
+    """Persist private slash-commands too; command handlers run in the next group."""
+    chat=update.effective_chat
+    user=update.effective_user
+    msg=update.effective_message
+    if not chat or chat.type != "private" or not user or user.is_bot or not msg:
+        return
+    content=message_content(msg)
+    if content:
+        save_message(chat.id,user.id,display(user),content,msg.message_id,datetime.now(timezone.utc).isoformat())
+
+
 async def start(update,context):
     user=update.effective_user
     if update.effective_chat and update.effective_chat.type == "private" and user:
@@ -531,6 +543,8 @@ async def start(update,context):
     else:
         greeting="Я — Сказ. Живу в Кагалоте. Однажды стащил у Сквозника амулет, а он вдруг открыл мне окно в какой-то другой мир. Похоже, через него я могу с вами разговаривать. У меня тут своя жизнь, между прочим: дни идут, знакомые попадаются, дела случаются. /world — где я сейчас; /life — что творится в моей жизни; /plans — чем я занят надолго; /help — остальные команды. И да, если не хочешь, чтобы я писал первым, есть /quiet."
     await update.effective_message.reply_text(greeting)
+    if update.effective_chat and update.effective_chat.type == "private":
+        save_skaz_diary(update.effective_chat.id,greeting,datetime.now(timezone.utc).isoformat())
  
 async def quiet_cmd(update, context):
     if not update.effective_chat or update.effective_chat.type != "private":
@@ -1342,6 +1356,8 @@ def main():
     init_db()
     log.info("Loaded %s lore files",len(LORE_DOCS))
     app=Application.builder().token(TOKEN).post_init(start_background_loops).build()
+    # Capture private slash-commands before their command handlers process them.
+    app.add_handler(MessageHandler(filters.ChatType.PRIVATE & filters.COMMAND,archive_private_command),group=-1)
     for name,fn in [("start",start),("help",help_cmd),("choices",choices_cmd),("choose",choose_cmd),("quiet",quiet_cmd),("wake",wake_cmd),("name",name_cmd),("name_reset",name_reset_cmd),("world",world_cmd),("life",life_cmd),("plans",plans_cmd),("people",people_cmd),("people_done",people_done_cmd),("meetings",meetings_cmd),("meet_accept",meet_accept_cmd),("meet_decline",meet_decline_cmd),("promise",promise_accept_cmd),("promise_done",promise_done_cmd),("promise_break",promise_break_cmd),("favor",favor_cmd),("favor_return",favor_return_cmd),("debt",debt_cmd),("debt_from",debt_from_cmd),("debts",debts_cmd),("debt_paid",debt_paid_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
         app.add_handler(CommandHandler(name,fn))
     app.add_handler(CallbackQueryHandler(life_choice_callback, pattern=r"^life_choice:\d+:[12]$"))
