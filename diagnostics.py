@@ -152,10 +152,10 @@ def build_conversation_snapshot(records, max_records=400):
     selected = list(records)[-max(1, min(int(max_records), 400)):]
     lines = []
     for record in selected:
-        role = "Сказ" if record.get("role") == "assistant" else "Собеседник"
+        role = "Сказ" if record.get("role") == "assistant" else _safe(record.get("speaker", "Собеседник"), 80)
         item = {
             "time": _safe(record.get("time", ""), 48),
-            "role": role,
+            "role": role or "Собеседник",
             "text": _redact_conversation_text(record.get("text", ""))[:4000],
         }
         lines.append(json.dumps(item, ensure_ascii=False, separators=(",", ":")))
