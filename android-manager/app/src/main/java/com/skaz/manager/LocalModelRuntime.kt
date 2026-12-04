@@ -23,7 +23,6 @@ object LocalModelRuntime {
     @Synchronized
     fun initialize(modelPath: String): String {
         if (engine != null) return activeBackend
-        require(Build.VERSION.SDK_INT >= 30) { "Local model requires Android 11 or newer" }
         require(Build.SUPPORTED_ABIS.any { it == "arm64-v8a" || it == "x86_64" }) {
             "Local model requires a supported 64-bit CPU"
         }
