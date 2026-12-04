@@ -86,8 +86,21 @@ def _local_model_response(system, prompt):
             "Не раскрывай приватные сведения и не утверждай, что видел сообщения из других чатов. "
             "На прямой вопрос или просьбу о совете отвечай по существу и предлагай конкретные шаги."
         )
+        started = time.monotonic()
         answer = runtime.generate(local_guardrails + "\n\n" + str(system or "")[:2600], str(prompt or "")[-6000:])
         value = re.sub(r"<think>.*?</think>", "", str(answer or ""), flags=re.IGNORECASE | re.DOTALL).strip()
+        elapsed = int((time.monotonic() - started) * 1000)
+        if not value:
+            record_diagnostic("local_model_empty_response", elapsed_ms=elapsed)
+            return ""
+        try:
+            backend = str(runtime.activeBackendName())
+        except Exception:
+            backend = "unreported"
+        record_diagnostic(
+            "local_model_success", backend=backend,
+            elapsed_ms=elapsed, response_chars=len(value),
+        )
         return value[:7000]
     except Exception as error:
         # The Kotlin bridge closes its Engine on generation errors and cannot
@@ -558,6 +571,21 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
     )
     if has_image:
         return "Картинку получил, но сейчас не могу её рассмотреть. Не стану делать вид, будто что-то на ней разглядел. Расскажешь, что там?"
+    if re.search(r"\\b(?:что происходит|что творится|как там дела)\\b", lowered) and "город" in lowered:
+        if life_state:
+            location = str(life_state.get("location") or "").strip()
+            activity = str(life_state.get("adventure") or "").strip()
+            if location or activity:
+                details = [f"Я сейчас в {location}." if location else "", activity]
+                return " ".join(part for part in details if part)
+        return "О всём городе сейчас достоверно не расскажу: у меня нет свежих сведений. Не хочу выдавать догадки за новости."
+    if re.search(r"\\b(?:глажу|гладить|чешу|чешет|ласкаю|играю)\\b.*\\bкошк", lowered) or (
+        "кошк" in lowered and re.search(r"\\b(?:глажу|чешу|ласкаю|играю)\\b", lowered)
+    ):
+        cat_name = "Заплатке" if "заплат" in lowered else "твоей кошке"
+        return f"{cat_name} повезло — ей досталась порция внимания. Передай от меня привет."
+    if "после работы" in lowered or re.search(r"\\bприш[её]л\\b.*\\bработ", lowered):
+        return "Надеюсь, рабочий день не вымотал тебя окончательно. Хорошо, что он уже позади."
     if not mentioned and not query:
         return ""
     slow_reply = (
@@ -607,13 +635,17 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
         date = best.get("created_at") or "дата неизвестна"
         return (f"Погоди, это напоминает мне одну вашу старую запись. {best['display_name']} писал(а) "
                 f"({date}): «{best['message'][:220]}». Похоже на то, о чём ты спрашиваешь?")
-    recent_lines = [line.strip() for line in (context_text or "").splitlines() if line.strip()]
-    if recent_lines and (len(query.split()) <= 4 or re.fullmatch(r"(да|нет|ага|неа|возможно|точно|пожалуй)[.!?]*", lowered)):
-        topic = recent_lines[-1][:150]
+    if re.fullmatch(r"(?:интересно|ясно|понятно|ага|угу|хорошо|ладно|неплохо)[.!? ]*", lowered):
         return choose((
-            f"Я слушаю. Ты про то, что только что сказал: «{topic}»?",
-            f"Погоди, не потерял нить. Мы всё ещё говорим о таком: «{topic}»?",
-            "Ага, понял. Продолжай, я с тобой.",
+            "Да, тут есть о чём подумать.",
+            "Угу. Не буду торопить тебя — я слушаю.",
+            "Вот и я об этом задумался.",
+        ))
+    if len(query.split()) <= 4 and not re.search(r"\\b(?:почему|зачем|как|что|где|когда|можешь|поможешь|думаешь)\\b", lowered):
+        return choose((
+            "Я слушаю. Продолжай, если хочется.",
+            "Понял тебя. Не буду вытягивать подробности клещами.",
+            "Я тебя услышал. Не стану додумывать за тебя.",
         ))
     if re.search(r"\b(почему|зачем|как|что|где|когда|можешь|поможешь|думаешь)\b", lowered):
         return choose((
@@ -623,9 +655,9 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
         ))
     if query and len(query) > 2:
         return choose((
-            f"Понял тебя. Про «{query[:90]}» стоит поговорить подробнее. Что случилось?",
-            f"Хм. «{query[:90]}» — звучит занятно. И к чему это привело?",
-            "Слушаю тебя. Рассказывай дальше, не бросай историю на самом интересном месте.",
+            "Понял тебя. Не стану додумывать за тебя — слушаю.",
+            "Я тебя услышал. Рассказывай дальше, если хочется.",
+            "Хорошо. Не буду превращать каждую твою фразу в допрос.",
         ))
     return choose((
         "Я здесь. Рассказывай, что стряслось.",
