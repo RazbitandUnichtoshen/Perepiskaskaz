@@ -29,6 +29,10 @@ on:
       - 'lore/**'
       - '.github/workflows/android-manager.yml'
 
+concurrency:
+  group: skaz-android-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
