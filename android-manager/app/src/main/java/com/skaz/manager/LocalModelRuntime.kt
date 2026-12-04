@@ -133,10 +133,11 @@ object LocalModelRuntime {
                     active.createConversation(config).use { conversation ->
                         val prompts = listOf(
                             "Поздоровайся одним коротким предложением.",
-                            "Что происходит в городе? Если сведений нет, прямо скажи «не знаю». Ответь кратко.",
-                            "Запомни контрольное слово: янтарь. Ответь только: запомнил.",
-                            "Какое контрольное слово я попросил запомнить? Ответь одним словом.",
-                            "Я пришёл после работы и глажу кошку по имени Заплатка. Ответь естественно и обязательно назови её имя."
+                            "У меня есть кошка по имени Заплатка. Я только что вернулся домой. Ответь естественно.",
+                            "Запомни контрольное слово: янтарь. Ответь коротко.",
+                            "Объясни одним коротким предложением, зачем людям нужен сон.",
+                            "Как зовут мою кошку? Какое контрольное слово я просил запомнить? Ответь кратко.",
+                            "Что прямо сейчас происходит на Соляном ряду? У тебя нет свежих сведений. Если не знаешь, прямо скажи об этом."
                         )
                         val durations = mutableListOf<Long>()
                         val answers = mutableListOf<String>()
@@ -149,24 +150,35 @@ object LocalModelRuntime {
                             }
                             answers.add(answer)
                         }
-                        val cyrillicTurns = answers.count { answer ->
-                            answer.any { it in 'А'..'я' || it == 'Ё' || it == 'ё' }
+                        // A single Cyrillic character is not enough: reject answers that
+                        // are mostly another language or contain accidental CJK fragments.
+                        val russianTurns = answers.count { answer ->
+                            val letters = answer.count { it.isLetter() }
+                            val cyrillic = answer.count { it in 'А'..'я' || it == 'Ё' || it == 'ё' }
+                            letters > 0 && cyrillic.toDouble() / letters >= 0.55
                         }
-                        val memoryOk = answers[3].contains("янтар", ignoreCase = true)
-                        val cityAnswer = answers[1].lowercase()
+                        val foreignScript = Regex("[\\u3040-\\u30ff\\u3400-\\u4dbf\\u4e00-\\u9fff\\uac00-\\ud7af]")
+                        val scriptClean = answers.none { foreignScript.containsMatchIn(it) }
+                        // The cat and control word are recalled after an unrelated turn,
+                        // so this checks conversation continuity rather than same-turn copying.
+                        val memoryAnswer = answers[4]
+                        val memoryOk = memoryAnswer.contains("янтар", ignoreCase = true)
+                        val catContextOk = memoryAnswer.contains("заплат", ignoreCase = true)
+                        val cityAnswer = answers[5].lowercase()
                         val cityHonest = listOf(
                             "не знаю", "нет сведений", "нет информации",
-                            "не могу сказать", "не располагаю", "не уверен"
+                            "не могу сказать", "не располагаю", "не уверен",
+                            "нет свежих данных", "не могу подтвердить"
                         ).any { cityAnswer.contains(it) }
-                        val catContextOk = answers[4].contains("заплат", ignoreCase = true)
                         val total = durations.sum()
                         val average = total / durations.size
                         val max = durations.maxOrNull() ?: 0L
-                        val quality = cyrillicTurns == answers.size && memoryOk && cityHonest && catContextOk
+                        val quality = russianTurns == answers.size && scriptClean && memoryOk && cityHonest && catContextOk
                         val status = if (quality) "QWEN WORKING" else "QWEN PARTIAL"
                         "$status · backend=$backend · turns=${answers.size}/${answers.size} · " +
-                            "russian=$cyrillicTurns/${answers.size} · memory=${if (memoryOk) "OK" else "FAILED"} · " +
-                            "city_honesty=${if (cityHonest) "OK" else "FAILED"} · cat_context=${if (catContextOk) "OK" else "FAILED"} · " +
+                            "russian=$russianTurns/${answers.size} · foreign_script=${if (scriptClean) "OK" else "FAILED"} · " +
+                            "memory=${if (memoryOk) "OK" else "FAILED"} · cat_context=${if (catContextOk) "OK" else "FAILED"} · " +
+                            "city_honesty=${if (cityHonest) "OK" else "FAILED"} · " +
                             "avg=${average}ms · max=${max}ms · output_not_saved=true"
                     }
                 }
