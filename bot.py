@@ -837,9 +837,14 @@ async def on_message(update,context):
         pending_name_prompts.pop(pending_key, None)
     if chosen_name:
         set_preferred_name(user.id, chosen_name, datetime.now(timezone.utc).isoformat())
-    if is_enabled(chat.id):
+    # Private conversations with Skaz are personal by design: persist them
+    # independently of the opt-in group chronicle switch. Group collection
+    # remains opt-in and is never enabled implicitly.
+    private_chat = getattr(chat, "type", None) == "private"
+    if private_chat or is_enabled(chat.id):
         save_message(chat.id,user.id,display(user),content,msg.message_id,datetime.now(timezone.utc).isoformat())
-        if count_unanalysed(chat.id)>=ANALYZE_EVERY: schedule_analysis(chat.id)
+        if not private_chat and count_unanalysed(chat.id)>=ANALYZE_EVERY:
+            schedule_analysis(chat.id)
     mentioned=is_bot_mentioned(content,context.bot.username)
     replying=bool(msg.reply_to_message and msg.reply_to_message.from_user and msg.reply_to_message.from_user.id==context.bot.id)
     now=time.monotonic()
@@ -868,12 +873,29 @@ async def on_message(update,context):
 async def respond(update,context):
     msg=update.effective_message; chat_id=update.effective_chat.id
     await context.bot.send_chat_action(chat_id,"typing")
-    history=get_recent_messages(chat_id,18) if is_enabled(chat_id) else []
+    private_chat = getattr(update.effective_chat, "type", None) == "private"
+    history=get_recent_messages(chat_id,100 if private_chat else 18) if (private_chat or is_enabled(chat_id)) else []
     history=[item for item in history if item.get("telegram_message_id") != msg.message_id]
+    # Keep a durable, chronological transcript in private chats: both sides of
+    # the conversation survive process restarts and expired in-memory sessions.
+    skaz_diary=get_skaz_diary(chat_id,limit=30)
     group_lore=get_group_summary(chat_id) or "Хроника пока не написана."
     group_memory=json.dumps(get_group_memory(chat_id),ensure_ascii=False)[:7000]
     session=dialogue_context.get(chat_id,{})
-    if session.get("expires",0)>time.monotonic() and session.get("lines"):
+    if private_chat:
+        transcript=[
+            (str(item.get("created_at") or ""), item.get("id", 0),
+             f"{item['display_name']}: {item['message'][:500]}")
+            for item in history
+        ]
+        transcript.extend(
+            (str(item.get("created_at") or ""), 10**12 + index,
+             f"Сказ: {item['reply'][:700]}")
+            for index,item in enumerate(skaz_diary)
+        )
+        transcript.sort(key=lambda item:(item[0],item[1]))
+        context_text="\n".join(item[2] for item in transcript[-36:])
+    elif session.get("expires",0)>time.monotonic() and session.get("lines"):
         context_text="\n".join(session["lines"][-18:])
     else:
         context_text="\n".join(f"{x['display_name']}: {x['message'][:400]}" for x in history[-18:])
@@ -897,8 +919,7 @@ async def respond(update,context):
             log.exception("photo download failed")
             await msg.reply_text("Не получилось получить изображение из Telegram. Попробуй отправить его ещё раз.")
             return
-    recalled=search_messages(chat_id,content,limit=8) if is_enabled(chat_id) else []
-    skaz_diary=get_skaz_diary(chat_id,limit=8)
+    recalled=search_messages(chat_id,content,limit=12) if (private_chat or is_enabled(chat_id)) else []
     living_state=advance_living_world()
     world_snapshot_now=living_state["snapshot"]
     world_state_context=format_world_context(world_snapshot_now)
@@ -926,7 +947,7 @@ async def respond(update,context):
         f"[{x.get('created_at') or 'дата неизвестна'}; msg:{x.get('telegram_message_id')}] {x['display_name']}: {x['message'][:650]}"
         for x in recalled
     )
-    memory_hits, evidence_rows = relevant_group_memory(chat_id, content) if is_enabled(chat_id) else ([], [])
+    memory_hits, evidence_rows = relevant_group_memory(chat_id, content) if (not private_chat and is_enabled(chat_id)) else ([], [])
     memory_text="\n".join(memory_hits)
     evidence_text="\n".join(
         f"[исходное сообщение; {x.get('created_at') or 'дата неизвестна'}; msg:{x.get('telegram_message_id')}] {x['display_name']}: {x['message'][:500]}"
