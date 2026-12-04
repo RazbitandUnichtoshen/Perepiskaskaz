@@ -484,6 +484,13 @@ def is_bot_mentioned(text, username):
     by_name = re.search(r"(?<![а-яёa-z0-9])сказ(?![а-яёa-z0-9])", text, re.IGNORECASE) is not None
     return by_username or by_name
 
+def should_respond_to_message(chat_type, mentioned, replying, active, proactive=False):
+    """Private chats are direct conversations; groups retain summon/session rules."""
+    if chat_type == "private":
+        return True
+    return bool(mentioned or replying or active or proactive)
+
+
 def should_proactively_join(chat_type, text, now, last_spoke):
     """Rarely join a group discussion without being summoned; never chatter on every message."""
     if chat_type not in ("group", "supergroup"):
@@ -935,11 +942,14 @@ async def on_message(update,context):
     session_key=(chat.id,user.id)
     active=dialogue_sessions.get(session_key,0)>now
     proactive = False
-    if not (mentioned or replying or active):
+    chat_type = getattr(chat, "type", None)
+    should_respond = should_respond_to_message(chat_type, mentioned, replying, active)
+    if not should_respond:
         proactive = should_proactively_join(
-            getattr(chat, "type", None), content, now, proactive_last_spoke.get(chat.id)
+            chat_type, content, now, proactive_last_spoke.get(chat.id)
         )
-    if mentioned or replying or active or proactive:
+    should_respond = should_respond_to_message(chat_type, mentioned, replying, active, proactive)
+    if should_respond:
         dialogue_sessions[session_key]=now+DIALOGUE_SESSION_SECONDS
         session=dialogue_context.get(chat.id)
         if not session or session.get("expires",0)<=now:
