@@ -69,3 +69,12 @@ def test_voice_guide_explains_non_intrusive_name_usage():
     voice = bot.SKAZ_VOICE.casefold()
     assert "имена и обращение" in voice
     assert "не повторяй имя" in voice
+
+
+
+def test_slow_reply_uses_an_in_world_interworld_explanation():
+    reply = bot.ordinary_fallback(
+        12345, "Почему ты так долго отвечал?", mentioned=True
+    )
+    assert any(word in reply.casefold() for word in ("амулет", "между мирами", "связь"))
+    assert "сервер" not in reply.casefold()
