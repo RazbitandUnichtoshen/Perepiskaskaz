@@ -47,6 +47,32 @@ def _choose_variant(options, *, context="", seed=""):
     return available[offset]
 
 
+_LOCATION_PHRASES = {
+    "чердак старого дома в Нижнем крае": "на чердаке старого дома в Нижнем крае",
+    "Соляной ряд": "на Соляном ряду",
+    "улица Скорняков": "на улице Скорняков",
+    "Квартал Охотников": "в Квартале Охотников",
+    "таверна «Пинта»": "в таверне «Пинта»",
+    "Малая Скобяная": "на Малой Скобяной",
+    "Соляные ворота": "у Соляных ворот",
+    "Серый тракт": "на Сером тракте",
+    "Долгий Брод": "в Долгом Броде",
+    "Ветряные холмы": "в Ветряных холмах",
+    "Лес колокольцев": "в Лесу колокольцев",
+    "старая почтовая дорога": "на старой почтовой дороге",
+    "Мерев": "в Мереве",
+    "Тихая Заводь": "в Тихой Заводи",
+    "развалины Счётной башни": "у развалин Счётной башни",
+}
+
+
+def _location_phrase(value: str) -> str:
+    location = str(value or "").strip()
+    if not location:
+        return ""
+    return _LOCATION_PHRASES.get(location, f"в районе «{location}»")
+
+
 def respond(message: str, *, context: str = "", has_image: bool = False, life_state: Optional[dict] = None) -> Optional[str]:
     """Return a grounded offline reply for a clear intent, else None."""
     if has_image:
@@ -81,7 +107,7 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
         activity = str(life_state.get("adventure") or "").strip()
         weather = str(life_state.get("weather") or "").strip()
         details = [
-            f"Сейчас я в {location}." if location else "",
+            f"Сейчас я { _location_phrase(location) }." if location else "",
             activity,
             f"За окном {weather.lower()}." if weather else "",
         ]
@@ -98,7 +124,7 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             if activity:
                 details.append(activity)
             elif location:
-                details.append(f"Сейчас я нахожусь: {location}.")
+                details.append(f"Сейчас я {_location_phrase(location)}.")
             if weather:
                 details.append(f"Погода у нас {weather.lower()}.")
             if details:
