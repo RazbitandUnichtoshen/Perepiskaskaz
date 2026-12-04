@@ -506,3 +506,34 @@ def test_local_model_success_is_diagnosed_without_saving_response(monkeypatch):
     assert events[0][1]["response_chars"] == len(answer)
     assert "response" not in events[0][1]
     assert "prompt" not in events[0][1]
+
+
+def test_mixed_cjk_script_is_detected_as_corrupted_russian_output():
+    from bot import has_unexpected_script
+
+    assert has_unexpected_script("Всё так好吗?")
+    assert not has_unexpected_script("Привет. Рад тебя слышать.")
+
+
+def test_local_model_mixed_script_output_is_rejected_without_logging_text(monkeypatch):
+    import sys
+    import types
+    import bot
+
+    events = []
+    class CorruptRuntime:
+        def generate(self, system, prompt):
+            return "Привет 好"
+        def activeBackendName(self):
+            return "GPU"
+
+    java_module = types.ModuleType("java")
+    java_module.jclass = lambda name: CorruptRuntime()
+    monkeypatch.setitem(sys.modules, "java", java_module)
+    monkeypatch.setenv("SKAZ_LOCAL_LLM_AVAILABLE", "1")
+    monkeypatch.setattr(bot, "record_diagnostic", lambda name, **kwargs: events.append((name, kwargs)))
+
+    assert bot._local_model_response("system", "prompt") == ""
+    assert events[0][0] == "local_model_output_rejected"
+    assert events[0][1]["reason"] == "unexpected_script"
+    assert "response" not in events[0][1]
