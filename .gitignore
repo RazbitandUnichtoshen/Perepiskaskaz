@@ -16,3 +16,9 @@ exports/
 *.keystore
 *.p12
 GITHUB_SECRETS.txt
+
+# Android/Gradle generated files
+.gradle/
+**/build/
+local.properties
+android-manager/app/src/main/assets/lore/
