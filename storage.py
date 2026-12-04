@@ -17,6 +17,9 @@ def init_db():
     with connect() as c:
         # WAL lets readers continue while a write transaction is in progress.
         c.execute("PRAGMA journal_mode=WAL")
+        consent_table_existed = c.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_consents'"
+        ).fetchone() is not None
         c.execute("PRAGMA synchronous=NORMAL")
         c.executescript("""
         CREATE TABLE IF NOT EXISTS settings(chat_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0);
@@ -69,6 +72,15 @@ def init_db():
         CREATE TABLE IF NOT EXISTS memory_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,memory_json TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_memory_revisions_chat ON memory_revisions(chat_id,id);
         """)
+        if not consent_table_existed:
+            # Old archives predate per-member consent. Keep source rows for an
+            # explicit later deletion, but never reuse their derived portraits,
+            # summaries or pending analysis under the new opt-in policy.
+            c.execute("DELETE FROM profiles")
+            c.execute("DELETE FROM group_memory")
+            c.execute("DELETE FROM memory_revisions")
+            c.execute("DELETE FROM group_lore")
+            c.execute("UPDATE messages SET analysed=1")
     with connect() as c:
         columns = {row['name'] for row in c.execute('PRAGMA table_info(skaz_npc_relationships)')}
         if 'trust' not in columns:
@@ -131,7 +143,10 @@ def save_message(chat, user, name, message, msg_id, created):
 
 def get_recent_messages(chat, limit=100, only_unanalysed=False):
     with connect() as c:
-        q = "SELECT * FROM messages WHERE chat_id=?"
+        q = ("SELECT * FROM messages WHERE chat_id=? AND EXISTS ("
+             "SELECT 1 FROM memory_consents mc WHERE mc.chat_id=messages.chat_id "
+             "AND mc.user_id=messages.user_id AND mc.enabled=1 "
+             "AND messages.created_at>=mc.updated_at)")
         args = [chat]
         if only_unanalysed:
             q += " AND analysed=0"
@@ -143,7 +158,10 @@ def get_recent_messages(chat, limit=100, only_unanalysed=False):
 def count_unanalysed(chat):
     with connect() as c:
         return c.execute(
-            "SELECT COUNT(*) FROM messages WHERE chat_id=? AND analysed=0", (chat,)
+            "SELECT COUNT(*) FROM messages WHERE chat_id=? AND analysed=0 AND EXISTS ("
+            "SELECT 1 FROM memory_consents mc WHERE mc.chat_id=messages.chat_id "
+            "AND mc.user_id=messages.user_id AND mc.enabled=1 "
+            "AND messages.created_at>=mc.updated_at)", (chat,)
         ).fetchone()[0]
 
 
@@ -264,7 +282,10 @@ def search_messages(chat, query, limit=8):
     ranked = []
     with connect() as c:
         cursor = c.execute(
-            "SELECT * FROM messages WHERE chat_id=? ORDER BY id DESC",
+            "SELECT * FROM messages WHERE chat_id=? AND EXISTS ("
+            "SELECT 1 FROM memory_consents mc WHERE mc.chat_id=messages.chat_id "
+            "AND mc.user_id=messages.user_id AND mc.enabled=1 "
+            "AND messages.created_at>=mc.updated_at) ORDER BY id DESC",
             (chat,),
         )
         for row in cursor:
@@ -326,7 +347,10 @@ def get_messages_by_telegram_ids(chat, telegram_ids):
             batch = ids[offset:offset + 80]
             placeholders = ",".join("?" for _ in batch)
             rows = c.execute(
-                f"SELECT * FROM messages WHERE chat_id=? AND telegram_message_id IN ({placeholders})",
+                f"SELECT * FROM messages WHERE chat_id=? AND telegram_message_id IN ({placeholders}) "
+                "AND EXISTS (SELECT 1 FROM memory_consents mc WHERE mc.chat_id=messages.chat_id "
+                "AND mc.user_id=messages.user_id AND mc.enabled=1 "
+                "AND messages.created_at>=mc.updated_at)",
                 [chat, *batch],
             ).fetchall()
             result.extend(dict(row) for row in rows)
@@ -374,12 +398,16 @@ def save_skaz_diary(chat, reply, created_at, limit=None):
         )
 
 
-def get_skaz_diary(chat, limit=8):
-    """Return recent Skaz-authored entries; never mixes in group memory or user messages."""
+def get_skaz_diary(chat, limit=8, user_id=None):
+    """Return bot replies only from the current user's opted-in memory period."""
+    owner_id = int(chat if user_id is None else user_id)
     with connect() as c:
         rows = c.execute(
-            "SELECT reply,created_at FROM skaz_diary WHERE chat_id=? ORDER BY id DESC LIMIT ?",
-            (chat, max(1, min(int(limit), 30))),
+            "SELECT d.reply,d.created_at FROM skaz_diary d "
+            "JOIN memory_consents mc ON mc.chat_id=d.chat_id "
+            "AND mc.user_id=? AND mc.enabled=1 "
+            "WHERE d.chat_id=? AND d.created_at>=mc.updated_at ORDER BY d.id DESC LIMIT ?",
+            (owner_id, chat, max(1, min(int(limit), 30))),
         ).fetchall()
     return [dict(row) for row in reversed(rows)]
 
