@@ -42,6 +42,9 @@ PROACTIVE_REPLY_COOLDOWN_SECONDS=600
 PRIVATE_PROACTIVE_CHECK_SECONDS=2*3600
 PRIVATE_PROACTIVE_MIN_IDLE_SECONDS=6*3600
 PRIVATE_PROACTIVE_MIN_GAP_SECONDS=18*3600
+GROUP_PROACTIVE_CHECK_SECONDS=2*3600
+GROUP_PROACTIVE_MIN_IDLE_SECONDS=6*3600
+GROUP_PROACTIVE_MIN_GAP_SECONDS=18*3600
 LORE_DIR=Path(os.getenv("SKAZ_LORE_DIR", str(Path(__file__).with_name("lore"))))
 log=logging.getLogger("chronicle")
 logging.basicConfig(level=logging.INFO)
@@ -1492,6 +1495,65 @@ async def private_initiative_loop(app):
                 log.exception("Private proactive message failed for chat %s",contact["chat_id"])
 
 
+async def group_initiative_loop(app):
+    """Occasionally start a group conversation after a long quiet period."""
+    while True:
+        await asyncio.sleep(GROUP_PROACTIVE_CHECK_SECONDS)
+        now = datetime.now(timezone.utc)
+        for group in get_enabled_group_chats():
+            chat_id = group["chat_id"]
+            try:
+                last_user = datetime.fromisoformat(group["last_user_at"]) if group.get("last_user_at") else None
+                last_sent = datetime.fromisoformat(group["last_sent_at"]) if group.get("last_sent_at") else None
+                if not last_user or (now - last_user).total_seconds() < GROUP_PROACTIVE_MIN_IDLE_SECONDS:
+                    continue
+                if last_sent and (now - last_sent).total_seconds() < GROUP_PROACTIVE_MIN_GAP_SECONDS:
+                    continue
+                # Roughly one spontaneous group note per quiet day, never more often than the gap above.
+                if random.random() > 0.08:
+                    continue
+                recent = get_recent_messages(chat_id, limit=24)
+                if not recent:
+                    continue
+                recent_text = "\n".join(
+                    f"{row.get('display_name','Участник')}: {row.get('message','')[:350]}"
+                    for row in recent[-18:]
+                )
+                group_memory = get_group_memory(chat_id)
+                shared = {
+                    key: group_memory.get(key, [])
+                    for key in ("events", "running_jokes", "shared_facts", "open_threads")
+                }
+                living = advance_living_world()
+                snapshot = living["snapshot"]
+                prompt = (
+                    "Ты сам решил написать в общую беседу, где тебя знают. Это не ответ на вызов. "
+                    "Ты участник компании, а не ведущий уведомлений. Начни разговор естественно: "
+                    "можешь поделиться одной забавной или занятной вещью из своей жизни, продолжить "
+                    "общую тему, вспомнить безобидную шутку, спросить мнение об одном конкретном "
+                    "вопросе или рассказать короткое наблюдение. Не пиши, если нет хорошего повода. "
+                    "Не упоминай, что ждал шесть часов или что действуешь по расписанию. "
+                    "Используй только общую групповую память и сообщения этой беседы. Не используй "
+                    "личные сведения из чьих-либо ЛС, не намекай на тайные разговоры и не цитируй "
+                    "личные сообщения. Не повторяй прошлую инициативную реплику. Не задавай "
+                    "дежурное «как дела?» и не требуй ответа. Обычно достаточно 1–3 предложений.\n\n"
+                    f"ОБЩАЯ ЛЕТОПИСЬ:\n{get_group_summary(chat_id) or 'Пока нет общей летописи.'}\n\n"
+                    f"ОБЩАЯ ПАМЯТЬ:\n{json.dumps(shared, ensure_ascii=False)[:5000]}\n\n"
+                    f"НЕДАВНИЕ СООБЩЕНИЯ ГРУППЫ:\n{recent_text}\n\n"
+                    f"ТВОЯ ПРЕДЫДУЩАЯ САМОСТОЯТЕЛЬНАЯ РЕПЛИКА:\n{group.get('last_message') or 'Такой ещё не было.'}\n\n"
+                    f"ТВОЯ ЖИЗНЬ СЕГОДНЯ:\n{format_adventure_context(living['adventure'])}\n"
+                    f"МЕСТО И ОБСТАНОВКА:\n{format_world_context(snapshot)}"
+                )
+                answer = (await ask_ai(build_skaz_system_prompt(), prompt)).strip()
+                if not answer:
+                    continue
+                for part in split_telegram_message(answer):
+                    await app.bot.send_message(chat_id=chat_id, text=part)
+                mark_group_proactive_sent(chat_id, now.isoformat(), answer)
+            except Exception:
+                log.exception("Group initiative failed for chat %s", chat_id)
+
+
 async def living_world_loop(app):
     """Advance the fictional calendar and personal life even between conversations."""
     while True:
@@ -1518,6 +1580,7 @@ async def start_background_loops(app):
     # post_init runs only after Telegram bot initialization succeeds.
     write_runtime_status("Сказ подключился к Telegram и готов к работе.")
     app.create_task(private_initiative_loop(app), name="skaz-private-initiative")
+    app.create_task(group_initiative_loop(app), name="skaz-group-initiative")
     app.create_task(living_world_loop(app), name="skaz-living-world")
 
 
