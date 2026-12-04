@@ -117,7 +117,7 @@ public class MainActivity extends Activity {
 
         section(root, "ЛОКАЛЬНАЯ МОДЕЛЬ (РАБОТАЕТ БЕЗ ИНТЕРНЕТА)");
         TextView localModelHelp = new TextView(this);
-        localModelHelp.setText("Необязательная Qwen3 0.6B INT4 (~328 МиБ). Скачивается отдельно по нажатию; после загрузки перезапусти Сказа. Если модель не подходит телефону или памяти не хватает, бот продолжит работать на встроенном офлайн-ядре.");
+        localModelHelp.setText("Необязательная Qwen3 0.6B INT4 (~328 МиБ). Нужны Android 11+, 64-битный процессор и примерно 2 ГБ свободной RAM. Скачивается отдельно по нажатию; после загрузки перезапусти Сказа. Если телефон не подходит или памяти не хватает, бот продолжит работать на встроенном офлайн-ядре.");
         localModelHelp.setTextColor(0xFF9BA7B4); localModelHelp.setTextSize(12);
         root.addView(localModelHelp, matchWrap());
         addButton(root, "СКАЧАТЬ ЛОКАЛЬНУЮ МОДЕЛЬ (~328 МБ)", v -> downloadLocalModel());
