@@ -132,6 +132,15 @@ public class BotRuntimeService extends Service {
 
     private void setStatus(String value) {
         getSharedPreferences("skaz_runtime", MODE_PRIVATE).edit().putString("status", value).apply();
+        try {
+            File directory = new File(getFilesDir(), "skaz");
+            if (!directory.exists()) directory.mkdirs();
+            try (FileOutputStream output = new FileOutputStream(new File(directory, "status.txt"), false)) {
+                output.write((value + "\\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+        } catch (Exception error) {
+            Log.w(TAG, "Could not persist runtime status: " + error.getClass().getSimpleName());
+        }
     }
 
     private String safeMessage(Exception error) {
