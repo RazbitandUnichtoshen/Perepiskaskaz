@@ -1,6 +1,8 @@
 package com.skaz.manager;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -92,6 +94,7 @@ public class MainActivity extends Activity {
 
         section(root, "АВТОНОМНАЯ РАБОТА");
         addButton(root, "РАЗРЕШЕНИЯ ПРИЛОЖЕНИЯ", v -> openAppSettings());
+        addButton(root, "РАЗРЕШИТЬ УВЕДОМЛЕНИЯ О РАБОТЕ СКАЗА", v -> requestNotificationPermission());
         addButton(root, "РАЗРЕШИТЬ ФОНОВУЮ РАБОТУ", v -> requestBatteryExemption());
         addButton(root, "ПРОВЕРИТЬ СОСТОЯНИЕ", v -> runManager("status"));
         CheckBox bootStart = new CheckBox(this);
@@ -228,6 +231,18 @@ public class MainActivity extends Activity {
                     Uri.parse("package:" + getPackageName()));
             startActivity(i);
         } catch (Exception e) { showStatus("Не удалось открыть настройки разрешений: " + e.getMessage()); }
+    }
+
+    private void requestNotificationPermission() {
+        if (android.os.Build.VERSION.SDK_INT < 33) {
+            showStatus("На этой версии Android отдельное разрешение на уведомления не требуется.");
+            return;
+        }
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            showStatus("Уведомления уже разрешены.");
+            return;
+        }
+        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 42);
     }
 
     private void requestBatteryExemption() {
