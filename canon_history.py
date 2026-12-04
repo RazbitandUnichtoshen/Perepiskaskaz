@@ -20,8 +20,18 @@ INTERACTION=re.compile(r"\b(?:встретил(?:ся|ись)?|поговори�
 FIRST_PERSON=re.compile(r"\b(?:я|мы|мне|меня|мной|мой|моя|моё|мои)\b",re.I)
 
 def _has_name(sentence, aliases):
-    value=sentence.casefold()
-    return any(re.search(r"(?<![а-яёa-z0-9])"+re.escape(a.casefold())+r"(?![а-яёa-z0-9])",value) for a in aliases)
+    value = sentence.casefold()
+    # Russian names often appear in oblique cases in natural narration:
+    # Китана, Брену, Скандику, Сквозником. Accept common endings without
+    # matching arbitrary longer words.
+    endings = r"(?:а|у|ом|е|ы|и|ой|ем|ю|ей|ою|ею)?"
+    return any(
+        re.search(
+            r"(?<![а-яёa-z0-9])" + re.escape(alias.casefold()) + endings + r"(?![а-яёa-z0-9])",
+            value,
+        )
+        for alias in aliases
+    )
 
 def _kind(sentence):
     s=sentence.casefold()
