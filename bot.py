@@ -1367,7 +1367,7 @@ def write_runtime_status(message):
     if not status_path:
         return
     try:
-        Path(status_path).write_text(str(message).strip() + "\\n", encoding="utf-8")
+        Path(status_path).write_text(str(message).strip() + "\n", encoding="utf-8")
     except OSError:
         log.exception("Cannot write Android runtime status")
 
