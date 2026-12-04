@@ -141,16 +141,16 @@ def _redact_conversation_text(value):
     """Remove credential-shaped strings while preserving ordinary conversation text."""
     text = str(value or "")
     patterns = (
-        (r"(?i)-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\\s\\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----", "[ЗАКРЫТЫЙ КЛЮЧ СКРЫТ]"),
-        (r"(?i)bearer\\s+\\S+", "Bearer [СКРЫТО]"),
+        (r"(?i)-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----", "[ЗАКРЫТЫЙ КЛЮЧ СКРЫТ]"),
+        (r"(?i)bearer\s+\S+", "Bearer [СКРЫТО]"),
         (r"(?i)bot[0-9]{5,}:[A-Za-z0-9_-]+", "[ТОКЕН TELEGRAM СКРЫТ]"),
         (r"(?i)(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})", "[ТОКЕН GITHUB СКРЫТ]"),
         (r"(?i)xox[baprs]-[A-Za-z0-9-]{10,}", "[ТОКЕН SLACK СКРЫТ]"),
         (r"(?i)AKIA[0-9A-Z]{16}", "[КЛЮЧ AWS СКРЫТ]"),
         (r"(?i)sk-or-v1-[a-z0-9_-]{12,}", "[КЛЮЧ API СКРЫТ]"),
         (r"(?i)sk-[a-z0-9_-]{20,}", "[КЛЮЧ API СКРЫТ]"),
-        (r"(?i)(api[_ -]?key|token|password|пароль|ключ)\\s*[:=]\\s*[^\\s,;\\[]+",
-         r"\\1=[СКРЫТО]"),
+        (r"(?i)(api[_ -]?key|token|password|пароль|ключ)\s*[:=]\s*[^\s,;\[]+",
+         r"\1=[СКРЫТО]"),
     )
     for pattern, replacement in patterns:
         text = re.sub(pattern, replacement, text)
