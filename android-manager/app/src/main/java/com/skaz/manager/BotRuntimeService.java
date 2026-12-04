@@ -65,7 +65,9 @@ public class BotRuntimeService extends Service {
                     : "Python загружен. Сказ подключается к Telegram…");
             String localModelPath = "";
             try {
-                localModelPath = LocalModelManager.modelFile(this).getAbsolutePath();
+                if (LocalModelManager.isReady(this)) {
+                    localModelPath = LocalModelManager.modelFile(this).getAbsolutePath();
+                }
             } catch (Exception ignored) {
                 // The deterministic offline core remains available without the model.
             }
