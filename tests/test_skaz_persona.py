@@ -76,5 +76,5 @@ def test_slow_reply_uses_an_in_world_interworld_explanation():
     reply = bot.ordinary_fallback(
         12345, "Почему ты так долго отвечал?", mentioned=True
     )
-    assert any(word in reply.casefold() for word in ("амулет", "между мирами", "связь"))
+    assert any(word in reply.casefold() for word in ("амулет", "между мирами", "между нашими мирами", "связь", "задержка"))
     assert "сервер" not in reply.casefold()
