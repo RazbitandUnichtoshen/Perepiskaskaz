@@ -93,7 +93,7 @@ class OfflineCoreTests(unittest.TestCase):
 
     def test_short_advice_without_a_topic_asks_one_clarifying_question(self):
         answer = respond("Что мне делать?")
-        self.assertIn("какой ситуации", answer.lower())
+        self.assertIn("самой ситуации", answer.lower())
 
     def test_unknown_advice_topic_gets_cautious_general_guidance(self):
         answer = respond("Посоветуй, как поступить с неизвестной проблемой в сложной ситуации.")
