@@ -65,6 +65,7 @@ public class BotRuntimeService extends Service {
             copyAssetTree("lore", lore);
 
             if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
+            setStatus("Python загружен. Сказ подключается к Telegram…");
             Python.getInstance().getModule("android_entry").callAttr(
                     "run_bot", telegram, openRouter,
                     model == null ? "openrouter/free" : model,
@@ -73,6 +74,7 @@ public class BotRuntimeService extends Service {
         } catch (PyException e) {
             Log.e(TAG, "Python bot failed", e);
             setStatus("Ошибка Python: " + safeMessage(e));
+            stopSelf();
         } catch (Exception e) {
             Log.e(TAG, "Could not start embedded bot", e);
             setStatus("Не удалось запустить Сказ: " + safeMessage(e));
