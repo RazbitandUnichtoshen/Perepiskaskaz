@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
     private EditText telegramTokenField;
     private EditText openRouterKeyField;
     private EditText modelField;
+    private EditText githubDiagnosticsTokenField;
     private final Runnable statusRefresh = new Runnable() {
         @Override public void run() {
             refreshFiles();
@@ -112,6 +113,11 @@ public class MainActivity extends Activity {
         addSecretField(root, "Telegram Bot Token", true, 1);
         addSecretField(root, "OpenRouter API Key", true, 2);
         addSecretField(root, "Модель OpenRouter", false, 3);
+        addSecretField(root, "GitHub token для автозагрузки диагностики (необязательно)", true, 4);
+        TextView githubHelp = new TextView(this);
+        githubHelp.setText("Нужен Fine-grained token только для Perepiskaskaz с разрешением Contents: Read and write. В GitHub будут отправляться только технические события без текста переписки и ключей.");
+        githubHelp.setTextColor(0xFF9BA7B4); githubHelp.setTextSize(12);
+        root.addView(githubHelp, matchWrap());
         addButton(root, "СОХРАНИТЬ ТОКЕНЫ И НАСТРОЙКИ", v -> saveCredentials());
         addButton(root, "УДАЛИТЬ СОХРАНЁННЫЕ ТОКЕНЫ", v -> clearCredentials());
 
@@ -177,11 +183,13 @@ public class MainActivity extends Activity {
                 : InputType.TYPE_CLASS_TEXT);
         if (which == 1) telegramTokenField = field;
         else if (which == 2) openRouterKeyField = field;
+        else if (which == 4) githubDiagnosticsTokenField = field;
         else modelField = field;
         String saved = "";
         try {
             saved = CredentialStore.get(this, which == 1 ? "telegram_token" :
-                    which == 2 ? "openrouter_key" : "openrouter_model");
+                    which == 2 ? "openrouter_key" :
+                    which == 4 ? "github_diagnostics_token" : "openrouter_model");
         } catch (Exception e) {
             showStatus("Не удалось расшифровать сохранённую настройку. Проверь хранилище токенов.");
         }
@@ -205,10 +213,12 @@ public class MainActivity extends Activity {
         String telegram = telegramTokenField.getText().toString().trim();
         String openRouter = openRouterKeyField.getText().toString().trim();
         String model = modelField.getText().toString().trim();
+        String githubToken = githubDiagnosticsTokenField.getText().toString().trim();
         try {
             if (!telegram.isEmpty()) CredentialStore.put(this, "telegram_token", telegram);
             if (!openRouter.isEmpty()) CredentialStore.put(this, "openrouter_key", openRouter);
             CredentialStore.put(this, "openrouter_model", model.isEmpty() ? "openrouter/free" : model);
+            if (!githubToken.isEmpty()) CredentialStore.put(this, "github_diagnostics_token", githubToken);
             showStatus("Настройки сохранены в зашифрованном хранилище Android. Перезапусти Сказа, чтобы новые ключи вступили в силу.");
             Toast.makeText(this, "Сохранено на этом устройстве", Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
@@ -222,6 +232,7 @@ public class MainActivity extends Activity {
         telegramTokenField.setText("");
         openRouterKeyField.setText("");
         modelField.setText("openrouter/free");
+        githubDiagnosticsTokenField.setText("");
         showStatus("Сохранённые токены удалены с этого устройства.");
     }
 
