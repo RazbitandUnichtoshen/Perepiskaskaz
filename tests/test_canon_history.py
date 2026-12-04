@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import storage
-from canon_history import extract_canon_stories_from_reply,format_skaz_canon_history_context,get_skaz_canon_relationships,get_skaz_canon_stories,record_canon_stories_from_reply,record_skaz_canon_story
+from canon_history import CANONICAL_CHARACTERS, extract_canon_stories_from_reply,format_skaz_canon_history_context,get_skaz_canon_relationships,get_skaz_canon_stories,record_canon_stories_from_reply,record_skaz_canon_story
 
 def setup_db(tmp_path,monkeypatch):
     monkeypatch.setattr(storage,"DB",tmp_path/"canon-history.db")
@@ -17,6 +17,16 @@ def test_first_person_story_with_book_character_is_extracted():
     found=extract_canon_stories_from_reply("Вчера я встретил Китана у старой стены, и мы немного поговорили.")
     assert len(found)==1 and found[0]["character_id"]=="kitan"
     assert found[0]["event_type"]=="conversation"
+
+def test_registry_contains_real_book_characters_not_artifacts_or_dead_people():
+    assert "zaplatka" in CANONICAL_CHARACTERS
+    assert "pinta_hozka" in CANONICAL_CHARACTERS
+    assert "polslovo" not in CANONICAL_CHARACTERS
+    assert "volk_porcheny" not in CANONICAL_CHARACTERS
+    assert "garth" not in CANONICAL_CHARACTERS
+    assert "ilven" not in CANONICAL_CHARACTERS
+    assert "tomash" not in CANONICAL_CHARACTERS
+
 
 def test_personal_story_is_saved_once_and_keeps_character_specific_history(tmp_path,monkeypatch):
     setup_db(tmp_path,monkeypatch)
