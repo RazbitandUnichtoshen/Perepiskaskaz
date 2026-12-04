@@ -1287,7 +1287,7 @@ def main():
     app=Application.builder().token(TOKEN).post_init(start_background_loops).build()
     for name,fn in [("start",start),("help",help_cmd),("choices",choices_cmd),("choose",choose_cmd),("quiet",quiet_cmd),("wake",wake_cmd),("name",name_cmd),("name_reset",name_reset_cmd),("world",world_cmd),("life",life_cmd),("plans",plans_cmd),("people",people_cmd),("people_done",people_done_cmd),("meetings",meetings_cmd),("meet_accept",meet_accept_cmd),("meet_decline",meet_decline_cmd),("promise",promise_accept_cmd),("promise_done",promise_done_cmd),("promise_break",promise_break_cmd),("favor",favor_cmd),("favor_return",favor_return_cmd),("debt",debt_cmd),("debt_from",debt_from_cmd),("debts",debts_cmd),("debt_paid",debt_paid_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
         app.add_handler(CommandHandler(name,fn))
-    app.add_handler(CallbackQueryHandler(life_choice_callback, pattern=r"^life_choice:\\d+:[12]$"))
+    app.add_handler(CallbackQueryHandler(life_choice_callback, pattern=r"^life_choice:\d+:[12]$"))
     app.add_handler(MessageHandler(build_message_filter(),on_message))
     # Keep the bot alive through temporary Telegram/VPN/mobile-network outages.
     # Negative bootstrap_retries means retry startup instead of exiting on the first
