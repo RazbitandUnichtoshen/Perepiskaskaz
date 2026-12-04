@@ -839,7 +839,7 @@ def test_npc_goal_completion_is_hidden_until_a_later_meeting(tmp_path, monkeypat
     from storage import record_skaz_npc_encounter
     import npc_goals
 
-    monkeypatch.setattr(npc_goals, "_roll", lambda npc_id, day, label, size=100: 0)
+    monkeypatch.setattr(npc_goals, "_roll", lambda npc_id, day, label, size=100: 99 if day == 3 else 0)
     record_skaz_npc_encounter(
         1, "rem", "Рем", "Нижний край", "Познакомились", "day-1"
     )
