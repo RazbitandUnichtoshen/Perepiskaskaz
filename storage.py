@@ -525,6 +525,16 @@ def save_skaz_diary(chat, reply, created_at, limit=None):
         )
 
 
+def get_chat_diary(chat, limit=100000):
+    """Return every saved Skaz reply in this chat, regardless of which participant triggered it."""
+    with connect() as c:
+        rows = c.execute(
+            "SELECT reply,created_at FROM skaz_diary WHERE chat_id=? ORDER BY id DESC LIMIT ?",
+            (int(chat), max(1, min(int(limit), 100000))),
+        ).fetchall()
+    return [dict(row) for row in reversed(rows)]
+
+
 def get_skaz_diary(chat, limit=8, user_id=None):
     """Return bot replies only from the current user's opted-in memory period."""
     owner_id = int(chat if user_id is None else user_id)
