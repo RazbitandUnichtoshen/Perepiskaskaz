@@ -206,4 +206,57 @@ async def upload_private_conversation(token, chat_id, records, repository=REPOSI
         return True
     except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError) as error:
         record_diagnostic("conversation_upload_failed", exception_type=type(error).__name__, stage="network")
+        return False_conversation_upload_locks = {}
+
+async def upload_chat_conversation(token, chat_id, records, repository=REPOSITORY):
+    """Automatically refresh the opted-in chat transcript in the private repository."""
+    if not token or not str(chat_id).lstrip("-").isdigit():
         return False
+    snapshot = build_conversation_snapshot(records)
+    if not snapshot:
+        return False
+    encoded = base64.b64encode(snapshot.encode("utf-8")).decode("ascii")
+    if len(encoded) > 900_000:
+        return False
+    chat_number = int(chat_id)
+    chat_kind = "private" if chat_number > 0 else "group"
+    remote_path = f"conversations/{chat_kind}_{abs(chat_number)}.jsonl"
+    headers = {
+        "Authorization": "Bearer " + token,
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "Skaz-Automatic-Conversation-Archive",
+    }
+    url = "https://api.github.com/repos/" + repository + "/contents/" + remote_path
+    timeout = aiohttp.ClientTimeout(total=30, connect=10, sock_read=15)
+    lock = _conversation_upload_locks.setdefault(chat_number, asyncio.Lock())
+    try:
+        async with lock:
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                sha = None
+                async with session.get(url, headers=headers, params={"ref": "main"}) as response:
+                    if response.status == 200:
+                        remote = await response.json(content_type=None)
+                        sha = remote.get("sha")
+                    elif response.status != 404:
+                        record_diagnostic("conversation_upload_failed", http_status=response.status, stage="lookup")
+                        return False
+                payload = {
+                    "message": "chore(conversations): refresh automatic opted-in chat archive",
+                    "content": encoded,
+                    "branch": "main",
+                }
+                if sha:
+                    payload["sha"] = sha
+                async with session.put(url, headers=headers, json=payload) as response:
+                    if response.status not in (200, 201):
+                        record_diagnostic("conversation_upload_failed", http_status=response.status, stage="upload")
+                        return False
+        record_diagnostic("conversation_upload_succeeded", stage="upload")
+        return True
+    except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError) as error:
+        record_diagnostic("conversation_upload_failed", exception_type=type(error).__name__, stage="network")
+        return False
+
+
+
