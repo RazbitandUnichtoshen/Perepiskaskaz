@@ -875,6 +875,9 @@ async def enable(update,context):
     enable_chat_memory_for_existing_members(update.effective_chat.id, datetime.now(timezone.utc).isoformat())
     if count_unanalysed(update.effective_chat.id)>=5:
         schedule_analysis(update.effective_chat.id)
+    for member in get_recent_messages(update.effective_chat.id, limit=300):
+        if count_person_unanalysed(member["user_id"]) >= 5:
+            schedule_person_analysis(member["user_id"])
 
 async def disable(update,context):
     if not await admin(update):
@@ -1062,17 +1065,19 @@ person_analysis_tasks={}
 async def safe_person_analyze(user_id):
     try:
         if count_person_unanalysed(user_id) >= 5:
-            await update_person_profile(user_id)
+            return await update_person_profile(user_id)
+        return False
     except Exception:
         log.exception("Person memory analysis failed for user %s", user_id)
+        return False
 
 
 def _person_analysis_finished(user_id, completed):
     if person_analysis_tasks.get(user_id) is completed:
         person_analysis_tasks.pop(user_id, None)
     try:
-        completed.result()
-        if count_person_unanalysed(user_id) >= 5:
+        succeeded = completed.result()
+        if succeeded and count_person_unanalysed(user_id) >= 5:
             schedule_person_analysis(user_id)
     except asyncio.CancelledError:
         pass
@@ -1261,7 +1266,7 @@ def relevant_group_memory(chat_id, query, limit=8):
 async def update_person_profile(user_id):
     rows = get_person_messages(user_id, limit=100, only_unanalysed=True)
     if not rows:
-        return
+        return False
     previous = get_person_profile(user_id) or "Пока нет устойчивого портрета."
     name = rows[-1].get("display_name", "Собеседник")
     source = "\n".join(
@@ -1290,7 +1295,7 @@ async def update_person_profile(user_id):
         parsed = json.loads(cleaned)
     except (TypeError, ValueError):
         log.warning("Person memory returned invalid JSON for user %s", user_id)
-        return
+        return False
     private_context = str(parsed.get("private_context", "")).strip()[:6000]
     group_context = str(parsed.get("group_context", "")).strip()[:3000]
     if private_context or group_context:
@@ -1299,6 +1304,8 @@ async def update_person_profile(user_id):
             group_profile=group_context,
         )
         mark_person_messages_analysed(user_id)
+        return True
+    return False
 
 
 async def update_encyclopedia(chat_id):
@@ -1354,7 +1361,9 @@ async def portrait(update,context):
     if target.id != update.effective_user.id and not await admin(update):
         await update.effective_message.reply_text("Чужой портрет может посмотреть только сам участник или администратор.")
         return
-    await update.effective_message.reply_text(get_profile(update.effective_chat.id,target.id) or "Портрет ещё не проявился. Нужны новые сообщения и включённая летопись.")
+    is_private = getattr(update.effective_chat, "type", None) == "private"
+    profile = get_person_profile(target.id, for_group=not is_private) or get_profile(update.effective_chat.id,target.id)
+    await update.effective_message.reply_text(profile or "Портрет ещё не проявился. Сказу нужно немного пообщаться с этим человеком.")
 
 async def lore_cmd(update,context):
     await update.effective_message.reply_text(get_group_summary(update.effective_chat.id) or "Книга пока чиста. Летопись появится после накопления сообщений и анализа.")
