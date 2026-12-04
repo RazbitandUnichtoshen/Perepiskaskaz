@@ -1284,6 +1284,11 @@ async def update_person_profile(user_id):
         f"[{row.get('created_at') or 'дата неизвестна'}; {row.get('chat_id')}] {row.get('display_name')}: {row.get('message','')[:600]}"
         for row in rows[-80:]
     )
+    private_replies = get_skaz_diary(user_id, limit=30, user_id=user_id)
+    if private_replies:
+        source += "\n\nЛИЧНЫЕ ОТВЕТЫ СКАЗА В ЭТОМ ДИАЛОГЕ:\n" + "\n".join(
+            f"Сказ: {row.get('reply','')[:500]}" for row in private_replies[-20:]
+        )
     prompt = (
         "Ты ведёшь долговременную память о конкретном человеке, с которым Сказ общается в Telegram. "
         "Обнови портрет на основе его собственных сообщений из личных чатов и групп. Верни только JSON "
