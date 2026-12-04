@@ -268,7 +268,7 @@ def test_forget_person_data_removes_cross_chat_history_and_keeps_opt_out(tmp_pat
 
 
 
-def test_group_enable_backfills_and_reactivates_agreed_automatic_memory(tmp_path, monkeypatch):
+def test_group_enable_backfills_without_overriding_explicit_opt_out(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "DB", tmp_path / "group_backfill.db")
     storage.init_db()
     chat_id = -1001234
@@ -278,7 +278,7 @@ def test_group_enable_backfills_and_reactivates_agreed_automatic_memory(tmp_path
 
     assert storage.enable_chat_memory_for_existing_members(chat_id, "2026-12-04T10:00:00+00:00") == 2
     assert storage.has_memory_consent(chat_id, 10) is True
-    assert storage.has_memory_consent(chat_id, 20) is True
+    assert storage.has_memory_consent(chat_id, 20) is False
     assert len(storage.get_recent_messages(chat_id, 10)) == 2
 
 
