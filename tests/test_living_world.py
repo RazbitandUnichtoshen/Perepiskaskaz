@@ -796,7 +796,7 @@ def test_open_promise_gets_one_timed_followup_without_assuming_completion(tmp_pa
         99 if label == "encounter-chance" else 0
     ))
     npc_life.daily_npc_life({
-        "day_index": 11, "location": "Серый тракт", "region": "Кагалот"
+        "day_index": 7, "location": "Серый тракт", "region": "Кагалот"
     })
     events = get_skaz_npc_events("pending", 20)
     followups = [e for e in events if "обещанию №" in e["title"]]
