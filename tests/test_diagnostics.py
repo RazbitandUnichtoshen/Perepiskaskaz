@@ -64,6 +64,10 @@ class DiagnosticLogTests(unittest.TestCase):
         self.assertIn("[ТОКЕН GITHUB СКРЫТ]", snapshot)
         self.assertIn("[ТОКЕН SLACK СКРЫТ]", snapshot)
         self.assertIn("[КЛЮЧ AWS СКРЫТ]", snapshot)
+        private_key = "-----BEGIN PRIVATE KEY-----\\nsecret-material\\n-----END PRIVATE KEY-----"
+        protected = diagnostics.build_conversation_snapshot([{"role": "user", "text": private_key}])
+        self.assertNotIn("secret-material", protected)
+        self.assertIn("[ЗАКРЫТЫЙ КЛЮЧ СКРЫТ]", protected)
 
     def test_conversation_snapshot_is_bounded(self):
         rows = [{"role": "user", "time": str(i), "text": f"строка {i}"} for i in range(500)]
