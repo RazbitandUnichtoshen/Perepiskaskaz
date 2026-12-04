@@ -15,6 +15,9 @@ import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
+import android.widget.CheckBox;
+import android.text.InputType;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -36,6 +39,9 @@ public class MainActivity extends Activity {
     private TextView statusView;
     private TextView logView;
     private Uri logFolder;
+    private EditText telegramTokenField;
+    private EditText openRouterKeyField;
+    private EditText modelField;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -85,6 +91,13 @@ public class MainActivity extends Activity {
         addButton(root, "5 · АВТОНАСТРОИТЬ TERMUX", v -> runManager("setup"));
         addButton(root, "ПРОВЕРИТЬ ПОДКЛЮЧЕНИЕ", v -> runManager("status"));
 
+        section(root, "СЕКРЕТЫ И НАСТРОЙКИ");
+        addSecretField(root, "Telegram Bot Token", true, 1);
+        addSecretField(root, "OpenRouter API Key", true, 2);
+        addSecretField(root, "Модель OpenRouter", false, 3);
+        addButton(root, "СОХРАНИТЬ ТОКЕНЫ И НАСТРОЙКИ", v -> saveCredentials());
+        addButton(root, "УДАЛИТЬ СОХРАНЁННЫЕ ТОКЕНЫ", v -> clearCredentials());
+
         section(root, "УПРАВЛЕНИЕ СКАЗОМ");
         addButton(root, "ОБНОВИТЬ И ПЕРЕЗАПУСТИТЬ", v -> runManager("update"));
         addButton(root, "ЗАПУСТИТЬ СКАЗА", v -> runManager("start"));
@@ -122,6 +135,69 @@ public class MainActivity extends Activity {
         b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF344354));
         LinearLayout.LayoutParams p = matchWrap(); p.topMargin = dp(5);
         root.addView(b, p); b.setOnClickListener(listener);
+    }
+
+
+    private void addSecretField(LinearLayout root, String label, boolean secret, int which) {
+        TextView title = new TextView(this);
+        title.setText(label);
+        title.setTextColor(0xFFD3D9E0);
+        title.setTextSize(13);
+        title.setPadding(0, dp(9), 0, dp(3));
+        root.addView(title, matchWrap());
+
+        EditText field = new EditText(this);
+        field.setSingleLine(true);
+        field.setTextColor(0xFFF0E6D2);
+        field.setHintTextColor(0xFF8995A3);
+        field.setHint(secret ? "Вставь значение — оно будет сохранено зашифрованным" : "openrouter/free");
+        field.setTextSize(14);
+        field.setPadding(dp(12), dp(8), dp(12), dp(8));
+        field.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF8995A3));
+        field.setInputType(secret
+                ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD
+                : InputType.TYPE_CLASS_TEXT);
+        if (which == 1) telegramTokenField = field;
+        else if (which == 2) openRouterKeyField = field;
+        else modelField = field;
+        String saved = CredentialStore.get(this, which == 1 ? "telegram_token" :
+                which == 2 ? "openrouter_key" : "openrouter_model");
+        if (saved != null && !saved.isEmpty()) field.setText(saved);
+        root.addView(field, matchWrap());
+
+        if (secret) {
+            CheckBox reveal = new CheckBox(this);
+            reveal.setText("Показать значение");
+            reveal.setTextColor(0xFF9BA7B4);
+            reveal.setTextSize(12);
+            reveal.setOnCheckedChangeListener((button, checked) -> field.setInputType(
+                    checked ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                            : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD));
+            root.addView(reveal, matchWrap());
+        }
+    }
+
+    private void saveCredentials() {
+        String telegram = telegramTokenField.getText().toString().trim();
+        String openRouter = openRouterKeyField.getText().toString().trim();
+        String model = modelField.getText().toString().trim();
+        try {
+            if (!telegram.isEmpty()) CredentialStore.put(this, "telegram_token", telegram);
+            if (!openRouter.isEmpty()) CredentialStore.put(this, "openrouter_key", openRouter);
+            CredentialStore.put(this, "openrouter_model", model.isEmpty() ? "openrouter/free" : model);
+            showStatus("Настройки сохранены в зашифрованном хранилище Android. Пустые поля секретов не перезаписывают прежние значения.");
+            Toast.makeText(this, "Сохранено на этом устройстве", Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            showStatus("Не удалось безопасно сохранить настройки: " + e.getMessage());
+        }
+    }
+
+    private void clearCredentials() {
+        CredentialStore.clear(this);
+        telegramTokenField.setText("");
+        openRouterKeyField.setText("");
+        modelField.setText("openrouter/free");
+        showStatus("Сохранённые токены удалены с этого устройства.");
     }
 
     private void copyTermuxConfig() {
