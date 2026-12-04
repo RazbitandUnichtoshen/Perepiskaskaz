@@ -31,6 +31,19 @@ def init_db():
         CREATE TABLE IF NOT EXISTS skaz_diary(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,reply TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_world_state(state_key TEXT PRIMARY KEY,state_json TEXT NOT NULL,updated_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_adventures(day_index INTEGER PRIMARY KEY,event_json TEXT NOT NULL,created_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS skaz_life_choices(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            day_index INTEGER NOT NULL UNIQUE,
+            prompt TEXT NOT NULL,
+            options_json TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','chosen','expired')),
+            selected_key TEXT,
+            consequence TEXT,
+            focus_project TEXT,
+            created_at TEXT NOT NULL,
+            resolved_at TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_skaz_life_choices_status ON skaz_life_choices(status,day_index DESC);
         CREATE TABLE IF NOT EXISTS skaz_projects(slug TEXT PRIMARY KEY,title TEXT NOT NULL,description TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','completed')),progress INTEGER NOT NULL DEFAULT 0,target INTEGER NOT NULL,start_day INTEGER NOT NULL,last_progress_day INTEGER,completed_day INTEGER,milestone_json TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_skaz_projects_status ON skaz_projects(status,start_day);
         CREATE TABLE IF NOT EXISTS skaz_project_log(id INTEGER PRIMARY KEY AUTOINCREMENT,project_slug TEXT NOT NULL,day_index INTEGER NOT NULL,event_type TEXT NOT NULL CHECK(event_type IN ('milestone','completed')),description TEXT NOT NULL,created_at TEXT NOT NULL,UNIQUE(project_slug,day_index));
@@ -671,6 +684,116 @@ def resolve_skaz_npc_event(event_id, status="resolved"):
             (status, int(event_id)),
         )
         return cursor.rowcount > 0
+
+
+
+def create_skaz_life_choice(day_index, prompt, options, created_at):
+    """Persist one consequential two-way life choice for Skaz per world day."""
+    import json
+    if not isinstance(options, (list, tuple)) or len(options) != 2:
+        raise ValueError("A life choice must have exactly two options")
+    normalized = []
+    for option in options:
+        key = str(option.get("key", ""))
+        focus = str(option.get("focus_project", ""))
+        label = str(option.get("label", "")).strip()[:180]
+        consequence = str(option.get("consequence", "")).strip()[:500]
+        if key not in ("1", "2") or not label or not consequence or not focus:
+            raise ValueError("Invalid life choice option")
+        normalized.append({"key": key, "focus_project": focus, "label": label, "consequence": consequence})
+    encoded = json.dumps(normalized, ensure_ascii=False, sort_keys=True)
+    with connect() as c:
+        c.execute(
+            "INSERT OR IGNORE INTO skaz_life_choices(day_index,prompt,options_json,created_at) VALUES(?,?,?,?)",
+            (int(day_index), str(prompt)[:700], encoded, str(created_at)),
+        )
+        row = c.execute(
+            "SELECT id,day_index,prompt,options_json,status,selected_key,consequence,focus_project,created_at,resolved_at "
+            "FROM skaz_life_choices WHERE day_index=?", (int(day_index),)
+        ).fetchone()
+    return _decode_skaz_life_choice(row) if row else None
+
+
+def _decode_skaz_life_choice(row):
+    import json
+    if not row:
+        return None
+    item = dict(row)
+    try:
+        item["options"] = json.loads(item.pop("options_json"))
+    except (TypeError, ValueError):
+        item["options"] = []
+    return item
+
+
+def get_skaz_life_choice(choice_id):
+    with connect() as c:
+        row = c.execute(
+            "SELECT id,day_index,prompt,options_json,status,selected_key,consequence,focus_project,created_at,resolved_at "
+            "FROM skaz_life_choices WHERE id=?", (int(choice_id),)
+        ).fetchone()
+    return _decode_skaz_life_choice(row)
+
+
+def get_pending_skaz_life_choice():
+    with connect() as c:
+        row = c.execute(
+            "SELECT id,day_index,prompt,options_json,status,selected_key,consequence,focus_project,created_at,resolved_at "
+            "FROM skaz_life_choices WHERE status='pending' ORDER BY day_index DESC,id DESC LIMIT 1"
+        ).fetchone()
+    return _decode_skaz_life_choice(row)
+
+
+def get_latest_skaz_life_choice():
+    with connect() as c:
+        row = c.execute(
+            "SELECT id,day_index,prompt,options_json,status,selected_key,consequence,focus_project,created_at,resolved_at "
+            "FROM skaz_life_choices ORDER BY day_index DESC,id DESC LIMIT 1"
+        ).fetchone()
+    return _decode_skaz_life_choice(row)
+
+
+def get_skaz_life_focus():
+    with connect() as c:
+        row = c.execute(
+            "SELECT focus_project FROM skaz_life_choices "
+            "WHERE status='chosen' AND focus_project IS NOT NULL "
+            "ORDER BY day_index DESC,id DESC LIMIT 1"
+        ).fetchone()
+    return row["focus_project"] if row else None
+
+
+def resolve_skaz_life_choice(choice_id, option_key, resolved_at):
+    key = str(option_key)
+    if key not in ("1", "2"):
+        return None
+    with connect() as c:
+        row = c.execute(
+            "SELECT id,day_index,prompt,options_json,status,selected_key,consequence,focus_project,created_at,resolved_at "
+            "FROM skaz_life_choices WHERE id=? AND status='pending'", (int(choice_id),)
+        ).fetchone()
+        choice = _decode_skaz_life_choice(row)
+        if not choice:
+            return None
+        selected = next((option for option in choice["options"] if option["key"] == key), None)
+        if not selected:
+            return None
+        cur = c.execute(
+            "UPDATE skaz_life_choices SET status='chosen',selected_key=?,consequence=?,focus_project=?,resolved_at=? "
+            "WHERE id=? AND status='pending'",
+            (key, selected["consequence"], selected["focus_project"], str(resolved_at), int(choice_id)),
+        )
+        if cur.rowcount != 1:
+            return None
+        choice.update({
+            "status": "chosen", "selected_key": key,
+            "consequence": selected["consequence"],
+            "focus_project": selected["focus_project"],
+            "resolved_at": str(resolved_at),
+            "selected_option": selected,
+        })
+        return choice
+
 
 
 def get_skaz_npc_relationships():
