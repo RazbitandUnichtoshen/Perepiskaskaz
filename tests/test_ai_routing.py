@@ -140,11 +140,34 @@ def test_fallback_answers_how_are_you_like_a_person(monkeypatch):
     assert "уточни одну вещь" not in answer.lower()
 
 
-def test_fallback_describes_skaz_in_first_person():
+def test_fallback_does_not_invent_skaz_activity_without_world_state():
     import bot
     answer = bot.ordinary_fallback(-100, "Сказ, чем занимаешься?")
-    assert any(phrase in answer.lower() for phrase in ("сижу", "сейчас дома", "отдыхаю"))
-    assert "за окном мой чёрный кот" not in answer.lower()
+    assert "не могу свериться" in answer.lower()
+    assert "сижу на чердаке" not in answer.lower()
+    assert "перебираю находки" not in answer.lower()
+
+
+def test_fallback_uses_confirmed_world_state_for_skaz_activity():
+    import bot
+    answer = bot.ordinary_fallback(
+        -100,
+        "Сказ, чем занимаешься?",
+        life_state={
+            "location": "в старой башне",
+            "weather": "мелкий дождь",
+            "adventure": "Чиню фонарь у лестницы.",
+        },
+    )
+    assert "старой башне" in answer.lower()
+    assert "чиню фонарь" in answer.lower()
+
+
+def test_fallback_does_not_invent_a_quiet_day_without_world_state():
+    import bot
+    answer = bot.ordinary_fallback(-100, "Сказ, как дела?")
+    assert "не хочу выдумывать" in answer.lower()
+    assert "без больших происшествий" not in answer.lower()
 
 
 def test_proactive_join_is_limited_to_group_chats(monkeypatch):
