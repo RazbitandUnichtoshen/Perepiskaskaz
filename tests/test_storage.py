@@ -181,3 +181,61 @@ def test_preferred_names_are_persistent_editable_and_isolated(tmp_path, monkeypa
     assert storage.clear_preferred_name(101) is True
     assert storage.clear_preferred_name(101) is False
     assert storage.get_preferred_name(101) is None
+
+
+
+def test_memory_defaults_are_automatic_but_explicit_opt_out_is_respected(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "memory_defaults.db")
+    storage.init_db()
+    chat_id, user_id = -100900, 501
+
+    assert storage.ensure_memory_default(chat_id, user_id, True, "2026-12-04T10:00:00Z")
+    assert storage.has_memory_consent(chat_id, user_id) is True
+
+    storage.set_memory_consent(chat_id, user_id, False, "2026-12-04T11:00:00Z")
+    assert storage.ensure_memory_default(chat_id, user_id, True, "2026-12-04T12:00:00Z") is False
+    assert storage.has_memory_consent(chat_id, user_id) is False
+
+
+def test_person_memory_joins_private_and_group_chats_by_telegram_user_id(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "cross_chat.db")
+    storage.init_db()
+    user_id = 777
+    private_chat, group_chat = user_id, -100777
+
+    storage.ensure_memory_default(private_chat, user_id, True, "2026-12-04T10:00:00Z")
+    storage.ensure_memory_default(group_chat, user_id, True, "2026-12-04T10:00:00Z")
+    storage.save_message(private_chat, user_id, "Лис", "В личке рассказал про любовь к старым картам", 1, "2026-12-04T10:01:00Z")
+    storage.save_message(group_chat, user_id, "Лис", "В группе пошутил про карты и компас", 2, "2026-12-04T10:02:00Z")
+
+    rows = storage.get_person_messages(user_id, limit=20)
+    assert [row["chat_id"] for row in rows] == [private_chat, group_chat]
+    assert storage.count_person_unanalysed(user_id) == 2
+
+    storage.save_person_profile(
+        user_id, "Лис", "Личный портрет: любит карты.",
+        "2026-12-04T10:03:00Z", group_profile="Общий портрет: любит карты и шутит про компас.",
+    )
+    assert "Личный портрет" in storage.get_person_profile(user_id)
+    assert "Общий портрет" in storage.get_person_profile(user_id, for_group=True)
+
+    storage.mark_person_messages_analysed(user_id)
+    assert storage.count_person_unanalysed(user_id) == 0
+
+
+def test_forget_person_data_removes_cross_chat_history_and_keeps_opt_out(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "forget_person.db")
+    storage.init_db()
+    user_id = 888
+    private_chat, group_chat = user_id, -100888
+    storage.ensure_memory_default(private_chat, user_id, True, "2026-12-04T10:00:00Z")
+    storage.ensure_memory_default(group_chat, user_id, True, "2026-12-04T10:00:00Z")
+    storage.save_message(private_chat, user_id, "Путник", "Личная запись", 1, "2026-12-04T10:01:00Z")
+    storage.save_message(group_chat, user_id, "Путник", "Групповая запись", 2, "2026-12-04T10:02:00Z")
+    storage.save_person_profile(user_id, "Путник", "личное", "2026-12-04T10:03:00Z", "общее")
+
+    assert storage.forget_person_data(user_id) == 2
+    assert storage.get_person_profile(user_id) is None
+    assert storage.get_person_messages(user_id) == []
+    assert storage.has_memory_consent(private_chat, user_id) is False
+    assert storage.has_memory_consent(group_chat, user_id) is False
