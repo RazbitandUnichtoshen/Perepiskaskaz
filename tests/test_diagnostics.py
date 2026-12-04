@@ -30,10 +30,23 @@ class DiagnosticLogTests(unittest.TestCase):
             self.assertNotIn("private conversation", target.read_text(encoding="utf-8"))
 
     def test_secret_values_are_redacted(self):
-        value = diagnostics._safe("Bearer abcdefghijklmnop bot123456:ABC_def-123 sk-or-v1-123456789012345678")
-        self.assertNotIn("abcdefghijklmnop", value)
-        self.assertNotIn("ABC_def-123", value)
-        self.assertNotIn("sk-or-v1-123456789012345678", value)
+        secrets = [
+            "Bearer abcdefghijklmnop",
+            "bot123456:ABC_def-123",
+            "sk-or-v1-123456789012345678",
+            "ghp_" + "A" * 36,
+            "github_pat_" + "B" * 32,
+            "xoxb-" + "1234567890-abcdefghijklmnop",
+            "AKIA" + "A" * 16,
+            "https://example.test/?access_token=very-secret-value",
+            "api_key=another-secret-value",
+            "-----BEGIN PRIVATE KEY-----\\nprivate-material\\n-----END PRIVATE KEY-----",
+        ]
+        value = diagnostics._safe(" | ".join(secrets), limit=2000)
+        for secret in secrets:
+            self.assertNotIn(secret, value)
+        for marker in ("[REDACTED",):
+            self.assertIn(marker, value)
 
 
     def test_conversation_snapshot_preserves_dialogue_but_redacts_credentials(self):
