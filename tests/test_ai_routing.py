@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 import base64
+import asyncio
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from bot import build_openrouter_content
@@ -184,3 +185,32 @@ def test_system_prompt_encourages_original_but_clear_expressions():
     assert "собственные обороты речи" in prompt
     assert "смысл всё равно должен считываться" in prompt
     assert "не повторяй недавно использованные" in prompt
+
+
+def test_ask_ai_uses_local_model_after_provider_failure(monkeypatch):
+    import bot
+
+    async def fail_online(*args, **kwargs):
+        raise RuntimeError("provider unavailable")
+
+    monkeypatch.setattr(bot, "_ask_ai_locked", fail_online)
+    monkeypatch.setattr(bot, "_local_model_response", lambda system, prompt: "Ответ от локальной модели")
+    assert asyncio.run(bot.ask_ai("system", "prompt")) == "Ответ от локальной модели"
+
+
+def test_ask_ai_does_not_send_images_to_text_local_model(monkeypatch):
+    import bot
+
+    async def fail_online(*args, **kwargs):
+        raise RuntimeError("provider unavailable")
+
+    called = []
+    monkeypatch.setattr(bot, "_ask_ai_locked", fail_online)
+    monkeypatch.setattr(bot, "_local_model_response", lambda *args: called.append(args) or "unexpected")
+    try:
+        asyncio.run(bot.ask_ai("system", "prompt", images=[b"image"]))
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("image request should remain on the existing image fallback")
+    assert not called
