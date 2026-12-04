@@ -90,7 +90,7 @@ async def upload_diagnostics(token, repository=REPOSITORY):
         if not snapshot:
             return False
         compressed = gzip.compress(snapshot.encode("utf-8"), mtime=0)
-    encoded = base64.b64encode(compressed).decode("ascii")
+        encoded = base64.b64encode(compressed).decode("ascii")
         if len(encoded) > 900_000:
             encoded = base64.b64encode(snapshot[-650_000:].encode("utf-8")).decode("ascii")
 
