@@ -571,7 +571,7 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
     )
     if has_image:
         return "Картинку получил, но сейчас не могу её рассмотреть. Не стану делать вид, будто что-то на ней разглядел. Расскажешь, что там?"
-    if re.search(r"\b(?:что происходит|что творится|как там дела)\\b", lowered) and "город" in lowered:
+    if re.search(r"\b(?:что происходит|что творится|как там дела)\b", lowered) and "город" in lowered:
         if life_state:
             location = str(life_state.get("location") or "").strip()
             activity = str(life_state.get("adventure") or "").strip()
@@ -579,12 +579,12 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
                 details = [f"Я сейчас в {location}." if location else "", activity]
                 return " ".join(part for part in details if part)
         return "О всём городе сейчас достоверно не расскажу: у меня нет свежих сведений. Не хочу выдавать догадки за новости."
-    if re.search(r"\b(?:глажу|гладить|чешу|чешет|ласкаю|играю)\\b.*\\bкошк", lowered) or (
-        "кошк" in lowered and re.search(r"\b(?:глажу|чешу|ласкаю|играю)\\b", lowered)
+    if re.search(r"\b(?:глажу|гладить|чешу|чешет|ласкаю|играю)\b.*\bкошк", lowered) or (
+        "кошк" in lowered and re.search(r"\b(?:глажу|чешу|ласкаю|играю)\b", lowered)
     ):
         cat_name = "Заплатке" if "заплат" in lowered else "твоей кошке"
         return f"{cat_name} повезло — ей досталась порция внимания. Передай от меня привет."
-    if "после работы" in lowered or re.search(r"\bприш[её]л\\b.*\\bработ", lowered):
+    if "после работы" in lowered or re.search(r"\bприш[её]л\b.*\bработ", lowered):
         return "Надеюсь, рабочий день не вымотал тебя окончательно. Хорошо, что он уже позади."
     if not mentioned and not query:
         return ""
@@ -627,6 +627,12 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
             "Я Сказ. Чёрный кот, шесть лап, два хвоста. Живу в Кагалоте. А остальное лучше узнавать не за один вечер.",
             "Сказ. Живу в Кагалоте, перебиваюсь своими делами и иногда лезу туда, куда не стоило бы. Имя, думаю, ты уже запомнил.",
         ))
+    if re.fullmatch(r"(?:интересно|ясно|понятно|ага|угу|хорошо|ладно|неплохо)[.!? ]*", lowered):
+        return choose((
+            "Да, тут есть о чём подумать.",
+            "Угу. Не буду торопить тебя — я слушаю.",
+            "Вот и я об этом задумался.",
+        ))
     matches = search_messages(chat_id, query, limit=5) if is_enabled(chat_id) and len(query) >= 3 else []
     if seed is not None:
         matches = [item for item in matches if item.get("telegram_message_id") != seed]
@@ -635,13 +641,7 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
         date = best.get("created_at") or "дата неизвестна"
         return (f"Погоди, это напоминает мне одну вашу старую запись. {best['display_name']} писал(а) "
                 f"({date}): «{best['message'][:220]}». Похоже на то, о чём ты спрашиваешь?")
-    if re.fullmatch(r"(?:интересно|ясно|понятно|ага|угу|хорошо|ладно|неплохо)[.!? ]*", lowered):
-        return choose((
-            "Да, тут есть о чём подумать.",
-            "Угу. Не буду торопить тебя — я слушаю.",
-            "Вот и я об этом задумался.",
-        ))
-    if len(query.split()) <= 4 and not re.search(r"\b(?:почему|зачем|как|что|где|когда|можешь|поможешь|думаешь)\\b", lowered):
+    if len(query.split()) <= 4 and not re.search(r"\b(?:почему|зачем|как|что|где|когда|можешь|поможешь|думаешь)\b", lowered):
         return choose((
             "Я слушаю. Продолжай, если хочется.",
             "Понял тебя. Не буду вытягивать подробности клещами.",
