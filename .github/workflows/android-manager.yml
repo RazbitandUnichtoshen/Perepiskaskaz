@@ -53,7 +53,7 @@ jobs:
 
       - name: Check Python syntax
         run: |
-          python -m py_compile android_entry.py bot.py storage.py world.py adventures.py living_world.py skaz_projects.py shop.py npc_life.py npc_goals.py canon_history.py interworld_research.py diagnostics.py openrouter_policy.py
+          python -m py_compile android_entry.py bot.py core_engine.py storage.py world.py adventures.py living_world.py skaz_projects.py shop.py npc_life.py npc_goals.py canon_history.py interworld_research.py diagnostics.py openrouter_policy.py
 
       - name: Verify Android project inputs
         run: |
@@ -62,6 +62,8 @@ jobs:
           test -f android-manager/app/src/main/java/com/skaz/manager/BotRuntimeService.java
           test -f android-manager/app/src/main/java/com/skaz/manager/BootReceiver.java
           test -f android_entry.py
+          test -f core_engine.py
+          test -f openrouter_policy.py
           test -f bot/SKAZ_PERSONA.md
           test -f bot/SKAZ_VOICE.md
           test -f interworld_research.py
