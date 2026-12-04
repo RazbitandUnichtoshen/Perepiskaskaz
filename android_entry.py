@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 
 
-def run_bot(telegram_token, openrouter_key, model, data_dir, lore_dir, github_token=''):
+def run_bot(telegram_token, openrouter_key, model, data_dir, lore_dir, github_token='', local_model_path=''):
     data = Path(str(data_dir))
     lore = Path(str(lore_dir))
     data.mkdir(parents=True, exist_ok=True)
@@ -15,6 +15,7 @@ def run_bot(telegram_token, openrouter_key, model, data_dir, lore_dir, github_to
     os.environ["TELEGRAM_BOT_TOKEN"] = str(telegram_token)
     os.environ["OPENROUTER_API_KEY"] = str(openrouter_key)
     os.environ["OPENROUTER_MODEL"] = str(model or "openrouter/free")
+    os.environ["SKAZ_LOCAL_MODEL_PATH"] = str(local_model_path or "")
     if github_token:
         os.environ["SKAZ_GITHUB_TOKEN"] = str(github_token)
     else:
@@ -49,6 +50,20 @@ def run_bot(telegram_token, openrouter_key, model, data_dir, lore_dir, github_to
     # Add the app-private data folder first for writable runtime state.
     if str(data) not in sys.path:
         sys.path.insert(0, str(data))
+    local_runtime = None
+    if local_model_path and Path(str(local_model_path)).is_file():
+        try:
+            from java import jclass
+            local_runtime = jclass("com.skaz.manager.LocalModelRuntime")
+            backend = local_runtime.initialize(str(local_model_path))
+            logging.getLogger("chronicle").info("Local model ready; backend=%s", str(backend))
+            os.environ["SKAZ_LOCAL_LLM_AVAILABLE"] = "1"
+        except Exception as error:
+            local_runtime = None
+            os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
+            logging.getLogger("chronicle").warning(
+                "Local model unavailable; using offline core (%s)", type(error).__name__
+            )
     try:
         import bot
         write_status("Модули Сказа загружены. Запускаю Telegram polling…")
@@ -60,4 +75,9 @@ def run_bot(telegram_token, openrouter_key, model, data_dir, lore_dir, github_to
     try:
         bot.main()
     finally:
+        if local_runtime is not None:
+            try:
+                local_runtime.shutdown()
+            except Exception:
+                logging.getLogger("chronicle").warning("Local model shutdown failed")
         loop.close()
