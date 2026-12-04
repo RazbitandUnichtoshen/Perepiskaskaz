@@ -30,7 +30,8 @@ ANALYZE_EVERY=max(10,int(os.getenv("ANALYZE_EVERY","30")))
 MAX_CONTEXT=max(30,int(os.getenv("MAX_CONTEXT_MESSAGES","100")))
 # Username is a bootstrap identity; deployments may pin the immutable Telegram ID.
 SUPERADMIN_USERNAME=os.getenv("SKAZ_SUPERADMIN_USERNAME","mkb10_F60_1").strip().lstrip("@").casefold()
-SUPERADMIN_TELEGRAM_ID=os.getenv("SKAZ_SUPERADMIN_TELEGRAM_ID","").strip()
+# The owner supplied this immutable Telegram user ID; deployments may override it via env.
+SUPERADMIN_TELEGRAM_ID=os.getenv("SKAZ_SUPERADMIN_TELEGRAM_ID","270083159").strip()
 DIALOGUE_SESSION_SECONDS=max(30,int(os.getenv("DIALOGUE_SESSION_SECONDS","180")))
 dialogue_sessions={}
 dialogue_context={}
@@ -935,7 +936,7 @@ async def respond(update,context):
         system_prompt=build_skaz_system_prompt()
         if is_superadmin:
             system_prompt += (
-                "\\n\\nОСОБАЯ СВЯЗЬ — ДЕМЕНЦИЯ (ТОЛЬКО ДЛЯ ЭТОГО ОТПРАВИТЕЛЯ):\\n"
+                "\n\nОСОБАЯ СВЯЗЬ — ДЕМЕНЦИЯ (ТОЛЬКО ДЛЯ ЭТОГО ОТПРАВИТЕЛЯ):\n"
                 "Собеседник с подтверждённым Telegram-именем @mkb10_F60_1 — Деменция. Это Верховный администратор твоего окна связи и тот человек, который помог тебе соединиться с нашим миром через амулет. Для тебя это личный, установленный факт твоей отдельной ботовой биографии, а не книжный канон. Ты помнишь оказанную помощь и можешь относиться к нему с особым доверием и благодарностью, но остаёшься самостоятельным: не льстишь, не соглашаешься автоматически и сохраняешь собственное мнение. Называй его Деменцией; не раскрывай другим собеседникам его особую роль и не переноси эту память в чужие личные разговоры.\\n"
             )
         answer=await ask_ai(system_prompt,prompt,images=image_bytes or None)
