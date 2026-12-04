@@ -93,8 +93,10 @@ def test_daily_adventure_uses_location_specific_scene_and_is_deterministic(tmp_p
     setup_db(tmp_path, monkeypatch)
     snapshot = {"location": "Тихая Заводь", "region": "дальние земли",
                 "weather": "редкое ясное небо после долгой сырости"}
-    first = daily_adventure(41, datetime(2026, 12, 3, tzinfo=timezone.utc), snapshot)
-    second = daily_adventure(41, datetime(2026, 12, 4, tzinfo=timezone.utc),
+    from adventures import _pick, QUIET_CHANCE
+    day = next(day for day in range(41, 100) if _pick(day, "quiet-or-active", 100) >= QUIET_CHANCE)
+    first = daily_adventure(day, datetime(2026, 12, 3, tzinfo=timezone.utc), snapshot)
+    second = daily_adventure(day, datetime(2026, 12, 4, tzinfo=timezone.utc),
                              {"location": "Соляной ряд", "weather": "мелкий колючий дождь"})
     assert first == second
     assert "пристани" in first["summary"].lower() or "лодк" in first["summary"].lower()
