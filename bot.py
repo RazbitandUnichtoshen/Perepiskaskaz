@@ -691,7 +691,7 @@ async def start(update,context):
     await update.effective_message.reply_text(greeting)
     if update.effective_chat and update.effective_chat.type == "private":
         if has_memory_consent(update.effective_chat.id, user.id):
-            save_skaz_diary(update.effective_chat.id,greeting,datetime.now(timezone.utc).isoformat())
+            save_skaz_diary(update.effective_chat.id,greeting,datetime.now(timezone.utc).isoformat(),user_id=user.id)
         schedule_chat_archive_sync(update.effective_chat.id, user.id)
  
 async def privacy_cmd(update, context):
@@ -1191,7 +1191,7 @@ async def respond(update,context):
         for part in split_telegram_message(answer):
             await msg.reply_text(part)
     if has_memory_consent(chat_id, update.effective_user.id):
-        save_skaz_diary(chat_id, answer, datetime.now(timezone.utc).isoformat())
+        save_skaz_diary(chat_id, answer, datetime.now(timezone.utc).isoformat(),user_id=update.effective_user.id)
         schedule_chat_archive_sync(chat_id, update.effective_user.id)
     session=dialogue_context.get(chat_id)
     if session and session.get("expires",0)>time.monotonic():
@@ -1415,10 +1415,12 @@ async def update_person_profile(user_id):
         f"{row.get('display_name')}: {row.get('message','')[:600]}"
         for row in rows[-80:]
     )
-    private_replies = get_skaz_diary(user_id, limit=30, user_id=user_id)
-    if private_replies:
-        source += "\n\nЛИЧНЫЕ ОТВЕТЫ СКАЗА В ЭТОМ ДИАЛОГЕ:\n" + "\n".join(
-            f"Сказ: {row.get('reply','')[:500]}" for row in private_replies[-20:]
+    addressed_replies = get_person_skaz_replies(user_id, limit=40)
+    if addressed_replies:
+        source += "\n\nОТВЕТЫ СКАЗА ЭТОМУ ЧЕЛОВЕКУ В РАЗНЫХ БЕСЕДАХ:\n" + "\n".join(
+            f"[{'ЛИЧНЫЙ ЧАТ' if int(row.get('chat_id') or 0) == int(user_id) else 'ОБЩАЯ БЕСЕДА'}; "
+            f"{row.get('created_at') or 'дата неизвестна'}] Сказ: {row.get('reply','')[:500]}"
+            for row in addressed_replies[-30:]
         )
     prompt = (
         "Ты ведёшь долговременную память о конкретном человеке, с которым Сказ общается в Telegram. "
@@ -1434,7 +1436,12 @@ async def update_person_profile(user_id):
         "Не переносить в group_context личные признания, конфликты, здоровье, отношения, финансы, семейные "
         "обстоятельства и точные цитаты из личных сообщений. Не выдумывай, не делай психологических диагнозов "
         "и не выдавай догадки за факты. Отмечай, что впечатление предварительное и может меняться. "
-        "Если не хватает данных, оставь соответствующее поле кратким. Ограничь private_context 6000, "
+        "Если не хватает данных, оставь соответствующее поле кратким. Сохраняй устойчивые факты, "
+        "долгие проекты, обещания, незаконченные темы и сложившиеся общие шутки из прежнего портрета; "
+        "не удаляй их только потому, что в новой пачке они не упоминались. Исправляй прежнюю запись "
+        "только при явном уточнении или противоречии от самого человека. Отдельно учитывай историю "
+        "ответов Сказа этому человеку: не приписывай человеку слова Сказа, но помни совместные темы, "
+        "обещания и уже данные ответы. Не превращай портрет в перечень сообщений. Ограничь private_context 6000, "
         "group_context 3000 символами.\n\n"
         f"ПРЕДЫДУЩИЙ ЛИЧНЫЙ ПОРТРЕТ:\n{previous[:6000]}\n\nПРЕДЫДУЩИЙ ОБЩИЙ ПОРТРЕТ:\n{previous_group[:3000]}\n\nСООБЩЕНИЯ ЭТОГО ЧЕЛОВЕКА:\n{source}"
     )
@@ -1635,7 +1642,7 @@ async def private_initiative_loop(app):
                     await app.bot.send_message(chat_id=contact["chat_id"],text=part)
                 created=now.isoformat()
                 mark_private_proactive_sent(contact["chat_id"],created)
-                save_skaz_diary(contact["chat_id"],answer,created)
+                save_skaz_diary(contact["chat_id"],answer,created,user_id=contact["chat_id"])
                 schedule_chat_archive_sync(contact["chat_id"], contact["chat_id"])
             except Exception:
                 log.exception("Private proactive message failed for chat %s",contact["chat_id"])

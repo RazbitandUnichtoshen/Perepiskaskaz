@@ -275,3 +275,57 @@ def test_group_proactive_schedule_only_lists_enabled_group_chats(tmp_path, monke
     assert [row["chat_id"] for row in groups] == [group_chat]
     storage.mark_group_proactive_sent(group_chat, "2026-12-04T12:00:00+00:00", "А вы знали?")
     assert storage.get_enabled_group_chats()[0]["last_message"] == "А вы знали?"
+
+
+
+def test_skaz_replies_are_linked_to_the_person_across_chats_without_cross_user_leaks(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "person_replies.db")
+    storage.init_db()
+    user_id = 700
+    other_user_id = 701
+    private_chat, group_chat = user_id, -100700
+    cutoff = "2026-12-04T10:00:00Z"
+
+    storage.ensure_memory_default(private_chat, user_id, True, cutoff)
+    storage.ensure_memory_default(group_chat, user_id, True, cutoff)
+    storage.ensure_memory_default(group_chat, other_user_id, True, cutoff)
+
+    # Old and unattributed replies remain in the chat diary but are not
+    # incorrectly attached to a person's private relationship history.
+    storage.save_skaz_diary(private_chat, "Старый ответ", "2026-12-04T09:59:00Z", user_id=user_id)
+    storage.save_skaz_diary(private_chat, "Ответ в личке", "2026-12-04T10:01:00Z", user_id=user_id)
+    storage.save_skaz_diary(group_chat, "Ответ этому участнику в группе", "2026-12-04T10:02:00Z", user_id=user_id)
+    storage.save_skaz_diary(group_chat, "Ответ другому участнику", "2026-12-04T10:03:00Z", user_id=other_user_id)
+    storage.save_skaz_diary(group_chat, "Общее сообщение Сказа", "2026-12-04T10:04:00Z")
+
+    replies = storage.get_person_skaz_replies(user_id)
+    assert [row["reply"] for row in replies] == [
+        "Ответ в личке",
+        "Ответ этому участнику в группе",
+    ]
+    assert [row["chat_id"] for row in replies] == [private_chat, group_chat]
+    assert [row["reply"] for row in storage.get_person_skaz_replies(other_user_id)] == [
+        "Ответ другому участнику"
+    ]
+    assert len(storage.get_chat_diary(group_chat)) == 3
+
+
+def test_skaz_diary_user_id_migration_preserves_existing_replies(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "old_diary.db")
+    with storage.connect() as connection:
+        connection.execute(
+            "CREATE TABLE skaz_diary(id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "chat_id INTEGER NOT NULL, reply TEXT NOT NULL, created_at TEXT NOT NULL)"
+        )
+        connection.execute(
+            "INSERT INTO skaz_diary(chat_id,reply,created_at) VALUES(?,?,?)",
+            (123, "Старый ответ", "2026-12-03T10:00:00Z"),
+        )
+
+    storage.init_db()
+    with storage.connect() as connection:
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(skaz_diary)")}
+        old_reply = connection.execute("SELECT reply,user_id FROM skaz_diary").fetchone()
+    assert "user_id" in columns
+    assert old_reply["reply"] == "Старый ответ"
+    assert old_reply["user_id"] is None

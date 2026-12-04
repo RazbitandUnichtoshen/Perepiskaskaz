@@ -34,7 +34,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS person_profiles(user_id INTEGER PRIMARY KEY,display_name TEXT NOT NULL,profile TEXT NOT NULL,group_profile TEXT NOT NULL DEFAULT '',updated_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS group_lore(chat_id INTEGER PRIMARY KEY,summary TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS group_memory(chat_id INTEGER PRIMARY KEY,memory_json TEXT NOT NULL,updated_at TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS skaz_diary(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,reply TEXT NOT NULL,created_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS skaz_diary(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,user_id INTEGER,reply TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_world_state(state_key TEXT PRIMARY KEY,state_json TEXT NOT NULL,updated_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_adventures(day_index INTEGER PRIMARY KEY,event_json TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_life_choices(
@@ -98,6 +98,10 @@ def init_db():
         event_columns = {row['name'] for row in c.execute('PRAGMA table_info(skaz_npc_events)')}
         if 'location' not in event_columns:
             c.execute("ALTER TABLE skaz_npc_events ADD COLUMN location TEXT NOT NULL DEFAULT ''")
+        diary_columns = {row['name'] for row in c.execute('PRAGMA table_info(skaz_diary)')}
+        if 'user_id' not in diary_columns:
+            c.execute("ALTER TABLE skaz_diary ADD COLUMN user_id INTEGER")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_skaz_diary_user ON skaz_diary(user_id,id)")
     # Group history may contain sensitive volunteered details. On POSIX hosts
     # (including Termux), keep the SQLite database readable only by its owner.
     if os.name == "posix":
@@ -516,15 +520,30 @@ def forget_user_data(chat, user):
         return count
 
 
-def save_skaz_diary(chat, reply, created_at, limit=None):
-    """Persist every bot reply indefinitely, separately from participant/group memory."""
+def save_skaz_diary(chat, reply, created_at, limit=None, user_id=None):
+    """Persist a bot reply; user_id links replies addressed to a person across chats."""
     if not reply or not str(reply).strip():
         return
     with connect() as c:
         c.execute(
-            "INSERT INTO skaz_diary(chat_id,reply,created_at) VALUES(?,?,?)",
-            (chat, str(reply)[:4000], str(created_at)),
+            "INSERT INTO skaz_diary(chat_id,user_id,reply,created_at) VALUES(?,?,?,?)",
+            (int(chat), int(user_id) if user_id is not None else None,
+             str(reply)[:4000], str(created_at)),
         )
+
+
+def get_person_skaz_replies(user_id, limit=40):
+    """Return Skaz replies addressed to one person across opted-in private and group chats."""
+    with connect() as c:
+        rows = c.execute(
+            "SELECT d.chat_id,d.reply,d.created_at FROM skaz_diary d "
+            "JOIN memory_consents mc ON mc.chat_id=d.chat_id "
+            "AND mc.user_id=d.user_id AND mc.enabled=1 "
+            "WHERE d.user_id=? AND d.created_at>=mc.updated_at "
+            "ORDER BY d.id DESC LIMIT ?",
+            (int(user_id), max(1, min(int(limit), 200))),
+        ).fetchall()
+    return [dict(row) for row in reversed(rows)]
 
 
 def get_chat_diary(chat, limit=100000):
