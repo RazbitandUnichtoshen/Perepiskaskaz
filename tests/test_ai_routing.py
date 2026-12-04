@@ -412,6 +412,7 @@ def test_fallback_avoids_recent_reply_from_current_user_memory(monkeypatch):
     import bot
 
     calls = []
+    monkeypatch.setattr(bot, "is_enabled", lambda chat_id: False)
     monkeypatch.setattr(
         bot, "get_skaz_diary",
         lambda chat_id, limit, user_id: calls.append((chat_id, limit, user_id)) or [
@@ -440,6 +441,7 @@ def test_fallback_does_not_read_another_users_reply_history(monkeypatch):
     import bot
 
     calls = []
+    monkeypatch.setattr(bot, "is_enabled", lambda chat_id: False)
     monkeypatch.setattr(bot, "get_skaz_diary", lambda *args, **kwargs: calls.append(args) or [])
     bot.ordinary_fallback(-100, "Почему так вышло?", seed=79)
     assert calls == []
