@@ -4,6 +4,7 @@ plugins {
 }
 
 def stableKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+def generatedPythonDir = layout.buildDirectory.dir("generated/skazPython")
 
 android {
     namespace 'com.skaz.manager'
@@ -49,8 +50,7 @@ android {
 chaquopy {
     sourceSets {
         main {
-            // Include the existing Skaz modules from the repository root.
-            srcDir "$rootDir/.."
+            srcDir generatedPythonDir
         }
     }
     defaultConfig {
@@ -67,10 +67,40 @@ dependencies {
     implementation 'androidx.documentfile:documentfile:1.0.1'
 }
 
+tasks.register('copySkazPython', Copy) {
+    from("$rootDir/../android_entry.py")
+    from("$rootDir/../bot.py")
+    from("$rootDir/../storage.py")
+    from("$rootDir/../world.py")
+    from("$rootDir/../adventures.py")
+    from("$rootDir/../living_world.py")
+    from("$rootDir/../skaz_projects.py")
+    from("$rootDir/../shop.py")
+    from("$rootDir/../npc_life.py")
+    from("$rootDir/../npc_goals.py")
+    from("$rootDir/../canon_history.py")
+    from("$rootDir/../bot") {
+        include 'SKAZ_PERSONA.md'
+        include 'SKAZ_VOICE.md'
+        into 'bot'
+    }
+    into generatedPythonDir
+}
+
 tasks.register('copySkazLore', Copy) {
     from("$rootDir/../lore")
     into("$projectDir/src/main/assets/lore")
 }
+
 tasks.named('preBuild').configure {
+    dependsOn('copySkazPython', 'copySkazLore')
+}
+
+// Declare dependencies on the exact generated source/assets consumed by AGP
+// and Chaquopy, avoiding implicit dependency errors with modern Gradle.
+tasks.matching { it.name.endsWith('PythonSources') }.configureEach {
+    dependsOn('copySkazPython')
+}
+tasks.matching { it.name.startsWith('merge') && it.name.endsWith('Assets') }.configureEach {
     dependsOn('copySkazLore')
 }
