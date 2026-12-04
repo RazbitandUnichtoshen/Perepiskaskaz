@@ -93,6 +93,9 @@ def _local_model_response(system, prompt):
         if not value:
             record_diagnostic("local_model_empty_response", elapsed_ms=elapsed)
             return ""
+        if has_unexpected_script(value):
+            record_diagnostic("local_model_output_rejected", reason="unexpected_script", elapsed_ms=elapsed, response_chars=len(value))
+            return ""
         try:
             backend = str(runtime.activeBackendName())
         except Exception:
@@ -359,6 +362,13 @@ def build_openrouter_content(prompt, images=None):
     return parts
 
 
+def has_unexpected_script(text):
+    """Detect obvious foreign-script corruption in Russian-first replies."""
+    return bool(re.search(r"[\\u3040-\\u30ff\\u3400-\\u4dbf\\u4e00-\\u9fff\\uac00-\\ud7af]", str(text or "")))
+
+
+
+
 async def ask_ai(system, prompt, temperature=0.7, images=None, background=False):
     """Serialize AI calls; never let background memory work crowd out replies."""
     if not free_model_quota.is_blocked():
@@ -483,6 +493,14 @@ async def _ask_ai_locked(system,prompt,temperature=0.7,images=None,deadline_seco
                                 log.warning("OpenRouter returned HTTP 200 without text for %s; one retry", model)
                                 await asyncio.sleep(0.8)
                                 continue
+                            model_done=True
+                            break
+                        if has_unexpected_script(answer):
+                            record_diagnostic(
+                                "openrouter_output_rejected", model=model,
+                                reason="unexpected_script", response_chars=len(answer),
+                            )
+                            failures.append(f"{model}: unexpected output script")
                             model_done=True
                             break
                         elapsed=int((time.monotonic()-started)*1000)
