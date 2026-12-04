@@ -196,6 +196,16 @@ def _pick(seed, label, size):
     return int.from_bytes(digest[:8], "big") % size
 
 
+def _scene_for_npc(npc_id, day_index):
+    """Choose a reproducible encounter scene without repeating the last three."""
+    recent = {
+        item["scene"] for item in get_skaz_npc_history(npc_id, 3)
+        if item.get("scene")
+    }
+    options = [scene for scene in SCENES if scene not in recent] or list(SCENES)
+    return options[_pick(f"{npc_id}:{int(day_index)}", "scene", len(options))]
+
+
 def available_npcs(snapshot, routines=None):
     """Return only non-canonical acquaintances plausibly near Skaz today.
 
@@ -311,7 +321,7 @@ def daily_npc_life(snapshot, created_at=None, adventure=None):
     if available and _pick(day, "encounter-chance", 100) < encounter_chance:
         npc_id = available[_pick(day, "npc", len(available))]
         npc = NPCS[npc_id]
-        scene = SCENES[_pick(day, "scene", len(SCENES))]
+        scene = _scene_for_npc(npc_id, day)
         record_skaz_npc_encounter(day, npc_id, npc["name"], snapshot["location"], scene, created)
         history = get_skaz_npc_history(npc_id, 1)
         encounter = history[-1] if history and history[-1]["day_index"] == day else None
