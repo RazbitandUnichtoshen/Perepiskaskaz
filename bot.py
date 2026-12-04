@@ -4,8 +4,8 @@ from datetime import datetime, timezone
 from datetime import timedelta
 import aiohttp
 from dotenv import load_dotenv
-from telegram import Update
-from telegram.ext import Application, CommandHandler, MessageHandler, ContextTypes, filters
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, ContextTypes, filters
 from storage import *
 from world import format_world_context, world_snapshot
 from adventures import format_adventure_context
@@ -572,7 +572,39 @@ async def plans_cmd(update, context):
 
 
 async def choices_cmd(update, context):
-    await update.effective_message.reply_text(format_skaz_life_choice_report())
+    choice = get_pending_skaz_life_choice()
+    if not choice:
+        await update.effective_message.reply_text(format_skaz_life_choice_report())
+        return
+    keyboard = InlineKeyboardMarkup([[
+        InlineKeyboardButton(
+            option["label"],
+            callback_data=f"life_choice:{choice['id']}:{option['key']}"
+        )
+    ] for option in choice["options"]])
+    await update.effective_message.reply_text(
+        format_skaz_life_choice_report(), reply_markup=keyboard
+    )
+
+
+async def life_choice_callback(update, context):
+    query = update.callback_query
+    try:
+        _, choice_id, option_key = query.data.split(":")
+        choice = resolve_skaz_life_choice(
+            int(choice_id), option_key, datetime.now(timezone.utc).isoformat()
+        )
+    except (AttributeError, TypeError, ValueError):
+        choice = None
+    if not choice:
+        await query.answer("Этот выбор уже закрыт или недействителен.", show_alert=True)
+        return
+    await query.answer("Решение принято.")
+    selected = choice["selected_option"]
+    await query.edit_message_text(
+        f"Ладно. Остановлюсь на этом: {selected['label'].lower()}. "
+        f"{choice['consequence']} Постараюсь не растерять и другую задумку."
+    )
 
 
 async def choose_cmd(update, context):
@@ -1255,6 +1287,7 @@ def main():
     app=Application.builder().token(TOKEN).post_init(start_background_loops).build()
     for name,fn in [("start",start),("help",help_cmd),("choices",choices_cmd),("choose",choose_cmd),("quiet",quiet_cmd),("wake",wake_cmd),("name",name_cmd),("name_reset",name_reset_cmd),("world",world_cmd),("life",life_cmd),("plans",plans_cmd),("people",people_cmd),("people_done",people_done_cmd),("meetings",meetings_cmd),("meet_accept",meet_accept_cmd),("meet_decline",meet_decline_cmd),("promise",promise_accept_cmd),("promise_done",promise_done_cmd),("promise_break",promise_break_cmd),("favor",favor_cmd),("favor_return",favor_return_cmd),("debt",debt_cmd),("debt_from",debt_from_cmd),("debts",debts_cmd),("debt_paid",debt_paid_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
         app.add_handler(CommandHandler(name,fn))
+    app.add_handler(CallbackQueryHandler(life_choice_callback, pattern=r"^life_choice:\\d+:[12]$"))
     app.add_handler(MessageHandler(build_message_filter(),on_message))
     # Keep the bot alive through temporary Telegram/VPN/mobile-network outages.
     # Negative bootstrap_retries means retry startup instead of exiting on the first
