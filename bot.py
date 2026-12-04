@@ -430,7 +430,7 @@ async def _ask_ai_locked(system,prompt,temperature=0.7,images=None,deadline_seco
     if free_model_quota.is_blocked() and not any(not is_free_model(model) for model in models):
         reset_at=free_model_quota.reset_at_iso()
         raise OpenRouterDailyFreeLimit("Дневной лимит бесплатных моделей OpenRouter исчерпан; обновление ожидается " + str(reset_at))
-    raise RuntimeError("Не удалось получить ответ от OpenRouter за 32 секунды: " + "; ".join(failures))
+    raise RuntimeError(f"Не удалось получить ответ от OpenRouter за {deadline_seconds} секунд: " + "; ".join(failures))
 
 
 def _safe_provider_code(value):
