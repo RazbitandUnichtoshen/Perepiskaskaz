@@ -32,6 +32,7 @@ def test_system_prompt_includes_persona_without_replacing_canon_rules():
 def test_skaz_diary_is_persistent_and_separate(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "DB", tmp_path / "skaz.db")
     storage.init_db()
+    storage.set_memory_consent(-1001, -1001, True, "2026-12-03T11:00:00Z")
     storage.save_skaz_diary(-1001, "Я сегодня встретил странного торговца.", "2026-12-03T12:00:00Z")
     entries = storage.get_skaz_diary(-1001)
     assert len(entries) == 1
@@ -43,6 +44,7 @@ def test_skaz_diary_is_persistent_and_separate(tmp_path, monkeypatch):
 def test_skaz_diary_keeps_all_bot_entries(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "DB", tmp_path / "skaz-diary.db")
     storage.init_db()
+    storage.set_memory_consent(-1001, -1001, True, "2026-12-03T11:00:00Z")
     for i in range(12):
         # The legacy limit argument is accepted for compatibility but no longer
         # truncates the permanent personal chronicle.
