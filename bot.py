@@ -1304,12 +1304,12 @@ async def private_initiative_loop(app):
                 npc_context=format_npc_context(living_state["npc_life"])
                 project_context=format_projects_context(living_state.get("projects"), living_state.get("project_log"))
                 diary=get_skaz_diary(contact["chat_id"],limit=12)
-                diary_text="\\n".join(
+                diary_text="\n".join(
                     f"[{x.get('created_at') or 'дата неизвестна'}] Сказ: {x.get('reply','')[:500]}"
                     for x in diary
                 ) or "Личная летопись пока пуста."
                 recent_messages=get_recent_messages(contact["chat_id"],limit=16)
-                recent_text="\\n".join(
+                recent_text="\n".join(
                     f"[{x.get('created_at') or 'дата неизвестна'}] {x.get('display_name','Собеседник')}: {x.get('message','')[:450]}"
                     for x in recent_messages
                 ) or "Недавних сообщений собеседника пока нет."
@@ -1328,14 +1328,14 @@ async def private_initiative_loop(app):
                     "чем-то смешным или спросить мнение; иногда — ничего не писать. Не выпрашивай ответ и не "
                     "задавай дежурное «как дела?». Не говори о расписании, алгоритмах, боте или автоматической отправке. "
                     "Пиши естественно, обычно 1–3 предложения, с конкретной деталью и собственным голосом. "
-                    "Не начинай каждый раз одинаково.\\n\\n"
-                    f"ПРЕДПОЧТИТЕЛЬНОЕ ОБРАЩЕНИЕ: {preferred_name or 'не установлено'}. Используй имя редко и естественно.\\n\\n"
-                    f"НЕДАВНИЕ СООБЩЕНИЯ СОБЕСЕДНИКА (личная переписка):\\n{recent_text}\\n\\n"
-                    f"ТВОИ ПОСЛЕДНИЕ ОТВЕТЫ (не повторяй их):\\n{diary_text}\\n\\n"
-                    f"ТЕКУЩЕЕ СОСТОЯНИЕ МИРА:\\n{world_context}\\n\\n"
-                    f"ТВОЯ ПОВСЕДНЕВНАЯ ЖИЗНЬ СЕГОДНЯ:\\n{adventure_context}\\n\\n"
-                    f"ТВОИ ЗНАКОМЫЕ И ИХ ДЕЛА:\\n{npc_context}\\n\\n"
-                    f"ТВОИ ДОЛГИЕ ДЕЛА И ПОСЛЕДНИЕ ПОДВИЖКИ:\\n{project_context}"
+                    "Не начинай каждый раз одинаково.\n\n"
+                    f"ПРЕДПОЧТИТЕЛЬНОЕ ОБРАЩЕНИЕ: {preferred_name or 'не установлено'}. Используй имя редко и естественно.\n\n"
+                    f"НЕДАВНИЕ СООБЩЕНИЯ СОБЕСЕДНИКА (личная переписка):\n{recent_text}\n\n"
+                    f"ТВОИ ПОСЛЕДНИЕ ОТВЕТЫ (не повторяй их):\n{diary_text}\n\n"
+                    f"ТЕКУЩЕЕ СОСТОЯНИЕ МИРА:\n{world_context}\n\n"
+                    f"ТВОЯ ПОВСЕДНЕВНАЯ ЖИЗНЬ СЕГОДНЯ:\n{adventure_context}\n\n"
+                    f"ТВОИ ЗНАКОМЫЕ И ИХ ДЕЛА:\n{npc_context}\n\n"
+                    f"ТВОИ ДОЛГИЕ ДЕЛА И ПОСЛЕДНИЕ ПОДВИЖКИ:\n{project_context}"
                 )
                 answer=await ask_ai(build_skaz_system_prompt(),prompt)
                 answer=answer.strip()
