@@ -33,6 +33,9 @@ object LocalModelRuntime {
             engine = createEngine(model.absolutePath, true)
             activeBackend = "GPU"
             return activeBackend
+        } catch (error: OutOfMemoryError) {
+            closeEngine()
+            throw error
         } catch (_: Throwable) {
             closeEngine()
         }
