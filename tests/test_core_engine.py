@@ -27,6 +27,22 @@ class OfflineCoreTests(unittest.TestCase):
         self.assertIn("Понимаю", answer)
         self.assertIn("написать", answer)
 
+    def test_activity_reply_uses_current_living_world(self):
+        answer = respond(
+            "Чем занимаешься?",
+            life_state={
+                "location": "в старой башне",
+                "weather": "мелкий дождь",
+                "adventure": "Разбираю найденные письма у окна.",
+            },
+        )
+        self.assertIn("старой башне", answer)
+        self.assertIn("Разбираю найденные письма", answer)
+        self.assertNotIn("чердаке", answer)
+
+    def test_activity_without_world_state_falls_through(self):
+        self.assertIsNone(respond("Чем занимаешься?"))
+
     def test_uncertain_question_falls_through(self):
         self.assertIsNone(respond("Кто такой Китан и что с ним случилось?"))
 
