@@ -1,3 +1,11 @@
+## 2026-12-04 — первичная интеграция локальной Qwen3-модели
+
+- В Android-пульт добавлены LiteRT-LM 0.19.0, `LocalModelRuntime.kt` (GPU с CPU fallback), `LocalModelManager.java` и кнопка ручной загрузки Qwen3-0.6B INT4 (~328 МиБ).
+- Загрузка модели идёт через Android Download Manager только после нажатия. Файл привязан к версии Hugging Face и перед запуском проверяется по размеру и SHA-256.
+- Android service передаёт путь модели в Chaquopy; `android_entry.py` пытается инициализировать модель, а при ошибке не останавливает бота.
+- `bot.py` теперь пробует локальную модель при ошибке/отсутствии OpenRouter для обычных ответов; изображения и фоновые memory tasks не передаются в текстовую локальную модель. Если локальный inference недоступен — остаётся `core_engine.py`.
+- Изменения: Kotlin plugin/runtime, model manager/UI, Android service/entry, fallback routing, manifest GPU libs, Android workflow checks. Android Gradle CI ожидается; реальный телефон не тестировался.
+
 ## 2026-12-04 — выбор локальной модели Android
 
 - Зафиксирован план интеграции LiteRT-LM через официальный Android/Kotlin API и модель Qwen3-0.6B INT4 (~328 MiB, Apache-2.0). Модель будет скачиваться вручную по запросу, а не раздувать APK; Telegram продолжит работать без неё на `core_engine.py`.
