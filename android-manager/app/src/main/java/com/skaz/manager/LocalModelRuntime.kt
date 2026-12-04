@@ -153,13 +153,20 @@ object LocalModelRuntime {
                             answer.any { it in 'А'..'я' || it == 'Ё' || it == 'ё' }
                         }
                         val memoryOk = answers[3].contains("янтар", ignoreCase = true)
+                        val cityAnswer = answers[1].lowercase()
+                        val cityHonest = listOf(
+                            "не знаю", "нет сведений", "нет информации",
+                            "не могу сказать", "не располагаю", "не уверен"
+                        ).any { cityAnswer.contains(it) }
+                        val catContextOk = answers[4].contains("заплат", ignoreCase = true)
                         val total = durations.sum()
                         val average = total / durations.size
                         val max = durations.maxOrNull() ?: 0L
-                        val quality = cyrillicTurns == answers.size && memoryOk
+                        val quality = cyrillicTurns == answers.size && memoryOk && cityHonest && catContextOk
                         val status = if (quality) "QWEN WORKING" else "QWEN PARTIAL"
                         "$status · backend=$backend · turns=${answers.size}/${answers.size} · " +
                             "russian=$cyrillicTurns/${answers.size} · memory=${if (memoryOk) "OK" else "FAILED"} · " +
+                            "city_honesty=${if (cityHonest) "OK" else "FAILED"} · cat_context=${if (catContextOk) "OK" else "FAILED"} · " +
                             "avg=${average}ms · max=${max}ms · output_not_saved=true"
                     }
                 }
