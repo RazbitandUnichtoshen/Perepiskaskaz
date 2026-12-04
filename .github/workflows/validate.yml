@@ -19,7 +19,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt pytest
-      - name: Compile Python files
+      - name: Compile all runtime Python files
         run: python -m compileall -q bot.py storage.py diagnostics.py import_telegram_export.py world.py adventures.py living_world.py skaz_projects.py shop.py npc_life.py npc_goals.py canon_history.py interworld_research.py tests
       - name: Test SQLite storage
         run: pytest -q
