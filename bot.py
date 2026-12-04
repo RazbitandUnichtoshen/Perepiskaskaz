@@ -510,7 +510,7 @@ def _fallback_variant(options, *, chat_id, seed=None, content="", context_text="
     """Avoid reusing recent fallback replies without crossing a participant's memory boundary."""
     recent = []
     for line in str(context_text or "").splitlines():
-        match = re.match(r"^\\s*Сказ(?: ранее рассказывал)?:\\s*(.+)$", line, re.IGNORECASE)
+        match = re.match(r"^\s*Сказ(?: ранее рассказывал)?:\s*(.+)$", line, re.IGNORECASE)
         if match and match.group(1).strip():
             recent.append(match.group(1).strip())
     if user_id is not None:
@@ -545,8 +545,8 @@ def _fallback_variant(options, *, chat_id, seed=None, content="", context_text="
 def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentioned=True, seed=None, life_state=None, user_id=None):
     """A natural in-character fallback that avoids repeating recent replies."""
     raw = (content or "").strip()
-    query = re.sub(r"@\\w+", " ", raw)
-    query = re.sub(r"(?i)(?<![\\w])сказ(?![\\w])[:,]?", " ", query).strip(" \\t\\n,.:;!?—-")
+    query = re.sub(r"@\w+", " ", raw)
+    query = re.sub(r"(?i)(?<![\w])сказ(?![\w])[:,]?", " ", query).strip(" \t\n,.:;!?—-")
     lowered = query.casefold()
     core_answer = core_respond(query, context=context_text, has_image=has_image, life_state=life_state)
     if core_answer is not None:
