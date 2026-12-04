@@ -17,6 +17,7 @@ from npc_life import format_npc_context, format_acquaintances, format_npc_profil
 from canon_history import record_canon_stories_from_reply
 from diagnostics import record_diagnostic, upload_diagnostics, upload_chat_conversation
 from openrouter_policy import FreeModelQuota, is_daily_free_limit, is_free_model
+from core_engine import respond as core_respond
 
 load_dotenv()
 TOKEN=os.getenv("TELEGRAM_BOT_TOKEN","").strip()
@@ -446,6 +447,10 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
     query = re.sub(r"@\w+", " ", raw)
     query = re.sub(r"(?i)(?<![\w])сказ(?![\w])[:,]?", " ", query).strip(" \t\n,.:;!?—-")
     lowered = query.casefold()
+
+    core_answer = core_respond(query, context=context_text, has_image=has_image)
+    if core_answer is not None:
+        return core_answer
 
     if has_image:
         return "Картинку получил, но сейчас не могу её рассмотреть. Не стану делать вид, будто что-то на ней разглядел. Расскажешь, что там?"
