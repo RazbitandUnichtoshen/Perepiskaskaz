@@ -71,6 +71,8 @@ dependencies {
 tasks.register('copySkazPython', Copy) {
     from("$rootDir/../android_entry.py")
     from("$rootDir/../bot.py")
+    from("$rootDir/../core_engine.py")
+    from("$rootDir/../openrouter_policy.py")
     from("$rootDir/../storage.py")
     from("$rootDir/../world.py")
     from("$rootDir/../adventures.py")
