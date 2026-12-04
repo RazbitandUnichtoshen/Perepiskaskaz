@@ -928,7 +928,8 @@ def test_contextual_npc_scene_selection_is_deterministic(tmp_path, monkeypatch):
     first = _scene_for_npc(*args, **context)
     second = _scene_for_npc(*args, **context)
     assert first == second
-    from npc_life import _scene_options_for_context\n    assert first in _scene_options_for_context(**context)
+    from npc_life import _scene_options_for_context
+    assert first in _scene_options_for_context(**context)
 
 def test_stale_pending_npc_events_expire_but_recent_and_accepted_survive(tmp_path, monkeypatch):
     setup_db(tmp_path, monkeypatch)
