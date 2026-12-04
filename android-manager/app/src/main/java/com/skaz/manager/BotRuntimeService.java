@@ -63,10 +63,16 @@ public class BotRuntimeService extends Service {
             setStatus(openRouter == null || openRouter.trim().isEmpty()
                     ? "Python загружен. Запускаю Сказа без внешнего ИИ…"
                     : "Python загружен. Сказ подключается к Telegram…");
+            String localModelPath = "";
+            try {
+                localModelPath = LocalModelManager.modelFile(this).getAbsolutePath();
+            } catch (Exception ignored) {
+                // The deterministic offline core remains available without the model.
+            }
             Python.getInstance().getModule("android_entry").callAttr(
                     "run_bot", telegram, openRouter,
                     model == null ? "openrouter/free" : model,
-                    root.getAbsolutePath(), lore.getAbsolutePath(), githubToken);
+                    root.getAbsolutePath(), lore.getAbsolutePath(), githubToken, localModelPath);
             setStatus("Сказ остановлен.");
             stopSelf();
         } catch (PyException e) {
