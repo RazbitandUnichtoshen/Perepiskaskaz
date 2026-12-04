@@ -923,6 +923,22 @@ def get_skaz_npc_events(status="pending", limit=8):
 
 
 
+def expire_skaz_npc_events(current_day, max_age=7):
+    """Dismiss unattended pending events after a week of world time.
+
+    Accepted meetings and already resolved events are never touched. This
+    prevents an old unread invitation/message from blocking that NPC forever.
+    """
+    cutoff = int(current_day) - max(1, int(max_age))
+    with connect() as c:
+        cursor = c.execute(
+            "UPDATE skaz_npc_events SET status='dismissed' "
+            "WHERE status='pending' AND day_index<=?",
+            (cutoff,),
+        )
+        return cursor.rowcount
+
+
 def has_skaz_npc_event(npc_id, event_type, title):
     """Check all event states so one-time follow-ups stay one-time after resolution."""
     with connect() as c:
