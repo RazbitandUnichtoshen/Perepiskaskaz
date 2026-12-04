@@ -129,3 +129,81 @@ async def upload_diagnostics(token, repository=REPOSITORY):
         log.warning("GitHub diagnostics upload unavailable: %s", type(error).__name__)
         record_diagnostic("github_upload_failed",exception_type=type(error).__name__,stage="network")
         return False
+
+
+def _redact_conversation_text(value):
+    """Remove credential-shaped strings while preserving ordinary conversation text."""
+    text = str(value or "")
+    patterns = (
+        (r"(?i)bearer\\s+\\S+", "Bearer [СКРЫТО]"),
+        (r"(?i)bot[0-9]{5,}:[A-Za-z0-9_-]+", "[ТОКЕН TELEGRAM СКРЫТ]"),
+        (r"(?i)sk-or-v1-[a-z0-9_-]{12,}", "[КЛЮЧ API СКРЫТ]"),
+        (r"(?i)sk-[a-z0-9_-]{20,}", "[КЛЮЧ API СКРЫТ]"),
+        (r"(?i)(api[_ -]?key|token|password|пароль|ключ)\\s*[:=]\\s*[^\\s,;]+",
+         r"\\1=[СКРЫТО]"),
+    )
+    for pattern, replacement in patterns:
+        text = re.sub(pattern, replacement, text)
+    return text
+
+
+def build_conversation_snapshot(records, max_records=200):
+    """Build a bounded JSONL transcript for an explicitly requested private sync."""
+    selected = list(records)[-max(1, min(int(max_records), 400)):]
+    lines = []
+    for record in selected:
+        role = "Сказ" if record.get("role") == "assistant" else "Собеседник"
+        item = {
+            "time": _safe(record.get("time", ""), 48),
+            "role": role,
+            "text": _redact_conversation_text(record.get("text", ""))[:4000],
+        }
+        lines.append(json.dumps(item, ensure_ascii=False, separators=(",", ":")))
+    return "\\n".join(lines) + ("\\n" if lines else "")
+
+
+async def upload_private_conversation(token, chat_id, records, repository=REPOSITORY):
+    """Upload a private transcript only when the owner explicitly invokes /sync_dialogue."""
+    if not token or not str(chat_id).lstrip("-").isdigit():
+        return False
+    snapshot = build_conversation_snapshot(records)
+    if not snapshot:
+        return False
+    encoded = base64.b64encode(snapshot.encode("utf-8")).decode("ascii")
+    if len(encoded) > 900_000:
+        return False
+    remote_path = f"conversations/private_{int(chat_id)}.jsonl"
+    headers = {
+        "Authorization": "Bearer " + token,
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "Skaz-Private-Conversation-Archive",
+    }
+    url = "https://api.github.com/repos/" + repository + "/contents/" + remote_path
+    timeout = aiohttp.ClientTimeout(total=30, connect=10, sock_read=15)
+    try:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            sha = None
+            async with session.get(url, headers=headers, params={"ref": "main"}) as response:
+                if response.status == 200:
+                    remote = await response.json(content_type=None)
+                    sha = remote.get("sha")
+                elif response.status != 404:
+                    record_diagnostic("conversation_upload_failed", http_status=response.status, stage="lookup")
+                    return False
+            payload = {
+                "message": "chore(conversations): update owner-requested private dialogue archive",
+                "content": encoded,
+                "branch": "main",
+            }
+            if sha:
+                payload["sha"] = sha
+            async with session.put(url, headers=headers, json=payload) as response:
+                if response.status not in (200, 201):
+                    record_diagnostic("conversation_upload_failed", http_status=response.status, stage="upload")
+                    return False
+        record_diagnostic("conversation_upload_succeeded", stage="upload")
+        return True
+    except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError) as error:
+        record_diagnostic("conversation_upload_failed", exception_type=type(error).__name__, stage="network")
+        return False
