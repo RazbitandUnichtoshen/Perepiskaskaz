@@ -24,7 +24,7 @@ chaquopy {
     sourceSets {
         main {
             // The bot's existing modules are kept in the repository root.
-            srcDir '../../'
+            srcDir "$rootDir/.."
         }
     }
     defaultConfig {
