@@ -135,12 +135,12 @@ def _redact_conversation_text(value):
     """Remove credential-shaped strings while preserving ordinary conversation text."""
     text = str(value or "")
     patterns = (
-        (r"(?i)bearer\\s+\\S+", "Bearer [СКРЫТО]"),
+        (r"(?i)bearer\s+\S+", "Bearer [СКРЫТО]"),
         (r"(?i)bot[0-9]{5,}:[A-Za-z0-9_-]+", "[ТОКЕН TELEGRAM СКРЫТ]"),
         (r"(?i)sk-or-v1-[a-z0-9_-]{12,}", "[КЛЮЧ API СКРЫТ]"),
         (r"(?i)sk-[a-z0-9_-]{20,}", "[КЛЮЧ API СКРЫТ]"),
-        (r"(?i)(api[_ -]?key|token|password|пароль|ключ)\\s*[:=]\\s*[^\\s,;]+",
-         r"\\1=[СКРЫТО]"),
+        (r"(?i)(api[_ -]?key|token|password|пароль|ключ)\s*[:=]\s*[^\s,;]+",
+         r"\1=[СКРЫТО]"),
     )
     for pattern, replacement in patterns:
         text = re.sub(pattern, replacement, text)
@@ -159,7 +159,7 @@ def build_conversation_snapshot(records, max_records=200):
             "text": _redact_conversation_text(record.get("text", ""))[:4000],
         }
         lines.append(json.dumps(item, ensure_ascii=False, separators=(",", ":")))
-    return "\\n".join(lines) + ("\\n" if lines else "")
+    return "\n".join(lines) + ("\n" if lines else "")
 
 
 async def upload_private_conversation(token, chat_id, records, repository=REPOSITORY):
