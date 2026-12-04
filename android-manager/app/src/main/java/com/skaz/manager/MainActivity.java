@@ -1,16 +1,11 @@
 package com.skaz.manager;
 
 import android.app.Activity;
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.ComponentName;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.PowerManager;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
@@ -30,11 +25,6 @@ import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
     private static final int PICK_LOG_FOLDER = 41;
-    private static final String TERMUX_PACKAGE = "com.termux";
-    private static final String TERMUX_HOME = "/data/data/com.termux/files/home";
-    private static final String SCRIPT = TERMUX_HOME + "/Perepiskaskaz/android-manager/termux/skaz-manager.sh";
-    private static final String BASH = "/data/data/com.termux/files/usr/bin/bash";
-    private static final String TERMUX_CONFIG = "mkdir -p ~/.termux && grep -qxF 'allow-external-apps=true' ~/.termux/termux.properties 2>/dev/null || echo 'allow-external-apps=true' >> ~/.termux/termux.properties\ntermux-reload-settings";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView statusView;
     private TextView logView;
@@ -53,7 +43,7 @@ public class MainActivity extends Activity {
             String saved = getPreferences(MODE_PRIVATE).getString("logFolder", null);
             if (saved != null) logFolder = Uri.parse(saved);
         }
-        showStatus("Сначала выполни подключение. После этого управление будет в один тап.");
+        showStatus("Сохрани токены и запусти Сказа прямо из приложения.");
         handler.postDelayed(this::refreshFiles, 500);
     }
 
@@ -74,7 +64,7 @@ public class MainActivity extends Activity {
         root.addView(title, matchWrap());
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Подключение, разрешения и управление ботом");
+        subtitle.setText("Встроенный Python · автономное управление ботом");
         subtitle.setTextColor(0xFF9BA7B4); subtitle.setTextSize(14);
         subtitle.setPadding(0, dp(5), 0, dp(14)); root.addView(subtitle, matchWrap());
 
@@ -106,7 +96,7 @@ public class MainActivity extends Activity {
         addButton(root, "УДАЛИТЬ СОХРАНЁННЫЕ ТОКЕНЫ", v -> clearCredentials());
 
         section(root, "УПРАВЛЕНИЕ СКАЗОМ");
-        addButton(root, "ОБНОВИТЬ И ПЕРЕЗАПУСТИТЬ", v -> runManager("update"));
+        addButton(root, "ОБНОВИТЬ ПРИЛОЖЕНИЕ (УСТАНОВИТЬ НОВЫЙ APK)", v -> runManager("update"));
         addButton(root, "ЗАПУСТИТЬ СКАЗА", v -> runManager("start"));
         addButton(root, "ОСТАНОВИТЬ", v -> runManager("stop"));
         addButton(root, "ПЕРЕЗАПУСТИТЬ", v -> runManager("restart"));
@@ -200,18 +190,12 @@ public class MainActivity extends Activity {
     }
 
     private void clearCredentials() {
+        stopService(new Intent(this, BotRuntimeService.class));
         CredentialStore.clear(this);
         telegramTokenField.setText("");
         openRouterKeyField.setText("");
         modelField.setText("openrouter/free");
         showStatus("Сохранённые токены удалены с этого устройства.");
-    }
-
-    private void copyTermuxConfig() {
-        ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        cm.setPrimaryClip(ClipData.newPlainText("Termux setting", TERMUX_CONFIG));
-        showStatus("Команда скопирована. Открой Termux, вставь её один раз и нажми Enter.");
-        openPackage(TERMUX_PACKAGE);
     }
 
     private void openAppSettings() {
@@ -276,7 +260,7 @@ public class MainActivity extends Activity {
             return;
         }
         if ("update".equals(action)) {
-            showStatus("Код бота встроен в приложение. Обновление файлов без переустановки будет добавлено отдельным безопасным механизмом.");
+            showStatus("Чтобы обновить встроенный код, установи новый APK поверх текущего. Сохранённые токены и база останутся на устройстве.");
             return;
         }
         if ("status".equals(action)) {
@@ -359,10 +343,6 @@ public class MainActivity extends Activity {
         startActivity(Intent.createChooser(share, "Отправить журнал"));
     }
 
-    private boolean isPackageInstalled(String pkg) {
-        try { getPackageManager().getPackageInfo(pkg, PackageManager.GET_ACTIVITIES); return true; }
-        catch (PackageManager.NameNotFoundException e) { return false; }
-    }
     private void showStatus(String s) { if (statusView != null) statusView.setText(s); }
     private String tail(String s, int max) { return s.length() <= max ? s : s.substring(s.length() - max); }
     private LinearLayout.LayoutParams matchWrap() { return new LinearLayout.LayoutParams(-1, -2); }
