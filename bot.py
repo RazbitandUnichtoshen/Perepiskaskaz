@@ -1136,8 +1136,13 @@ async def respond(update,context):
         if not preferred_name and re.search(r"(?iu)как (?:тебя зовут|мне к тебе обращаться|мне тебя называть)", answer):
             pending_name_prompts[(chat_id, update.effective_user.id)] = time.monotonic()
         for part in split_telegram_message(answer): await msg.reply_text(part)
-    except Exception:
+    except Exception as error:
         log.exception("AI reply failed; using ordinary bot mode")
+        record_diagnostic("ai_reply_fallback",exception_type=type(error).__name__,stage="response_generation")
+        write_runtime_status("Сказ подключен к Telegram, но сейчас не может получить ответ от ИИ. Проверь журнал диагностики.")
+        github_token=os.getenv("SKAZ_GITHUB_TOKEN","").strip()
+        if github_token:
+            asyncio.create_task(upload_diagnostics(github_token))
         if re.search(r"(?iu)\b(умер|умерла|погиб|погибла|убил|убили|страж|ворот|китан|сквозник|изнанк|оборот|топях|гарт|рик|мара|персонаж|артефакт|канон|книг|глав[аеуы])\b", content):
             answer="Не хочу сочинять о том, чего не помню. Сейчас не получается свериться с записями мира — спроси меня об этом чуть позже, когда смогу проверить."
         else:
