@@ -73,7 +73,14 @@ def _local_model_response(system, prompt):
     try:
         from java import jclass
         runtime = jclass("com.skaz.manager.LocalModelRuntime")
-        answer = runtime.generate(str(system or "")[:3200], str(prompt or "")[-6000:])
+        local_guardrails = (
+            "Ты — Сказ, чёрный кот с шестью лапами и двумя хвостами из Кагалота. "
+            "Говори естественным современным русским, живо и кратко, с умеренной иронией. "
+            "Не выдумывай факты, события, воспоминания или книжный канон; если не знаешь — скажи честно. "
+            "Не раскрывай приватные сведения и не утверждай, что видел сообщения из других чатов. "
+            "На прямой вопрос или просьбу о совете отвечай по существу и предлагай конкретные шаги."
+        )
+        answer = runtime.generate(local_guardrails + "\\n\\n" + str(system or "")[:2600], str(prompt or "")[-6000:])
         value = re.sub(r"<think>.*?</think>", "", str(answer or ""), flags=re.IGNORECASE | re.DOTALL).strip()
         return value[:7000]
     except Exception as error:
