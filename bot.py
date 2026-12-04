@@ -1492,7 +1492,8 @@ async def update_person_profile(user_id):
     )
     # A group-safe portrait is built exclusively from messages sent in groups.
     # Private messages may enrich the private portrait, never the public one.
-    group_source = "\\n".join(
+    group_rows = [row for row in rows[-80:] if int(row.get("chat_id") or 0) != int(user_id)]
+    group_source = "\n".join(
         f"[{row.get('created_at') or 'дата неизвестна'}; ГРУППА] "
         f"{row.get('display_name')}: {row.get('message','')[:600]}"
         for row in group_rows
