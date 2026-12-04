@@ -1362,7 +1362,19 @@ async def living_world_loop(app):
         await asyncio.sleep(900)
 
 
+def write_runtime_status(message):
+    status_path = os.getenv("SKAZ_STATUS_FILE", "").strip()
+    if not status_path:
+        return
+    try:
+        Path(status_path).write_text(str(message).strip() + "\\n", encoding="utf-8")
+    except OSError:
+        log.exception("Cannot write Android runtime status")
+
+
 async def start_background_loops(app):
+    # post_init runs only after Telegram bot initialization succeeds.
+    write_runtime_status("Сказ подключился к Telegram и готов к работе.")
     app.create_task(private_initiative_loop(app), name="skaz-private-initiative")
     app.create_task(living_world_loop(app), name="skaz-living-world")
 
