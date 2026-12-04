@@ -4,6 +4,7 @@ This deterministic, dependency-free layer handles a narrow set of high-confidenc
 intents. Uncertain questions fall through to the history-aware fallback/LLM.
 """
 import re
+from difflib import SequenceMatcher
 from typing import Optional
 
 
@@ -11,6 +12,39 @@ def _clean(text: str) -> str:
     value = re.sub(r"@\w+", " ", str(text or ""))
     value = re.sub(r"(?i)(?<![\w])сказ(?![\w])[:,]?", " ", value)
     return re.sub(r"\s+", " ", value).strip(" \t\n,.:;!?—-")
+
+
+
+def _recent_skaz_replies(context: str):
+    replies = []
+    for line in str(context or "").splitlines():
+        match = re.match(r"^\\s*Сказ(?: ранее рассказывал)?:\\s*(.+)$", line, re.IGNORECASE)
+        if match and match.group(1).strip():
+            replies.append(match.group(1).strip())
+    return replies[-6:]
+
+
+def _choose_variant(options, *, context="", seed=""):
+    """Choose a stable phrasing while avoiding recent Skaz openings and replies."""
+    recent = _recent_skaz_replies(context)
+    def normalize(value):
+        return " ".join(re.findall(r"[а-яёa-z0-9]+", str(value or "").casefold()))
+    def repeats(candidate, previous):
+        left, right = normalize(candidate), normalize(previous)
+        if not left or not right:
+            return False
+        if left == right:
+            return True
+        left_words, right_words = left.split(), right.split()
+        if len(left_words) >= 4 and len(right_words) >= 4 and left_words[:4] == right_words[:4]:
+            return True
+        return SequenceMatcher(None, left, right).ratio() >= 0.78
+    available = [item for item in options if not any(repeats(item, previous) for previous in recent)]
+    if not available:
+        available = list(options)
+    basis = str(seed or "") + "|" + str(context or "")[-180:]
+    offset = sum((index + 1) * ord(char) for index, char in enumerate(basis)) % len(available)
+    return available[offset]
 
 
 def respond(message: str, *, context: str = "", has_image: bool = False, life_state: Optional[dict] = None) -> Optional[str]:
@@ -23,11 +57,25 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
         return None
 
     if re.search(r"(?<!\w)(?:почему|что за) долго (?:отвечаешь|молчишь)|задержк[аи] (?:связи|ответа)", lower):
-        return "Прости, связь между мирами сегодня запаздывает. Амулет иногда тянет время, но я на месте."
+        return _choose_variant((
+            "Прости, амулет сегодня опять тянет время. Связь между мирами запаздывает, но я здесь.",
+            "Я на месте. Похоже, твои слова добирались ко мне через особенно упрямый участок границы.",
+            "Не пропал. Просто по ту сторону амулета время опять пошло не в ногу с вашим.",
+        ), context=context, seed=text)
     if re.fullmatch(r"(?:привет|здравствуй|доброе утро|добрый день|добрый вечер|хай|ку)[!. ]*", lower):
-        return "Привет. Рад, что заглянул. Как день проходит?"
+        return _choose_variant((
+            "Привет. Рад, что заглянул. Как день проходит?",
+            "О, привет. Как ты сегодня?",
+            "Здравствуй. Что у тебя нового?",
+            "Привет! Я слушаю. Как поживаешь?",
+        ), context=context, seed=text)
     if re.fullmatch(r"(?:спасибо|благодарю|спс|спасибо большое)[!. ]*", lower):
-        return "Да пустяки. Рад, если пригодилось."
+        return _choose_variant((
+            "Да пустяки. Рад, если пригодилось.",
+            "Не за что. Хорошо, что помогло.",
+            "Обращайся, если снова понадобится.",
+            "Пустяки. Главное, что дело сдвинулось.",
+        ), context=context, seed=text)
     if re.search(r"\b(?:чем занимаешься|что делаешь|что поделываешь|как проводишь время)\b", lower) and life_state:
         location = str(life_state.get("location") or "").strip()
         activity = str(life_state.get("adventure") or "").strip()
@@ -57,7 +105,10 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
                 return "Да ничего, жив-здоров. " + " ".join(details)
         return None
     if re.search(r"\b(?:кто ты|ты кто|расскажи о себе|что ты такое)\b", lower):
-        return "Я Сказ. Чёрный кот, шесть лап, два хвоста. Живу в Кагалоте, занимаюсь своими делами и временами связываюсь с вашим миром через амулет."
+        return _choose_variant((
+            "Я Сказ. Чёрный кот, шесть лап, два хвоста. Живу в Кагалоте и связываюсь с вашим миром через амулет.",
+            "Сказ. Кот из Кагалота: шесть лап, два хвоста и привычка совать нос в чужие загадки.",
+        ), context=context, seed=text)
 
     if re.search(r"\b(?:мне (?:страшно|тревожно|одиноко)|я (?:устал|устала|измотан|измотана|переживаю|боюсь)|тяжело на душе)\b", lower):
         return ("Понимаю. Не буду делать вид, что это пустяк. Попробуй сейчас немного замедлиться: "
