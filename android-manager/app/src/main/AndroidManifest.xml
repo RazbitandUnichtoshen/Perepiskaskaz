@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <queries>
-        <package android:name="com.termux" />
-    </queries>
+
     <application
         android:allowBackup="false"
         android:label="Пульт Сказа"
@@ -18,5 +17,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".BotRuntimeService"
+            android:exported="false"
+            android:process=":bot"
+            android:stopWithTask="false" />
     </application>
 </manifest>
