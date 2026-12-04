@@ -116,7 +116,7 @@ public class MainActivity extends Activity {
         addButton(root, "УДАЛИТЬ СОХРАНЁННЫЕ ТОКЕНЫ", v -> clearCredentials());
 
         section(root, "УПРАВЛЕНИЕ СКАЗОМ");
-        addButton(root, "ОБНОВИТЬ ПРИЛОЖЕНИЕ (УСТАНОВИТЬ НОВЫЙ APK)", v -> runManager("update"));
+        addButton(root, "СКАЧАТЬ ПОСЛЕДНЮЮ ВЕРСИЮ СКАЗА", v -> runManager("update"));
         addButton(root, "ЗАПУСТИТЬ СКАЗА", v -> runManager("start"));
         addButton(root, "ОСТАНОВИТЬ", v -> runManager("stop"));
         addButton(root, "ПЕРЕЗАПУСТИТЬ", v -> runManager("restart"));
@@ -291,7 +291,14 @@ public class MainActivity extends Activity {
             return;
         }
         if ("update".equals(action)) {
-            showStatus("Чтобы обновить встроенный код, установи новый APK поверх текущего. Сохранённые токены и база останутся на устройстве.");
+            // The source repository is private. Never embed a personal GitHub token in the APK.
+            try {
+                Uri updates = Uri.parse("https://github.com/RazbitandUnichtoshen/Perepiskaskaz/actions/workflows/android-manager.yml");
+                startActivity(new Intent(Intent.ACTION_VIEW, updates));
+                showStatus("Открыл страницу сборок. Выбери последний успешный запуск и скачай skaz-manager-release-apk. Установи APK поверх текущего приложения — сохранённые токены и данные останутся.");
+            } catch (Exception e) {
+                showStatus("Не удалось открыть страницу обновлений: " + e.getMessage());
+            }
             return;
         }
         if ("status".equals(action)) {
