@@ -78,3 +78,17 @@ def test_slow_reply_uses_an_in_world_interworld_explanation():
     )
     assert any(word in reply.casefold() for word in ("амулет", "между мирами", "между нашими мирами", "связь", "задержка"))
     assert "сервер" not in reply.casefold()
+
+
+
+def test_private_dialogue_does_not_require_mention_reply_or_active_session():
+    assert bot.should_respond_to_message("private", False, False, False) is True
+    assert bot.should_respond_to_message("private", False, False, True) is True
+
+
+def test_group_dialogue_still_requires_a_summon_session_or_proactive_join():
+    assert bot.should_respond_to_message("group", False, False, False) is False
+    assert bot.should_respond_to_message("supergroup", True, False, False) is True
+    assert bot.should_respond_to_message("group", False, True, False) is True
+    assert bot.should_respond_to_message("group", False, False, True) is True
+    assert bot.should_respond_to_message("group", False, False, False, True) is True
