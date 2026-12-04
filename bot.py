@@ -758,7 +758,7 @@ def schedule_chat_archive_sync(chat_id, user_id):
 
 
 async def owner_only_commands(update, context):
-    """Archive every command as a message, but execute commands only for the owner."""
+    """Archive commands; route only safe private preferences for ordinary users."""
     chat = update.effective_chat
     user = update.effective_user
     msg = update.effective_message
@@ -770,9 +770,8 @@ async def owner_only_commands(update, context):
             save_message(chat.id, user.id, display(user), content, msg.message_id, stamp)
             schedule_chat_archive_sync(chat.id, user.id)
     if not is_superadmin_user(user):
-        # /start is Telegram's technical entry point, not a user-facing command.
-        # Give new private contacts a natural introduction; all other commands
-        # remain completely unavailable to ordinary participants.
+        # Ordinary users get a natural private introduction and controls for
+        # their own proactive messages; every project/service command stays owner-only.
         command = (msg.text or "").split(maxsplit=1)[0].split("@", 1)[0].lower() if msg and msg.text else ""
         if chat and chat.type == "private":
             if command == "/start":
