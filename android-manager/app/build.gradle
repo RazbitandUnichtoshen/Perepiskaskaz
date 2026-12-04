@@ -14,7 +14,7 @@ android {
         versionCode 2
         versionName '1.1.0'
         ndk {
-            abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+            abiFilters 'arm64-v8a', 'x86_64'
         }
     }
 
@@ -39,4 +39,12 @@ chaquopy {
 
 dependencies {
     implementation 'androidx.documentfile:documentfile:1.0.1'
+}
+
+tasks.register('copySkazLore', Copy) {
+    from("$rootDir/../lore")
+    into("$projectDir/src/main/assets/lore")
+}
+tasks.named('preBuild').configure {
+    dependsOn('copySkazLore')
 }
