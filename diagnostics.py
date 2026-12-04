@@ -17,21 +17,23 @@ DATA_DIR = Path(os.getenv("SKAZ_DATA_DIR", str(Path(__file__).parent)))
 DIAGNOSTICS_FILE = DATA_DIR / "diagnostics.jsonl"
 MAX_BYTES = 512 * 1024
 REPOSITORY = "RazbitandUnichtoshen/Perepiskaskaz"
-REMOTE_PATH = "diagnostics/android/latest.jsonl"
+# The payload is gzip-compressed; keep the extension truthful so downloaded
+# reports can be decoded without guessing their actual format.
+REMOTE_PATH = "diagnostics/android/latest.jsonl.gz"
 _write_lock = threading.Lock()
 
 
 def _safe(value, limit=240):
     text = str(value or "")
-    text = re.sub(r"(?i)bearer\s+\S+", "[REDACTED]", text)
+    text = re.sub(r"(?i)bearer\\s+\\S+", "[REDACTED]", text)
     text = re.sub(r"(?i)(sk-or-v1-|sk-[a-z0-9_-]{12,})[a-z0-9_-]+", "[REDACTED]", text)
     text = re.sub(r"(?i)bot[0-9]{5,}:[A-Za-z0-9_-]+", "[REDACTED]", text)
     text = re.sub(
-        r"(?i)(token|api[_ -]?key|authorization)(\s*[:=]\s*)[^\s,;]+",
+        r"(?i)(token|api[_ -]?key|authorization)(\\s*[:=]\\s*)[^\\s,;]+",
         lambda match: match.group(1) + match.group(2) + "[REDACTED]",
         text,
     )
-    return text.replace("\n", " ")[:limit]
+    return text.replace("\\n", " ")[:limit]
 
 
 def record_diagnostic(event, **fields):
@@ -48,7 +50,7 @@ def record_diagnostic(event, **fields):
     for key, value in fields.items():
         if key in allowed and value is not None:
             entry[key] = _safe(value, 300) if isinstance(value, str) else value
-    line = json.dumps(entry, ensure_ascii=False, separators=(",", ":")) + "\n"
+    line = json.dumps(entry, ensure_ascii=False, separators=(",", ":")) + "\\n"
     try:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         with _write_lock:
@@ -86,13 +88,15 @@ async def upload_diagnostics(token, repository=REPOSITORY):
                     lines.extend(path.read_text(encoding="utf-8", errors="replace").splitlines())
                 except OSError:
                     continue
-        snapshot = "\n".join(lines[-1500:]) + ("\n" if lines else "")
+        snapshot = "\\n".join(lines[-1500:]) + ("\\n" if lines else "")
         if not snapshot:
             return False
         compressed = gzip.compress(snapshot.encode("utf-8"), mtime=0)
         encoded = base64.b64encode(compressed).decode("ascii")
         if len(encoded) > 900_000:
-            encoded = base64.b64encode(snapshot[-650_000:].encode("utf-8")).decode("ascii")
+            # Keep the uploaded representation gzip-compressed even when trimming.
+            trimmed = snapshot[-450_000:]
+            encoded = base64.b64encode(gzip.compress(trimmed.encode("utf-8"), mtime=0)).decode("ascii")
 
         headers = {
             "Authorization": "Bearer " + token,
@@ -137,12 +141,12 @@ def _redact_conversation_text(value):
     """Remove credential-shaped strings while preserving ordinary conversation text."""
     text = str(value or "")
     patterns = (
-        (r"(?i)bearer\s+\S+", "Bearer [СКРЫТО]"),
+        (r"(?i)bearer\\s+\\S+", "Bearer [СКРЫТО]"),
         (r"(?i)bot[0-9]{5,}:[A-Za-z0-9_-]+", "[ТОКЕН TELEGRAM СКРЫТ]"),
         (r"(?i)sk-or-v1-[a-z0-9_-]{12,}", "[КЛЮЧ API СКРЫТ]"),
         (r"(?i)sk-[a-z0-9_-]{20,}", "[КЛЮЧ API СКРЫТ]"),
-        (r"(?i)(api[_ -]?key|token|password|пароль|ключ)\s*[:=]\s*[^\s,;\[]+",
-         r"\1=[СКРЫТО]"),
+        (r"(?i)(api[_ -]?key|token|password|пароль|ключ)\\s*[:=]\\s*[^\\s,;\\[]+",
+         r"\\1=[СКРЫТО]"),
     )
     for pattern, replacement in patterns:
         text = re.sub(pattern, replacement, text)
@@ -161,7 +165,7 @@ def build_conversation_snapshot(records, max_records=100000):
             "text": _redact_conversation_text(record.get("text", ""))[:4000],
         }
         lines.append(json.dumps(item, ensure_ascii=False, separators=(",", ":")))
-    return "\n".join(lines) + ("\n" if lines else "")
+    return "\\n".join(lines) + ("\\n" if lines else "")
 
 
 _conversation_upload_locks = {}
