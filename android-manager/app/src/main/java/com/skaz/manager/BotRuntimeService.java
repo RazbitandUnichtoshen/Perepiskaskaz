@@ -54,19 +54,15 @@ public class BotRuntimeService extends Service {
                 stopSelf();
                 return;
             }
-            if (openRouter == null || openRouter.trim().isEmpty()) {
-                setStatus("Не задан OpenRouter API Key. Открой настройки приложения.");
-                stopSelf();
-                return;
-            }
-
             File root = new File(getFilesDir(), "skaz");
             File lore = new File(root, "lore");
             if (!lore.exists() && !lore.mkdirs()) throw new IllegalStateException("Не удалось создать папку lore");
             copyAssetTree("lore", lore);
 
             if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
-            setStatus("Python загружен. Сказ подключается к Telegram…");
+            setStatus(openRouter == null || openRouter.trim().isEmpty()
+                    ? "Python загружен. Запускаю Сказа без внешнего ИИ…"
+                    : "Python загружен. Сказ подключается к Telegram…");
             Python.getInstance().getModule("android_entry").callAttr(
                     "run_bot", telegram, openRouter,
                     model == null ? "openrouter/free" : model,
