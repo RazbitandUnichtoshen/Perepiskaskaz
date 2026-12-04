@@ -579,7 +579,7 @@ async def forget_me_cmd(update, context):
     count = forget_person_data(user.id)
     clear_preferred_name(user.id)
     with connect() as db:
-        db.execute("DELETE FROM skaz_diary WHERE chat_id=?", (chat.id,))
+        db.execute("DELETE FROM skaz_diary WHERE chat_id IN (?,?)", (chat.id, user.id))
     set_memory_consent(chat.id, user.id, False, datetime.now(timezone.utc).isoformat())
     await update.effective_message.reply_text(f"Удалил {count} сохранённых сообщений из всех наших переписок и общий портрет. В этом чате память остановлена. Если захочешь вернуть её, отправь /remember_me.")
 
@@ -865,13 +865,14 @@ async def chatid(update,context):
 
 
 async def help_cmd(update,context):
-    await update.effective_message.reply_text("/remember_me — разрешить Сказу запоминать тебя в этом чате\n/memory_off — остановить новые записи памяти\n/forget_me — удалить сохранённые сообщения и связанные записи\n/privacy — правила хранения переписки\n/choices — узнать, о чём я хочу спросить\n/choose НОМЕР 1|2 — повлиять на мой выбор и дальнейшие дела\n/quiet — не писать первым в личной переписке\n/wake — снова разрешить редкие личные сообщения\n/name [имя] — узнать или изменить обращение\n/name_reset — забыть сохранённое обращение\n/debt [имя] [описание] — записать долг Сказа знакомому\n/debt_from [имя] [описание] — записать долг знакомого Сказу\n/debts — список долгов\n/debt_paid [номер] — отметить возвращённый долг\n/promise [номер просьбы] [обещание] — принять просьбу\n/promise_done [номер] — отметить выполненное обещание\n/promise_break [номер] — признать невыполненное обещание\n/favor [имя] [описание] — записать оказанную услугу\n/favor_return [имя] [описание] — записать полученную услугу\n/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; чужой доступен админу\n/lore — краткая хроника группы\n/memory — подробная память группы (админ)\n/world — моё местонахождение, погода, местные события и новости из дальних мест\n/life — мой календарь, сегодняшние дела и последние дни\n/plans — мои долгие дела, планы и их продвижение\n/notebook — мои записи о границах миров и поиске пути к вашему миру\n/people [имя] — история встреч и незаконченные дела\n/people_done [номер] — закрыть завершённое дело\n/meetings — принятые встречи\n/meet_accept [номер] — согласиться на встречу\n/meet_decline [номер] — отказаться от встречи\n/chatid — показать ID чата для локального импорта архива\n/stats — статистика архива (админ)\n/analyze — обновить портреты и хронику (админ)\nЗовите меня «Сказ» или отвечайте на мои сообщения — я подключусь к разговору. Архив старой истории можно импортировать локально из Telegram Desktop.")
+    await update.effective_message.reply_text("Память включена автоматически в личке и после /enable в группе\n/memory_off — остановить новые записи памяти в этом чате\n/remember_me — включить память снова\n/forget_me — удалить сохранённые сообщения и связанные записи\n/privacy — правила хранения переписки\n/choices — узнать, о чём я хочу спросить\n/choose НОМЕР 1|2 — повлиять на мой выбор и дальнейшие дела\n/quiet — не писать первым в личной переписке\n/wake — снова разрешить редкие личные сообщения\n/name [имя] — узнать или изменить обращение\n/name_reset — забыть сохранённое обращение\n/debt [имя] [описание] — записать долг Сказа знакомому\n/debt_from [имя] [описание] — записать долг знакомого Сказу\n/debts — список долгов\n/debt_paid [номер] — отметить возвращённый долг\n/promise [номер просьбы] [обещание] — принять просьбу\n/promise_done [номер] — отметить выполненное обещание\n/promise_break [номер] — признать невыполненное обещание\n/favor [имя] [описание] — записать оказанную услугу\n/favor_return [имя] [описание] — записать полученную услугу\n/enable — включить сбор новых сообщений (админ)\n/disable — остановить сбор\n/portrait — ваш портрет; чужой доступен админу\n/lore — краткая хроника группы\n/memory — подробная память группы (админ)\n/world — моё местонахождение, погода, местные события и новости из дальних мест\n/life — мой календарь, сегодняшние дела и последние дни\n/plans — мои долгие дела, планы и их продвижение\n/notebook — мои записи о границах миров и поиске пути к вашему миру\n/people [имя] — история встреч и незаконченные дела\n/people_done [номер] — закрыть завершённое дело\n/meetings — принятые встречи\n/meet_accept [номер] — согласиться на встречу\n/meet_decline [номер] — отказаться от встречи\n/chatid — показать ID чата для локального импорта архива\n/stats — статистика архива (админ)\n/analyze — обновить портреты и хронику (админ)\nЗовите меня «Сказ» или отвечайте на мои сообщения — я подключусь к разговору. Архив старой истории можно импортировать локально из Telegram Desktop.")
 
 async def enable(update,context):
     if not await admin(update):
         await update.effective_message.reply_text("Эту печать может поставить только администратор."); return
     await update.effective_message.reply_text("Летопись группы открыта. Новые сообщения участников будут запоминаться автоматически. Сказ узнаёт одного и того же человека и в личке, и здесь; в беседу он переносит только общий портрет, интересы и уместные шутки, а не личные признания дословно. Любой участник может остановить память командой /memory_off или удалить свои записи через /forget_me.")
     set_enabled(update.effective_chat.id,True)
+    enable_chat_memory_for_existing_members(update.effective_chat.id, datetime.now(timezone.utc).isoformat())
     if count_unanalysed(update.effective_chat.id)>=5:
         schedule_analysis(update.effective_chat.id)
 
@@ -904,6 +905,8 @@ async def on_message(update,context):
         save_message(chat.id,user.id,display(user),content,msg.message_id,datetime.now(timezone.utc).isoformat())
         if count_unanalysed(chat.id)>=ANALYZE_EVERY:
             schedule_analysis(chat.id)
+        if count_person_unanalysed(user.id)>=5:
+            schedule_person_analysis(user.id)
     mentioned=is_bot_mentioned(content,context.bot.username)
     replying=bool(msg.reply_to_message and msg.reply_to_message.from_user and msg.reply_to_message.from_user.id==context.bot.id)
     now=time.monotonic()
@@ -1052,6 +1055,38 @@ async def respond(update,context):
     if session and session.get("expires",0)>time.monotonic():
         session["lines"].append(f"Сказ: {answer[:700]}")
         session["lines"]=session["lines"][-18:]
+
+person_analysis_tasks={}
+
+
+async def safe_person_analyze(user_id):
+    try:
+        if count_person_unanalysed(user_id) >= 5:
+            await update_person_profile(user_id)
+    except Exception:
+        log.exception("Person memory analysis failed for user %s", user_id)
+
+
+def _person_analysis_finished(user_id, completed):
+    if person_analysis_tasks.get(user_id) is completed:
+        person_analysis_tasks.pop(user_id, None)
+    try:
+        completed.result()
+        if count_person_unanalysed(user_id) >= 5:
+            schedule_person_analysis(user_id)
+    except asyncio.CancelledError:
+        pass
+    except Exception:
+        log.exception("Could not reschedule person memory for user %s", user_id)
+
+
+def schedule_person_analysis(user_id):
+    task = person_analysis_tasks.get(user_id)
+    if task is None or task.done():
+        task = asyncio.create_task(safe_person_analyze(user_id))
+        person_analysis_tasks[user_id] = task
+        task.add_done_callback(lambda completed, uid=user_id: _person_analysis_finished(uid, completed))
+
 
 analysis_locks={}
 analysis_tasks={}
@@ -1224,7 +1259,7 @@ def relevant_group_memory(chat_id, query, limit=8):
 
 
 async def update_person_profile(user_id):
-    rows = get_person_messages(user_id, limit=100)
+    rows = get_person_messages(user_id, limit=100, only_unanalysed=True)
     if not rows:
         return
     previous = get_person_profile(user_id) or "Пока нет устойчивого портрета."
@@ -1263,16 +1298,12 @@ async def update_person_profile(user_id):
             user_id, name, private_context, datetime.now(timezone.utc).isoformat(),
             group_profile=group_context,
         )
+        mark_person_messages_analysed(user_id)
 
 
 async def update_encyclopedia(chat_id):
     rows=get_recent_messages(chat_id,MAX_CONTEXT,only_unanalysed=True)
     if len(rows)<5: return
-    for uid in sorted({int(row["user_id"]) for row in rows}):
-        try:
-            await update_person_profile(uid)
-        except Exception:
-            log.exception("Cross-chat person memory update failed for user %s", uid)
     grouped={}
     for r in rows: grouped.setdefault((r["user_id"],r["display_name"]),[]).append(r["message"])
     for (uid,name),messages in grouped.items():
