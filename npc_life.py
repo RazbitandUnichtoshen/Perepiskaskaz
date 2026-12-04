@@ -419,6 +419,20 @@ def format_npc_context(life):
         "обязаны всегда соглашаться с ним или быть рядом. Ботные жители не становятся "
         "книжным каноном."
     )
+    known_goals = life.get("known_goals", [])
+    if known_goals:
+        lines.append("ДОЛГИЕ ДЕЛА ЗНАКОМЫХ, О КОТОРЫХ СКАЗ УЖЕ УЗНАЛ:")
+        seen_goals = set()
+        for goal in known_goals:
+            if goal["npc_id"] not in seen_goals:
+                state = "завершено" if goal["status"] == "completed" else "ещё продолжается"
+                lines.append(f"- {goal['npc_name']}: {goal['title']} ({state}).")
+                seen_goals.add(goal["npc_id"])
+            if goal.get("description"):
+                lines.append(
+                    f"  Источник: личная встреча в день {goal['discovered_day']}; "
+                    f"мне стало известно, что {goal['description']}."
+                )
     return "\n".join(lines)
 
 
@@ -520,18 +534,4 @@ def format_acquaintances():
             f"{item['encounters']} раз(а). Последний раз: "
             f"{item.get('last_location') or 'место не записано'}."
         )
-    known_goals = life.get("known_goals", [])
-    if known_goals:
-        lines.append("ДОЛГИЕ ДЕЛА ЗНАКОМЫХ, О КОТОРЫХ СКАЗ УЖЕ УЗНАЛ:")
-        seen_goals = set()
-        for goal in known_goals:
-            if goal["npc_id"] not in seen_goals:
-                state = "завершено" if goal["status"] == "completed" else "ещё продолжается"
-                lines.append(f"- {goal['npc_name']}: {goal['title']} ({state}).")
-                seen_goals.add(goal["npc_id"])
-            if goal.get("description"):
-                lines.append(
-                    f"  Источник: личная встреча в день {goal['discovered_day']}; "
-                    f"мне стало известно, что {goal['description']}."
-                )
     return "\n".join(lines)
