@@ -16,6 +16,7 @@ from shop import is_shop_intent, process_purchase, format_shop_context, record_s
 from npc_life import format_npc_context, format_acquaintances, format_npc_profile, format_npc_meetings, accept_npc_meeting, decline_npc_meeting, NPCS
 from canon_history import record_canon_stories_from_reply
 from diagnostics import record_diagnostic, upload_diagnostics, upload_chat_conversation
+from openrouter_policy import FreeModelQuota, is_daily_free_limit, is_free_model
 
 load_dotenv()
 TOKEN=os.getenv("TELEGRAM_BOT_TOKEN","").strip()
@@ -49,6 +50,18 @@ GROUP_PROACTIVE_MIN_GAP_SECONDS=18*3600
 LORE_DIR=Path(os.getenv("SKAZ_LORE_DIR", str(Path(__file__).with_name("lore"))))
 log=logging.getLogger("chronicle")
 logging.basicConfig(level=logging.INFO)
+
+# One shared gate for the account-wide OpenRouter free-model quota and AI queue.
+free_model_quota = FreeModelQuota()
+_AI_REQUEST_LOCK = asyncio.Lock()
+
+
+class OpenRouterDailyFreeLimit(RuntimeError):
+    """The account-wide daily allowance for OpenRouter free models is exhausted."""
+
+
+class AIBackgroundDeferred(RuntimeError):
+    """A low-priority memory task was deferred to keep replies responsive."""
 
 
 def parse_utc_timestamp(value):
@@ -284,8 +297,25 @@ def build_openrouter_content(prompt, images=None):
     return parts
 
 
-async def ask_ai(system,prompt,temperature=0.7,images=None):
-    """Call OpenRouter with bounded retries, useful diagnostics, and model failover."""
+async def ask_ai(system, prompt, temperature=0.7, images=None, background=False):
+    """Serialize AI calls; never let background memory work crowd out replies."""
+    if background and _AI_REQUEST_LOCK.locked():
+        record_diagnostic("openrouter_background_deferred", stage="busy_queue")
+        raise AIBackgroundDeferred("Фоновый анализ отложен: сейчас Сказ отвечает собеседнику")
+    wait_started = time.monotonic()
+    try:
+        await asyncio.wait_for(_AI_REQUEST_LOCK.acquire(), timeout=8)
+    except asyncio.TimeoutError as error:
+        record_diagnostic("openrouter_queue_timeout", elapsed_ms=int((time.monotonic()-wait_started)*1000), stage="user_queue")
+        raise RuntimeError("Очередь связи с ИИ занята. Попробуй ещё раз через несколько секунд.") from error
+    try:
+        return await _ask_ai_locked(system, prompt, temperature, images)
+    finally:
+        _AI_REQUEST_LOCK.release()
+
+
+async def _ask_ai_locked(system,prompt,temperature=0.7,images=None):
+    """Call OpenRouter with account-wide quota detection and bounded retries."""
     if not API_KEY:
         record_diagnostic("openrouter_missing_key", stage="configuration")
         raise RuntimeError("Не задан OPENROUTER_API_KEY")
@@ -300,13 +330,16 @@ async def ask_ai(system,prompt,temperature=0.7,images=None):
         {"role":"user","content":build_openrouter_content(prompt,images)}
     ],"temperature":temperature,"max_tokens":900}
     headers={"Authorization":f"Bearer {API_KEY}","Content-Type":"application/json","HTTP-Referer":"https://openrouter.ai/","X-Title":"Slomaniy Skaz Chronicle"}
-    timeout=aiohttp.ClientTimeout(total=38,connect=10,sock_read=28)
-    retry_delays=(2,5)
+    timeout=aiohttp.ClientTimeout(total=18,connect=8,sock_read=12)
+    retry_delays=(1,3)
     failures=[]
     started=time.monotonic()
-    deadline=started+45
+    deadline=started+32
     async with aiohttp.ClientSession(timeout=timeout) as session:
         for model in models:
+            if is_free_model(model) and free_model_quota.is_blocked():
+                record_diagnostic("openrouter_free_model_skipped", model=model, quota_reset_at=free_model_quota.reset_at_iso(), stage="daily_quota")
+                continue
             payload["model"]=model
             model_done=False
             for attempt in range(len(retry_delays)+1):
@@ -323,14 +356,25 @@ async def ask_ai(system,prompt,temperature=0.7,images=None):
                             data=json.loads(raw) if raw else {}
                         except ValueError:
                             data={}
+                        if response.status==429 and is_daily_free_limit(data):
+                            reset_at=free_model_quota.block_until_reset()
+                            error=data.get("error",{}) if isinstance(data,dict) else {}
+                            message=error.get("message","") if isinstance(error,dict) else ""
+                            code=error.get("code","") if isinstance(error,dict) else ""
+                            record_diagnostic("openrouter_free_daily_limit",model=model,http_status=429,provider_code=code,provider_message=message,quota_reset_at=reset_at.isoformat(),stage="account_quota")
+                            log.warning("OpenRouter account free-model daily quota exhausted; pausing free routes until %s", reset_at.isoformat())
+                            failures.append("дневной лимит бесплатных моделей исчерпан")
+                            model_done=True
+                            break
                         if response.status==429 or response.status>=500:
                             retry_after=response.headers.get("Retry-After")
                             if attempt<len(retry_delays):
                                 try: delay=min(20,max(1,float(retry_after))) if retry_after else retry_delays[attempt]
                                 except (TypeError,ValueError): delay=retry_delays[attempt]
+                                delay=min(delay,max(0.5,deadline-time.monotonic()-1))
                                 record_diagnostic("openrouter_retry",model=model,http_status=response.status,attempt=attempt+1,retry_after=delay)
                                 log.warning("OpenRouter temporary HTTP %s for %s; retrying",response.status,model)
-                                await asyncio.sleep(delay)
+                                await asyncio.sleep(delay + random.uniform(0,0.25))
                                 continue
                         if response.status>=400:
                             error=data.get("error",{}) if isinstance(data,dict) else {}
@@ -355,6 +399,11 @@ async def ask_ai(system,prompt,temperature=0.7,images=None):
                         if not isinstance(answer,str) or not answer.strip():
                             record_diagnostic("openrouter_empty_response",model=model,http_status=response.status,attempt=attempt+1)
                             failures.append(f"{model}: empty response")
+                            # Retry once for a transient empty 200; then fail over quickly.
+                            if attempt == 0 and time.monotonic() < deadline - 2:
+                                log.warning("OpenRouter returned HTTP 200 without text for %s; one retry", model)
+                                await asyncio.sleep(0.8)
+                                continue
                             model_done=True
                             break
                         elapsed=int((time.monotonic()-started)*1000)
@@ -368,14 +417,17 @@ async def ask_ai(system,prompt,temperature=0.7,images=None):
                         failures.append(f"{model}: {type(error).__name__}")
                         model_done=True
                         break
-                    delay=retry_delays[attempt]
+                    delay=min(retry_delays[attempt],max(0.5,deadline-time.monotonic()-1))
                     log.warning("OpenRouter network/timeout error for %s; retrying",model)
-                    await asyncio.sleep(delay)
+                    await asyncio.sleep(delay + random.uniform(0,0.25))
             if model_done:
                 continue
     elapsed=int((time.monotonic()-started)*1000)
     record_diagnostic("openrouter_all_models_failed",elapsed_ms=elapsed,fallback_count=len(models))
-    raise RuntimeError("Не удалось получить ответ от OpenRouter: " + "; ".join(failures))
+    if free_model_quota.is_blocked() and not any(not is_free_model(model) for model in models):
+        reset_at=free_model_quota.reset_at_iso()
+        raise OpenRouterDailyFreeLimit("Дневной лимит бесплатных моделей OpenRouter исчерпан; обновление ожидается " + str(reset_at))
+    raise RuntimeError("Не удалось получить ответ от OpenRouter за 32 секунды: " + "; ".join(failures))
 
 
 def _safe_provider_code(value):
@@ -1185,7 +1237,9 @@ async def respond(update,context):
         github_token=os.getenv("SKAZ_GITHUB_TOKEN","").strip()
         if github_token:
             asyncio.create_task(upload_diagnostics(github_token))
-        if re.search(r"(?iu)\b(умер|умерла|погиб|погибла|убил|убили|страж|ворот|китан|сквозник|изнанк|оборот|топях|гарт|рик|мара|персонаж|артефакт|канон|книг|глав[аеуы])\b", content):
+        if isinstance(error, OpenRouterDailyFreeLimit):
+            answer="Похоже, амулет израсходовал весь дневной запас бесплатных связей между мирами. Я здесь, но голос из-за Завесы пока не проходит. Попробуй обратиться ко мне после обновления запаса."
+        elif re.search(r"(?iu)\b(умер|умерла|погиб|погибла|убил|убили|страж|ворот|китан|сквозник|изнанк|оборот|топях|гарт|рик|мара|персонаж|артефакт|канон|книг|глав[аеуы])\b", content):
             answer="Не хочу сочинять о том, чего не помню. Сейчас не получается свериться с записями мира — спроси меня об этом чуть позже, когда смогу проверить."
         else:
             answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None))
@@ -1446,7 +1500,7 @@ async def update_person_profile(user_id):
         "group_context 3000 символами.\n\n"
         f"ПРЕДЫДУЩИЙ ЛИЧНЫЙ ПОРТРЕТ:\n{previous[:6000]}\n\nПРЕДЫДУЩИЙ ОБЩИЙ ПОРТРЕТ:\n{previous_group[:3000]}\n\nСООБЩЕНИЯ ЭТОГО ЧЕЛОВЕКА:\n{source}"
     )
-    raw = await ask_ai(LORE_STYLE, prompt, 0.35)
+    raw = await ask_ai(LORE_STYLE, prompt, 0.35, background=True)
     try:
         cleaned = raw.strip().replace(chr(96) * 3 + "json", "").replace(chr(96) * 3, "").strip()
         parsed = json.loads(cleaned)
@@ -1473,10 +1527,10 @@ async def update_encyclopedia(chat_id):
     for (uid,name),messages in grouped.items():
         old=get_profile(chat_id,uid) or "Портрета пока нет."
         prompt=f"Создай развлекательный портрет участника только для этой группы. Предыдущий:\n{old}\nНовые реплики:\n"+"\n".join("- "+m[:700] for m in messages[-20:])+"\nКоротко опиши только манеру общения и шуточный фэнтезийный образ. Можно учитывать добровольно сообщённые самим участником личные факты, если они важны для контекста. Не делай догадок, не приписывай ему чужие слова, отделяй самоописание от шуток, не ставь диагнозов и не включай адреса, контакты или секреты безопасности. Если безопасных наблюдений мало, оставь портрет нейтральным."
-        save_profile(chat_id,uid,name,await ask_ai(LORE_STYLE,prompt,0.5))
+        save_profile(chat_id,uid,name,await ask_ai(LORE_STYLE,prompt,0.5,background=True))
     old=get_group_summary(chat_id) or "Хроника начинается."
     prompt=f"Предыдущая хроника:\n{old}\nНовые сообщения:\n"+"\n".join(f"{r['display_name']}: {r['message'][:500]}" for r in rows[-70:])+"\nПродолжи общедоступную летопись группы: сохраняй совместные события, договорённости, внутренние шутки и общие темы. Личные истории упоминай только обобщённо, без интимных, медицинских, финансовых и иных чувствительных подробностей; подробный контекст хранится отдельно. Не делай догадок и не выдумывай события. Секреты безопасности не сохраняй."
-    save_group_summary(chat_id,await ask_ai(LORE_STYLE,prompt,0.5))
+    save_group_summary(chat_id,await ask_ai(LORE_STYLE,prompt,0.5,background=True))
     previous_memory_data=get_group_memory(chat_id)
     previous_memory=json.dumps(previous_memory_data,ensure_ascii=False)
     evidence_rows="\n".join(
@@ -1500,7 +1554,7 @@ async def update_encyclopedia(chat_id):
         "Ограничь каждый массив 30 наиболее полезными пунктами.\n\n"
         f"ПРЕДЫДУЩАЯ ПАМЯТЬ:\n{previous_memory[:10000]}\n\nНОВЫЕ СООБЩЕНИЯ:\n{evidence_rows}"
     )
-    raw_memory=await ask_ai(LORE_STYLE,memory_prompt,0.2)
+    raw_memory=await ask_ai(LORE_STYLE,memory_prompt,0.2,background=True)
     valid_ids={str(r["telegram_message_id"]) for r in rows if r["telegram_message_id"] is not None}
     for category in ("events", "running_jokes", "shared_facts", "open_threads", "participant_facts", "relationships", "preferences", "personal_context"):
         for item in previous_memory_data.get(category, []):
