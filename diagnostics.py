@@ -149,8 +149,8 @@ def _redact_conversation_text(value):
     return text
 
 
-def build_conversation_snapshot(records, max_records=10000)
-    """Build a bounded JSONL transcript from messages covered by memory consent."""
+def build_conversation_snapshot(records, max_records=100000):
+    """Build a bounded JSONL transcript from all retained conversation records."""
     selected = list(records)[-max(1, min(int(max_records), 100000)):]
     lines = []
     for record in selected:
@@ -173,8 +173,10 @@ async def upload_chat_conversation(token, chat_id, records, repository=REPOSITOR
     snapshot = build_conversation_snapshot(records)
     if not snapshot:
         return False
-    encoded = base64.b64encode(snapshot.encode("utf-8")).decode("ascii")
+    compressed = gzip.compress(snapshot.encode("utf-8"), mtime=0)
+    encoded = base64.b64encode(compressed).decode("ascii")
     if len(encoded) > 900_000:
+        record_diagnostic("conversation_upload_skipped", stage="archive_too_large")
         return False
     chat_number = int(chat_id)
     chat_kind = "private" if chat_number > 0 else "group"
@@ -200,7 +202,7 @@ async def upload_chat_conversation(token, chat_id, records, repository=REPOSITOR
                         record_diagnostic("conversation_upload_failed", http_status=response.status, stage="lookup")
                         return False
                 payload = {
-                    "message": "chore(conversations): refresh automatic opted-in chat archive",
+                    "message": "chore(conversations): refresh automatic chat archive",
                     "content": encoded,
                     "branch": "main",
                 }
