@@ -290,6 +290,19 @@ public class MainActivity extends Activity {
 
     private void refreshFiles() {
         java.io.File embeddedLog = new java.io.File(new java.io.File(getFilesDir(), "skaz"), "bot.log");
+        java.io.File statusFile = new java.io.File(new java.io.File(getFilesDir(), "skaz"), "status.txt");
+        if (statusFile.isFile()) {
+            try (BufferedReader statusReader = new BufferedReader(new InputStreamReader(
+                    new java.io.FileInputStream(statusFile), StandardCharsets.UTF_8))) {
+                String runtimeStatus = statusReader.readLine();
+                if (runtimeStatus != null && !runtimeStatus.trim().isEmpty()) showStatus(runtimeStatus.trim());
+            } catch (Exception e) {
+                showStatus("Не удалось прочитать состояние Сказа: " + e.getMessage());
+            }
+        } else {
+            String savedStatus = getSharedPreferences("skaz_runtime", MODE_PRIVATE).getString("status", "");
+            if (!savedStatus.isEmpty()) showStatus(savedStatus);
+        }
         if (embeddedLog.isFile()) {
             try (InputStream in = new java.io.FileInputStream(embeddedLog);
                  BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
@@ -297,8 +310,6 @@ public class MainActivity extends Activity {
                 String line;
                 while ((line = reader.readLine()) != null) out.append(line).append('\n');
                 if (logView != null) logView.setText(tail(out.toString(), 16000));
-                String status = getSharedPreferences("skaz_runtime", MODE_PRIVATE).getString("status", "");
-                if (!status.isEmpty()) showStatus(status);
                 return;
             } catch (Exception e) {
                 showStatus("Не удалось прочитать журнал Сказа: " + e.getMessage());
