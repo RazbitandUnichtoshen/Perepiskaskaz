@@ -930,13 +930,15 @@ async def respond(update,context):
     msg=update.effective_message; chat_id=update.effective_chat.id
     await context.bot.send_chat_action(chat_id,"typing")
     private_chat = getattr(update.effective_chat, "type", None) == "private"
-    history=get_recent_messages(chat_id,100 if private_chat else 18) if (private_chat or is_enabled(chat_id)) else []
+    history=get_recent_messages(chat_id,100 if private_chat else 18) if has_memory_consent(chat_id, update.effective_user.id) and (private_chat or is_enabled(chat_id)) else []
     history=[item for item in history if item.get("telegram_message_id") != msg.message_id]
     # Keep a durable, chronological transcript in private chats: both sides of
     # the conversation survive process restarts and expired in-memory sessions.
     skaz_diary=get_skaz_diary(chat_id,limit=30) if has_memory_consent(chat_id, update.effective_user.id) else []
     group_lore=get_group_summary(chat_id) or "Хроника пока не написана."
-    group_memory=json.dumps(get_group_memory(chat_id),ensure_ascii=False)[:7000]
+    group_memory_data=get_group_memory(chat_id)
+    shared_memory={key: group_memory_data.get(key,[]) for key in ("events","running_jokes","shared_facts","open_threads")}
+    group_memory=json.dumps(shared_memory,ensure_ascii=False)[:7000]
     session=dialogue_context.get(chat_id,{})
     if private_chat:
         transcript=[
@@ -1189,6 +1191,8 @@ def relevant_group_memory(chat_id, query, limit=8):
     memory = get_group_memory(chat_id)
     ranked = []
     for category, items in memory.items():
+        if category not in ("events", "running_jokes", "shared_facts", "open_threads"):
+            continue
         if not isinstance(items, list):
             continue
         for item in items:
@@ -1305,10 +1309,6 @@ async def memory_cmd(update,context):
         "running_jokes":"Внутренние шутки",
         "shared_facts":"Общие факты",
         "open_threads":"Незакрытые темы",
-        "participant_facts":"Факты об участниках",
-        "relationships":"Отношения и связи",
-        "preferences":"Предпочтения и границы",
-        "personal_context":"Личный контекст, которым поделились",
     }
     lines=[]
     for key,label in labels.items():
