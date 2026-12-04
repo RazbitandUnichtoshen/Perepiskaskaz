@@ -363,12 +363,12 @@ public class MainActivity extends Activity {
             for (String name : logNames) {
                 java.io.File file = new java.io.File(runtimeDir, name);
                 if (!file.isFile()) continue;
-                if (name.startsWith("diagnostics")) out.append("\\n--- ДИАГНОСТИКА (").append(name).append(") ---\\n");
-                else out.append("\\n--- ЖУРНАЛ (").append(name).append(") ---\\n");
+                if (name.startsWith("diagnostics")) out.append("\n--- ДИАГНОСТИКА (").append(name).append(") ---\n");
+                else out.append("\n--- ЖУРНАЛ (").append(name).append(") ---\n");
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                         new java.io.FileInputStream(file), StandardCharsets.UTF_8))) {
                     String line;
-                    while ((line = reader.readLine()) != null) out.append(line).append('\\n');
+                    while ((line = reader.readLine()) != null) out.append(line).append('\n');
                 }
             }
             if (out.length() > 0) {
