@@ -30,6 +30,8 @@ public class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView statusView;
     private TextView logView;
+    private ScrollView logScroll;
+    private boolean logsExpanded;
     private Uri logFolder;
     private EditText telegramTokenField;
     private EditText openRouterKeyField;
@@ -57,6 +59,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(0xFF11151B);
         getWindow().setNavigationBarColor(0xFF11151B);
+        logsExpanded = getPreferences(MODE_PRIVATE).getBoolean("logsExpanded", false);
         buildUi();
         if (state != null && state.getString("logFolder") != null) logFolder = Uri.parse(state.getString("logFolder"));
         else {
@@ -144,10 +147,14 @@ public class MainActivity extends Activity {
         logView.setTextIsSelectable(true); logView.setPadding(dp(12), dp(12), dp(12), dp(12));
         logView.setBackgroundColor(0xFF1A2029);
         logView.setText("Журнал появится после подключения.");
-        ScrollView logScroll = new ScrollView(this);
+        addButton(root, "ПОКАЗАТЬ ЖУРНАЛ", v -> setLogsExpanded(!logsExpanded));
+        logScroll = new ScrollView(this);
         logScroll.addView(logView);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, 0, 1f);
-        lp.topMargin = dp(8); root.addView(logScroll, lp);
+        LinearLayout.LayoutParams logParams = new LinearLayout.LayoutParams(-1, dp(220));
+        logParams.topMargin = dp(8);
+        root.addView(logScroll, logParams);
+        logScroll.setVisibility(logsExpanded ? View.VISIBLE : View.GONE);
+        updateLogToggleLabel(root);
 
         ScrollView page = new ScrollView(this);
         page.addView(root);
@@ -360,6 +367,38 @@ public class MainActivity extends Activity {
             getPreferences(MODE_PRIVATE).edit().putString("logFolder", logFolder.toString()).apply();
             showStatus("Папка журнала подключена. Теперь она будет доступна после перезапуска приложения.");
             refreshFiles();
+        }
+    }
+
+    private void setLogsExpanded(boolean expanded) {
+        logsExpanded = expanded;
+        getPreferences(MODE_PRIVATE).edit().putBoolean("logsExpanded", expanded).apply();
+        if (logScroll != null) logScroll.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        updateLogToggleLabel(null);
+    }
+
+    private void updateLogToggleLabel(LinearLayout root) {
+        // Find the journal toggle by its stable label instead of retaining another view field.
+        if (root != null) {
+            for (int i = 0; i < root.getChildCount(); i++) {
+                View child = root.getChildAt(i);
+                if (child instanceof Button) {
+                    Button button = (Button) child;
+                    if ("ПОКАЗАТЬ ЖУРНАЛ".contentEquals(button.getText())
+                            || "СКРЫТЬ ЖУРНАЛ".contentEquals(button.getText())) {
+                        button.setText(logsExpanded ? "СКРЫТЬ ЖУРНАЛ" : "ПОКАЗАТЬ ЖУРНАЛ");
+                        return;
+                    }
+                }
+            }
+        }
+        // The toggle is immediately before the journal ScrollView.
+        if (logScroll != null && logScroll.getParent() instanceof LinearLayout) {
+            LinearLayout parent = (LinearLayout) logScroll.getParent();
+            int index = parent.indexOfChild(logScroll) - 1;
+            if (index >= 0 && parent.getChildAt(index) instanceof Button) {
+                ((Button) parent.getChildAt(index)).setText(logsExpanded ? "СКРЫТЬ ЖУРНАЛ" : "ПОКАЗАТЬ ЖУРНАЛ");
+            }
         }
     }
 
