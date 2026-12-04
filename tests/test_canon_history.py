@@ -23,7 +23,8 @@ def test_negated_and_hypothetical_interactions_are_not_memories():
     assert extract_canon_stories_from_reply("Я бы встретил Китана, если бы оказался у старой стены.") == []
     assert extract_canon_stories_from_reply("Может быть, я помогу Брену завтра.") == []
 
-def test_canon_scene_opportunity_is_rare_anchored_and_not_an_event():
+def test_canon_scene_opportunity_is_rare_anchored_and_not_an_event(tmp_path,monkeypatch):
+    setup_db(tmp_path,monkeypatch)
     outside = {"day_index": 3, "location": "Серый тракт"}
     assert format_canon_scene_opportunity(outside) == ""
     found = [
