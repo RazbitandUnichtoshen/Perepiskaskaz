@@ -32,6 +32,23 @@ public class MainActivity extends Activity {
     private EditText telegramTokenField;
     private EditText openRouterKeyField;
     private EditText modelField;
+    private final Runnable statusRefresh = new Runnable() {
+        @Override public void run() {
+            refreshFiles();
+            handler.postDelayed(this, 3000);
+        }
+    };
+
+    @Override public void onResume() {
+        super.onResume();
+        handler.removeCallbacks(statusRefresh);
+        handler.post(statusRefresh);
+    }
+
+    @Override public void onPause() {
+        handler.removeCallbacks(statusRefresh);
+        super.onPause();
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -189,7 +206,7 @@ public class MainActivity extends Activity {
             if (!telegram.isEmpty()) CredentialStore.put(this, "telegram_token", telegram);
             if (!openRouter.isEmpty()) CredentialStore.put(this, "openrouter_key", openRouter);
             CredentialStore.put(this, "openrouter_model", model.isEmpty() ? "openrouter/free" : model);
-            showStatus("Настройки сохранены в зашифрованном хранилище Android. Пустые поля секретов не перезаписывают прежние значения.");
+            showStatus("Настройки сохранены в зашифрованном хранилище Android. Перезапусти Сказа, чтобы новые ключи вступили в силу.");
             Toast.makeText(this, "Сохранено на этом устройстве", Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
             showStatus("Не удалось безопасно сохранить настройки: " + e.getMessage());
