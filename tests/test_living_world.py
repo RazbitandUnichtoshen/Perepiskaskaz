@@ -487,6 +487,26 @@ def test_life_report_includes_known_acquaintance_routines(tmp_path, monkeypatch)
     assert "лично видел каждого" in report
 
 
+
+def test_random_npc_encounters_respect_daily_routine_geography():
+    from npc_life import available_npcs
+
+    routines = [
+        {"npc_id": "rem", "place": "переплётная у Нижнего края"},
+        {"npc_id": "tirsa", "place": "Соляной ряд"},
+        {"npc_id": "vel", "place": "склады Нижнего края"},
+        {"npc_id": "lior", "place": "Серый тракт"},
+        {"npc_id": "ennek", "place": "пристань Тихой Заводи"},
+    ]
+    assert available_npcs({"location": "Тихая Заводь"}, routines) == ["ennek"]
+    assert available_npcs({"location": "Квартал Охотников"}, routines) == []
+    city_candidates = available_npcs({"location": "Соляной ряд"}, routines)
+    assert "rem" in city_candidates
+    assert "tirsa" in city_candidates
+    assert "ennek" not in city_candidates
+    road_candidates = available_npcs({"location": "Долгий Брод"}, routines)
+    assert road_candidates == ["lior"]
+
 def test_acquaintance_goals_progress_independently_and_reveal_only_after_meeting(tmp_path, monkeypatch):
     setup_db(tmp_path, monkeypatch)
     from storage import record_skaz_npc_encounter
