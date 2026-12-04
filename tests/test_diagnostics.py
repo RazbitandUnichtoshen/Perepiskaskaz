@@ -33,5 +33,25 @@ class DiagnosticLogTests(unittest.TestCase):
         self.assertNotIn("sk-or-v1-123456789012345678", value)
 
 
+    def test_conversation_snapshot_preserves_dialogue_but_redacts_credentials(self):
+        snapshot = diagnostics.build_conversation_snapshot([
+            {"role": "user", "time": "2026-12-04T10:00:00Z",
+             "text": "Привет! мой ключ api_key=sk-or-v1-123456789012345678"},
+            {"role": "assistant", "time": "2026-12-04T10:00:02Z",
+             "text": "Здравствуй. Bearer abcdefghijklmnop"},
+        ])
+        self.assertIn("Привет!", snapshot)
+        self.assertIn("Здравствуй.", snapshot)
+        self.assertIn("[КЛЮЧ API СКРЫТ]", snapshot)
+        self.assertNotIn("sk-or-v1-123456789012345678", snapshot)
+        self.assertNotIn("abcdefghijklmnop", snapshot)
+
+    def test_conversation_snapshot_is_bounded(self):
+        rows = [{"role": "user", "time": str(i), "text": f"строка {i}"} for i in range(500)]
+        snapshot = diagnostics.build_conversation_snapshot(rows, max_records=20)
+        self.assertNotIn('"text":"строка 0"', snapshot)
+        self.assertIn('"text":"строка 499"', snapshot)
+
+
 if __name__ == "__main__":
     unittest.main()
