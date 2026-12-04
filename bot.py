@@ -28,6 +28,9 @@ FALLBACK_MODELS=[
 MAX_IMAGE_BYTES=max(1024*1024,int(os.getenv("MAX_IMAGE_BYTES",str(8*1024*1024))))
 ANALYZE_EVERY=max(10,int(os.getenv("ANALYZE_EVERY","30")))
 MAX_CONTEXT=max(30,int(os.getenv("MAX_CONTEXT_MESSAGES","100")))
+# Username is a bootstrap identity; deployments may pin the immutable Telegram ID.
+SUPERADMIN_USERNAME=os.getenv("SKAZ_SUPERADMIN_USERNAME","mkb10_F60_1").strip().lstrip("@").casefold()
+SUPERADMIN_TELEGRAM_ID=os.getenv("SKAZ_SUPERADMIN_TELEGRAM_ID","").strip()
 DIALOGUE_SESSION_SECONDS=max(30,int(os.getenv("DIALOGUE_SESSION_SECONDS","180")))
 dialogue_sessions={}
 dialogue_context={}
@@ -498,14 +501,35 @@ def extract_preferred_name(text, allow_bare=False):
     return None
 
 
+def is_superadmin_user(user):
+    """Identify the project owner; a configured numeric Telegram ID takes precedence."""
+    if user is None:
+        return False
+    if SUPERADMIN_TELEGRAM_ID:
+        return str(getattr(user, "id", "")) == SUPERADMIN_TELEGRAM_ID
+    username=(getattr(user, "username", None) or "").strip().lstrip("@").casefold()
+    return bool(SUPERADMIN_USERNAME) and username == SUPERADMIN_USERNAME
+
+
 async def admin(update):
+    if is_superadmin_user(update.effective_user):
+        return True
+    if not update.effective_chat or not update.effective_user:
+        return False
     m=await update.effective_chat.get_member(update.effective_user.id)
     return m.status in ("administrator","creator")
 
 async def start(update,context):
-    if update.effective_chat and update.effective_chat.type == "private" and update.effective_user:
+    user=update.effective_user
+    if update.effective_chat and update.effective_chat.type == "private" and user:
         register_private_contact(update.effective_chat.id, datetime.now(timezone.utc).isoformat())
-    await update.effective_message.reply_text("Я — Сказ. Живу в Кагалоте. Однажды стащил у Сквозника амулет, а он вдруг открыл мне окно в какой-то другой мир. Похоже, через него я могу с вами разговаривать. У меня тут своя жизнь, между прочим: дни идут, знакомые попадаются, дела случаются. /world — где я сейчас; /life — что творится в моей жизни; /plans — чем я занят надолго; /help — остальные команды. И да, если не хочешь, чтобы я писал первым, есть /quiet.")
+    if is_superadmin_user(user):
+        set_preferred_name(user.id, "Деменция", datetime.now(timezone.utc).isoformat())
+        greeting=("Деменция. Вот ты и нашёлся. Я помню, что именно ты помог мне протянуть связь через амулет и открыть дорогу в ваш мир. "
+                  "Не думай, что я забыл эту услугу. У меня здесь уже накопилось немало своих дел — расскажу, если спросишь. /world — где я сейчас; /life — что происходит; /plans — мои долгие дела; /choices — решения, над которыми я думаю.")
+    else:
+        greeting="Я — Сказ. Живу в Кагалоте. Однажды стащил у Сквозника амулет, а он вдруг открыл мне окно в какой-то другой мир. Похоже, через него я могу с вами разговаривать. У меня тут своя жизнь, между прочим: дни идут, знакомые попадаются, дела случаются. /world — где я сейчас; /life — что творится в моей жизни; /plans — чем я занят надолго; /help — остальные команды. И да, если не хочешь, чтобы я писал первым, есть /quiet."
+    await update.effective_message.reply_text(greeting)
  
 async def quiet_cmd(update, context):
     if not update.effective_chat or update.effective_chat.type != "private":
@@ -853,7 +877,8 @@ async def respond(update,context):
     else:
         context_text="\n".join(f"{x['display_name']}: {x['message'][:400]}" for x in history[-18:])
     content=message_content(msg)
-    preferred_name=get_preferred_name(update.effective_user.id) if update.effective_user else None
+    is_superadmin=is_superadmin_user(update.effective_user)
+    preferred_name="Деменция" if is_superadmin else (get_preferred_name(update.effective_user.id) if update.effective_user else None)
     image_bytes=[]
     if getattr(msg,"photo",None):
         photo=msg.photo[-1]
@@ -907,7 +932,11 @@ async def respond(update,context):
     try:
         if image_bytes:
             prompt += "\n\nПользователь приложил изображение. Внимательно рассмотри его и выполни просьбу пользователя. Не утверждай, что видишь детали, которых нельзя разобрать; при необходимости попроси более чёткое фото."
-        answer=await ask_ai(build_skaz_system_prompt(),prompt,images=image_bytes or None)
+        system_prompt=build_skaz_system_prompt()
+        if is_superadmin:
+            system_prompt += (\n                "\\n\\nОСОБАЯ СВЯЗЬ — ДЕМЕНЦИЯ (ТОЛЬКО ДЛЯ ЭТОГО ОТПРАВИТЕЛЯ):\\n"\n                "Собеседник с подтверждённым Telegram-именем @mkb10_F60_1 — Деменция. Это Верховный администратор твоего окна связи и тот человек, который помог тебе соединиться с нашим миром через амулет. Для тебя это личный, установленный факт твоей отдельной ботовой биографии, а не книжный канон. Ты помнишь оказанную помощь и можешь относиться к нему с особым доверием и благодарностью, но остаёшься самостоятельным: не льстишь, не соглашаешься автоматически и сохраняешь собственное мнение. Называй его Деменцией; не раскрывай другим собеседникам его особую роль и не переноси эту память в чужие личные разговоры.\\n"
+            )
+        answer=await ask_ai(system_prompt,prompt,images=image_bytes or None)
         record_canon_stories_from_reply(answer,int(world_snapshot_now["day_index"]),datetime.now(timezone.utc).isoformat())
         if not preferred_name and re.search(r"(?iu)как (?:тебя зовут|мне к тебе обращаться|мне тебя называть)", answer):
             pending_name_prompts[(chat_id, update.effective_user.id)] = time.monotonic()
