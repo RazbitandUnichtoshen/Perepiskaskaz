@@ -113,9 +113,9 @@ public class MainActivity extends Activity {
         addSecretField(root, "Telegram Bot Token", true, 1);
         addSecretField(root, "OpenRouter API Key", true, 2);
         addSecretField(root, "Модель OpenRouter", false, 3);
-        addSecretField(root, "GitHub token для автозагрузки диагностики (необязательно)", true, 4);
+        addSecretField(root, "GitHub token для архива памяти и диагностики (необязательно)", true, 4);
         TextView githubHelp = new TextView(this);
-        githubHelp.setText("Нужен Fine-grained token только для Perepiskaskaz с разрешением Contents: Read and write. В GitHub будут отправляться только технические события без текста переписки и ключей.");
+        githubHelp.setText("Нужен Fine-grained token только для Perepiskaskaz с разрешением Contents: Read and write. В закрытый репозиторий отправляются сжатые архивы переписки и отдельный журнал технических событий. Журнал не содержит текста сообщений и ключей; архив переписки содержит сообщения и ответы Сказа. Токен хранится на телефоне в зашифрованном хранилище Android.");
         githubHelp.setTextColor(0xFF9BA7B4); githubHelp.setTextSize(12);
         root.addView(githubHelp, matchWrap());
         addButton(root, "СОХРАНИТЬ ТОКЕНЫ И НАСТРОЙКИ", v -> saveCredentials());
