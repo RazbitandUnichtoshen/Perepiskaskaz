@@ -88,6 +88,17 @@ def _local_model_response(system, prompt):
         return ""
 
 
+async def _local_model_response_async(system, prompt):
+    try:
+        return await asyncio.wait_for(
+            asyncio.to_thread(_local_model_response, system, prompt),
+            timeout=18,
+        )
+    except asyncio.TimeoutError:
+        record_diagnostic("local_model_timeout", timeout_seconds=18)
+        return ""
+
+
 def parse_utc_timestamp(value):
     parsed = datetime.fromisoformat(value)
     if parsed.tzinfo is None:
@@ -334,7 +345,7 @@ async def ask_ai(system, prompt, temperature=0.7, images=None, background=False)
     except asyncio.TimeoutError as error:
         record_diagnostic("openrouter_queue_timeout", elapsed_ms=int((time.monotonic()-wait_started)*1000), stage="user_queue")
         if not background and not images:
-            local_answer = await asyncio.to_thread(_local_model_response, system, prompt)
+            local_answer = await _local_model_response_async(system, prompt)
             if local_answer:
                 record_diagnostic("local_model_fallback", reason="openrouter_queue_timeout")
                 return local_answer
