@@ -94,7 +94,7 @@ object LocalModelRuntime {
             )
             try {
                 active.createConversation(config).use { conversation ->
-                    conversation.sendMessage(userPrompt).text.orEmpty().trim()
+                    conversation.sendMessage(userPrompt).toString().trim()
                 }
             } catch (error: Throwable) {
                 closeEngine()
