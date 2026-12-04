@@ -1,4 +1,5 @@
 """Entry point for the embedded Android Python runtime."""
+import asyncio
 import logging
 import os
 from pathlib import Path
@@ -30,4 +31,9 @@ def run_bot(telegram_token, openrouter_key, model, data_dir, lore_dir):
     if str(data) not in sys.path:
         sys.path.insert(0, str(data))
     import bot
-    bot.main()
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        bot.main()
+    finally:
+        loop.close()
