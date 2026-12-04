@@ -5,7 +5,11 @@ on:
   push:
     branches: [main]
     paths:
-      - 'android-manager/**'
+      - 'android-manager/app/**'
+      - 'android-manager/build.gradle'
+      - 'android-manager/settings.gradle'
+      - 'android-manager/gradle.properties'
+      - 'android-manager/gradle/**'
       - 'android_entry.py'
       - 'bot.py'
       - 'core_engine.py'
