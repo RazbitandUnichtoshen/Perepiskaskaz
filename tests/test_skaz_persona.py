@@ -137,18 +137,20 @@ def test_voice_guide_has_clear_crisis_safety_rules():
     assert "не оставаться одному" in voice
     assert "112" in voice
     assert "не романтизируй саморазрушение" in voice
-    assert "не превращай рассказ о психическом здоровье" in voice
+    assert "может сохранить краткий важный контекст" in voice
 
 
 def test_local_qwen_prompt_keeps_mental_health_safety_rules():
     prompt = bot.build_local_model_system_prompt(bot.build_skaz_system_prompt()).casefold()
     assert "не ставь диагноз" in prompt
     assert "не романтизируй кризис" in prompt
-    assert "не сохраняй психиатрические" in prompt
+    assert "сохраняй важный контекст о здоровье" in prompt
+    assert "никогда не переноси его в группы" in prompt
 
 
-def test_personal_memory_excludes_mental_health_crisis_details():
+def test_personal_memory_keeps_explicit_health_context_private():
     import inspect
     source = inspect.getsource(bot.update_person_profile).casefold()
-    assert "не сохраняй в private_context сведения о психическом здоровье" in source
-    assert "суицидальных мыслях" in source
+    assert "personal_memory_policy" in source
+    assert "important_context" in source
+    assert "никогда не переносить его в group_context" in source
