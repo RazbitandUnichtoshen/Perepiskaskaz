@@ -204,6 +204,52 @@ def relevant_continuity(memory, query, limit=8):
                     "legacy_unclassified": "старый источник не классифицирован; не утверждай как факт",
                 }[source_kind]
                 ranked.append((overlap * 3 + priority, category, text, provenance, status))
+    # A very short follow-up ("и дальше?", "ну и?", "что теперь?") may
+    # contain no topical words. In that case, keep the newest active thread
+    # visible instead of silently dropping continuity altogether.
+    if not ranked:
+        fallback = []
+        for category in ("open_threads", "commitments", "unresolved_questions"):
+            items = memory.get(category, [])
+            if not isinstance(items, list):
+                continue
+            for item in reversed(items):
+                if not isinstance(item, dict):
+                    continue
+                status = item.get("status")
+                if not isinstance(status, str) or status not in CATEGORIES[category]:
+                    continue
+                if category == "open_threads" and status != "open":
+                    continue
+                if category == "commitments" and status not in {"open", "tentative"}:
+                    continue
+                if category == "unresolved_questions" and status not in {"open", "tentative"}:
+                    continue
+                text = str(item.get("text", "")).strip()
+                if not text:
+                    continue
+                source_kind = item.get("source_kind", "legacy_unclassified")
+                if not isinstance(source_kind, str) or source_kind not in SOURCE_KINDS:
+                    source_kind = "legacy_unclassified"
+                provenance = {
+                    "direct_user": "со слов собеседника",
+                    "skaz_reply": "из прежнего ответа Сказа",
+                    "explicit_correction": "явная поправка собеседника",
+                    "inference": "предположение, не факт",
+                    "third_party_report": "пересказ, не подтверждённый напрямую",
+                    "legacy_unclassified": "старый источник не классифицирован; не утверждай как факт",
+                }[source_kind]
+                fallback.append((category, text, provenance, status))
+                if len(fallback) >= 3:
+                    break
+            if len(fallback) >= 3:
+                break
+        if fallback:
+            return [
+                f"[{category}; {status}; {provenance}] {text}"
+                for category, text, provenance, status in fallback
+            ]
+
     ranked.sort(key=lambda row: (-row[0], row[1], row[2]))
     return [
         f"[{category}; {status}; {provenance}] {text}"
