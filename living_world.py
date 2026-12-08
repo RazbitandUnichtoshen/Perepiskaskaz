@@ -20,6 +20,19 @@ def _utc(value):
     return value.astimezone(timezone.utc)
 
 
+def _npc_goal_encounters(npc_result):
+    """Return all real in-person contacts that may reveal a resident's goals."""
+    encounters = []
+    chance_encounter = (npc_result or {}).get("encounter")
+    if chance_encounter:
+        encounters.append(chance_encounter)
+    encounters.extend(
+        outcome for outcome in (npc_result or {}).get("meeting_outcomes", [])
+        if outcome.get("status") == "met"
+    )
+    return encounters
+
+
 def advance_living_world(now=None):
     """Persist every elapsed in-world day exactly once and return today's state.
 
@@ -48,7 +61,7 @@ def advance_living_world(now=None):
             event_time = anchor + timedelta(days=day, hours=12)
             daily_event = daily_adventure(day, now=event_time, snapshot=daily_snapshot)
             npc_result = daily_npc_life(daily_snapshot, event_time.isoformat(), daily_event)
-            advance_npc_goals(day, daily_event, npc_result.get('encounter'), event_time.isoformat())
+            advance_npc_goals(day, daily_event, _npc_goal_encounters(npc_result), event_time.isoformat())
             project_events = advance_skaz_projects(day, get_skaz_adventure(day), daily_snapshot, event_time.isoformat())
             research_event = advance_interworld_research(day, daily_snapshot, daily_event, event_time.isoformat())
             maybe_create_skaz_life_choice(day, daily_event, daily_snapshot, event_time.isoformat())
