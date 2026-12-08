@@ -4,45 +4,46 @@ from conversation_memory import empty_continuity, format_continuity, merge_conti
 def test_parse_continuity_requires_real_source_message_ids():
     parsed = parse_continuity({
         "open_threads": [
-            {"text": "Вернуться к настройке памяти", "status": "open", "evidence_ids": ["12", "999"]},
-            {"text": "Выдуманная тема", "status": "open", "evidence_ids": ["999"]},
+            {"text": "Вернуться к настройке памяти", "status": "open", "source_kind": "direct_user", "evidence_ids": ["db:12", "db:999"]},
+            {"text": "Выдуманная тема", "status": "open", "source_kind": "direct_user", "evidence_ids": ["db:999"]},
         ],
         "commitments": [
-            {"text": "Прислать тестовый архив", "status": "open", "evidence_ids": ["13"]},
+            {"text": "Прислать тестовый архив", "status": "open", "source_kind": "direct_user", "evidence_ids": ["db:13"]},
         ],
-    }, {"12", "13"})
+    }, {"db:12", "db:13"})
     assert parsed["open_threads"] == [{
-        "text": "Вернуться к настройке памяти", "status": "open", "evidence_ids": ["12"]
+        "text": "Вернуться к настройке памяти", "status": "open",
+        "source_kind": "direct_user", "evidence_ids": ["db:12"]
     }]
-    assert parsed["commitments"][0]["evidence_ids"] == ["13"]
+    assert parsed["commitments"][0]["evidence_ids"] == ["db:13"]
     assert parsed["preferences"] == []
 
 
 def test_merge_preserves_old_open_loops_and_applies_explicit_resolution():
     previous = empty_continuity()
     previous["open_threads"] = [
-        {"text": "Проверить работу памяти на телефоне", "status": "open", "evidence_ids": ["10"]},
-        {"text": "Обсудить голос Сказа", "status": "open", "evidence_ids": ["11"]},
+        {"text": "Проверить работу памяти на телефоне", "status": "open", "source_kind": "direct_user", "evidence_ids": ["db:10"]},
+        {"text": "Обсудить голос Сказа", "status": "open", "source_kind": "direct_user", "evidence_ids": ["db:11"]},
     ]
     incoming = empty_continuity()
     incoming["open_threads"] = [
-        {"text": "Проверить работу памяти на телефоне", "status": "resolved", "evidence_ids": ["12"]},
+        {"text": "Проверить работу памяти на телефоне", "status": "resolved", "source_kind": "direct_user", "evidence_ids": ["db:12"]},
     ]
     merged = merge_continuity(previous, incoming)
     assert merged["open_threads"][0]["status"] == "resolved"
-    assert merged["open_threads"][0]["evidence_ids"] == ["10", "12"]
+    assert merged["open_threads"][0]["evidence_ids"] == ["db:10", "db:12"]
     assert merged["open_threads"][1]["status"] == "open"
 
 
 def test_relevant_memory_surfaces_only_active_relevant_items():
     memory = empty_continuity()
     memory["open_threads"] = [
-        {"text": "Проверить память на телефоне", "status": "open", "evidence_ids": ["1"]},
-        {"text": "Старый вопрос про погоду", "status": "resolved", "evidence_ids": ["2"]},
+        {"text": "Проверить память на телефоне", "status": "open", "source_kind": "direct_user", "evidence_ids": ["db:1"]},
+        {"text": "Старый вопрос про погоду", "status": "resolved", "source_kind": "direct_user", "evidence_ids": ["db:2"]},
     ]
     memory["commitments"] = [
-        {"text": "Подготовить архив логов для проверки", "status": "open", "evidence_ids": ["3"]},
-        {"text": "Отправить старый отчёт", "status": "completed", "evidence_ids": ["4"]},
+        {"text": "Подготовить архив логов для проверки", "status": "open", "source_kind": "direct_user", "evidence_ids": ["db:3"]},
+        {"text": "Отправить старый отчёт", "status": "completed", "source_kind": "direct_user", "evidence_ids": ["db:4"]},
     ]
     rendered = format_continuity(memory, "Как там память и архив логов?")
     assert "Проверить память на телефоне" in rendered
@@ -55,9 +56,9 @@ def test_important_personal_context_is_preserved_and_ranked_for_private_support(
     previous = empty_continuity()
     previous["important_context"] = [
         {"text": "Человеку тяжело после утраты близкого; помогает спокойный разговор без давления",
-         "status": "confirmed", "evidence_ids": ["db:101"]},
+         "status": "confirmed", "source_kind": "direct_user", "evidence_ids": ["db:101"]},
         {"text": "Старая заметка, которую человек попросил считать неактуальной",
-         "status": "superseded", "evidence_ids": ["db:102"]},
+         "status": "superseded", "source_kind": "direct_user", "evidence_ids": ["db:102"]},
     ]
     parsed = parse_continuity(previous, {"db:101", "db:102"})
     merged = merge_continuity(empty_continuity(), parsed)
@@ -97,7 +98,7 @@ def test_short_followup_retrieves_the_open_thread_from_recent_context():
         {
             "text": "Продолжить настройку долговременной памяти Сказа",
             "status": "open",
-            "evidence_ids": ["db:77"],
+            "source_kind": "direct_user", "evidence_ids": ["db:77"],
         }
     ]
     query = build_continuity_query(
@@ -117,16 +118,16 @@ def test_continuity_query_keeps_current_message_and_bounds_context():
     query = build_continuity_query("И чем закончилось?", "x" * 5000, context_limit=2000)
 
     assert query.endswith("И чем закончилось?")
-    assert "\\nИ чем закончилось?" in query
+    assert "\nИ чем закончилось?" in query
     assert len(query) <= 2400
 
 
 def test_continuity_query_normalizes_whitespace_and_uses_real_newline():
     from conversation_memory import build_continuity_query
 
-    query = build_continuity_query("  а\\n   что там?  ", "Тема: память\\nСказ: проверю")
+    query = build_continuity_query("  а\n   что там?  ", "Тема: память\nСказ: проверю")
 
-    assert query == "Тема: память\\nСказ: проверю\\nа что там?"
+    assert query == "Тема: память\nСказ: проверю\nа что там?"
 
 
 def test_memory_provenance_separates_facts_promises_corrections_and_guesses():
