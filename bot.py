@@ -1203,7 +1203,7 @@ async def respond(update,context):
     canon=relevant_lore(content+" "+context_text)
     creative_materials=relevant_creative(content+" "+context_text)
     creative_life_context, offered_creative_story_ids = build_creative_life_context(
-        content+" "+context_text, int(world_snapshot_now["day_index"])
+        content, int(world_snapshot_now["day_index"])
     )
     pending_creative_life_event = None
     if creative_materials:
