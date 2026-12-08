@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+import sqlite3
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
@@ -249,3 +250,35 @@ async def upload_chat_conversation(token, chat_id, records, repository=REPOSITOR
 
 # Backward-compatible import name for any older deployment.
 upload_private_conversation = upload_chat_conversation
+
+
+def inspect_sqlite_database(db_path=None):
+    """Read-only SQLite health snapshot; never creates, repairs, or mutates a database."""
+    path = Path(db_path) if db_path is not None else DATA_DIR / "group_chronicle.db"
+    result = {
+        "exists": path.is_file(),
+        "size_bytes": path.stat().st_size if path.is_file() else 0,
+        "wal_present": Path(str(path) + "-wal").is_file(),
+        "shm_present": Path(str(path) + "-shm").is_file(),
+        "readable": False,
+        "quick_check": None,
+        "integrity_check": None,
+        "error_type": None,
+    }
+    if not result["exists"]:
+        return result
+
+    connection = None
+    try:
+        # mode=ro prevents SQLite from creating a missing file or applying writes.
+        connection = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)
+        connection.execute("PRAGMA query_only=ON")
+        result["quick_check"] = [row[0] for row in connection.execute("PRAGMA quick_check")]
+        result["integrity_check"] = [row[0] for row in connection.execute("PRAGMA integrity_check")]
+        result["readable"] = True
+    except (sqlite3.Error, OSError, ValueError) as error:
+        result["error_type"] = type(error).__name__
+    finally:
+        if connection is not None:
+            connection.close()
+    return result
