@@ -270,20 +270,6 @@ def get_person_continuity(user):
     return value if isinstance(value, dict) else {}
 
 
-def save_person_memory_revision(user, memory, created_at):
-    encoded = json.dumps(memory, ensure_ascii=False, sort_keys=True)
-    with connect() as c:
-        row = c.execute(
-            "SELECT continuity_json FROM person_profiles WHERE user_id=?", (int(user),)
-        ).fetchone()
-        previous = row["continuity_json"] if row else "{}"
-        if previous != encoded:
-            c.execute(
-                "INSERT INTO person_memory_revisions(user_id,memory_json,created_at) VALUES(?,?,?)",
-                (int(user), encoded, str(created_at)),
-            )
-
-
 def get_person_memory_revision_count(user):
     with connect() as c:
         return c.execute(
