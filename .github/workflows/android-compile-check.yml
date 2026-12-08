@@ -2,11 +2,6 @@ name: Android Kotlin compile check
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "android-manager/**"
-      - ".github/workflows/android-compile-check.yml"
 
 permissions:
   contents: read
