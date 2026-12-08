@@ -49,3 +49,19 @@ def test_relevant_memory_surfaces_only_active_relevant_items():
     assert "Подготовить архив логов для проверки" in rendered
     assert "Старый вопрос про погоду" not in rendered
     assert "Отправить старый отчёт" not in rendered
+
+
+def test_important_personal_context_is_preserved_and_ranked_for_private_support():
+    previous = empty_continuity()
+    previous["important_context"] = [
+        {"text": "Человеку тяжело после утраты близкого; помогает спокойный разговор без давления",
+         "status": "confirmed", "evidence_ids": ["db:101"]},
+        {"text": "Старая заметка, которую человек попросил считать неактуальной",
+         "status": "superseded", "evidence_ids": ["db:102"]},
+    ]
+    parsed = parse_continuity(previous, {"db:101", "db:102"})
+    merged = merge_continuity(empty_continuity(), parsed)
+    rendered = format_continuity(merged, "Мне опять тяжело после утраты")
+    assert "тяжело после утраты" in rendered
+    assert "помогает спокойный разговор" in rendered
+    assert "неактуальной" not in rendered
