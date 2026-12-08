@@ -75,23 +75,11 @@ dependencies {
 }
 
 tasks.register('copySkazPython', Copy) {
-    from("$rootDir/../android_entry.py")
-    from("$rootDir/../bot.py")
-    from("$rootDir/../core_engine.py")
-    from("$rootDir/../openrouter_policy.py")
-    from("$rootDir/../storage.py")
-    from("$rootDir/../world.py")
-    from("$rootDir/../adventures.py")
-    from("$rootDir/../living_world.py")
-    from("$rootDir/../skaz_projects.py")
-    from("$rootDir/../shop.py")
-    from("$rootDir/../npc_life.py")
-    from("$rootDir/../npc_goals.py")
-    from("$rootDir/../canon_history.py")
-    from("$rootDir/../interworld_research.py")
-    from("$rootDir/../diagnostics.py")
-    from("$rootDir/../telegram_delivery.py")
-    from("$rootDir/../owner_panel.py")
+    // Bundle every root-level Python module. An explicit allow-list caused
+    // runtime ModuleNotFoundError whenever a new imported module was added.
+    from("$rootDir/..") {
+        include '*.py'
+    }
     from("$rootDir/../bot") {
         include 'SKAZ_PERSONA.md'
         include 'SKAZ_VOICE.md'
