@@ -220,6 +220,7 @@
   "schema_version": 1,
   "story_id": "neighbor_in_the_rain",
   "title": "Сосед по дождю",
+  "location": "улица Кривых Крыш",
   "participants": [{"id": "leven", "name": "Левен"}],
   "scenes": [
     {
