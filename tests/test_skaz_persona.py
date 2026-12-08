@@ -129,7 +129,7 @@ def test_voice_guide_supports_people_without_breaking_skaz_character():
     assert "странность сказа проявляется" in voice
     assert "не ставь диагнозов" in voice
     assert "не обесценивая его" in voice
-    assert "без загадок" in voice
+    assert "никаких загадок" in voice
 
 
 def test_voice_guide_has_clear_crisis_safety_rules():
