@@ -11,7 +11,6 @@ from storage import (
     get_skaz_creative_story_states,
     get_skaz_creative_story_events,
     record_skaz_creative_story_event,
-    record_skaz_npc_encounter,
 )
 
 _STORY_BLOCK = re.compile(
@@ -211,33 +210,61 @@ def extract_creative_life_event(answer, offered_scene_ids=None):
     return cleaned, None
 
 
+def _safe_relationship_effect(effect):
+    effect = effect if isinstance(effect, dict) else {}
+    try:
+        trust_delta = int(effect.get("trust_delta", 0) or 0)
+    except (TypeError, ValueError):
+        trust_delta = 0
+    safe = {"trust_delta": max(-5, min(5, trust_delta))}
+    bond = str(effect.get("bond") or "").strip()
+    if bond in {
+        "знакомые", "постепенно сближаются", "приятели",
+        "друзья", "держат дистанцию", "напряжённые отношения", "в ссоре",
+    }:
+        safe["bond"] = bond
+    return safe
+
+
 def record_creative_life_event(event, day_index, created_at):
-    """Persist a validated branch and mirror participant contact into NPC relationships."""
+    """Atomically persist one validated story choice, its chronicle and NPC effects."""
     if not isinstance(event, dict):
         return None
     story = event["story"]
     scene = event["scene"]
     choice = event["choice"]
-    result = record_skaz_creative_story_event(
-        story["story_id"], scene["scene_id"], choice["choice_id"],
-        event["summary"], choice.get("next_scene_id"), int(day_index), created_at,
-    )
-    if not result:
-        return None
-    # The NPC encounter store is itself idempotent per world day.
-    for participant in story.get("participants", []):
+    known = {
+        str(item.get("id") or ""): item
+        for item in story.get("participants", [])
+        if isinstance(item, dict) and item.get("id")
+    }
+    raw_participants = scene.get("participants")
+    if raw_participants is None:
+        raw_participants = list(known.values())
+    effects = choice.get("relationship_effects")
+    effects = effects if isinstance(effects, dict) else {}
+    default_effect = choice.get("relationship_effect")
+    participants = []
+    for item in raw_participants:
+        participant = known.get(str(item)) if isinstance(item, str) else item
         if not isinstance(participant, dict):
             continue
-        npc_id = str(participant.get("id") or "")
-        npc_name = str(participant.get("name") or "")
-        if npc_id and npc_name:
-            record_skaz_npc_encounter(
-                int(day_index), npc_id, npc_name,
-                str(story.get("location") or "место из творческой истории"),
-                event["summary"], created_at,
-                relationship_effect=choice.get("relationship_effect"),
-            )
-    return result
+        npc_id = str(participant.get("id") or "").strip()
+        npc_name = str(participant.get("name") or "").strip()
+        if not npc_id or not npc_name:
+            continue
+        effect = effects.get(npc_id, default_effect if default_effect is not None else {"trust_delta": 0})
+        participants.append({
+            "id": npc_id,
+            "name": npc_name,
+            "location": str(story.get("location") or "место из творческой истории"),
+            "relationship_effect": _safe_relationship_effect(effect),
+        })
+    return record_skaz_creative_story_event(
+        story["story_id"], scene["scene_id"], choice["choice_id"],
+        event["summary"], choice.get("next_scene_id"), int(day_index), created_at,
+        participants=participants,
+    )
 
 
 def creative_life_history(story_id=None, limit=20):
