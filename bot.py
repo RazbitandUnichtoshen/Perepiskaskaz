@@ -1829,7 +1829,7 @@ async def update_person_profile(user_id):
     if addressed_replies:
         source += "\n\nОТВЕТЫ СКАЗА ЭТОМУ ЧЕЛОВЕКУ В РАЗНЫХ БЕСЕДАХ:\n" + "\n".join(
             f"[{'ЛИЧНЫЙ ЧАТ' if int(row.get('chat_id') or 0) == int(user_id) else 'ОБЩАЯ БЕСЕДА'}; "
-            f"{row.get('created_at') or 'дата неизвестна'}] Сказ: {row.get('reply','')[:500]}"
+            f"reply:{row.get('id')}; {row.get('created_at') or 'дата неизвестна'}] Сказ: {row.get('reply','')[:500]}"
             for row in addressed_replies[-30:]
         )
     prompt = (
@@ -1863,7 +1863,7 @@ async def update_person_profile(user_id):
         "обещания и уже данные ответы. Не превращай портрет в перечень сообщений. Ограничь private_context 6000, "
         "group_context 3000 символами.\n\n"
         "continuity должна содержать массивы open_threads, commitments, unresolved_questions, preferences и corrections. "
-        "Каждый элемент — {text, status, evidence_ids}; evidence_ids — только ID db:... из новых сообщений. "
+        "Каждый элемент — {text, status, evidence_ids}; evidence_ids — только ID db:... из новых сообщений человека или reply:... из ответов Сказа, показанных ниже. "
         "Не выдумывай ID и не сохраняй запись без источника. Сохраняй незавершённые темы, вопросы, конкретные обещания, "
         "устойчивые предпочтения и явные поправки. Отмечай завершение только при ясном подтверждении в новых сообщениях. "
         "Не считай шутку обещанием. Не превращай догадки в факты. Не записывай пароли, токены, адреса, контакты, "
@@ -1883,7 +1883,7 @@ async def update_person_profile(user_id):
         return False
     private_context = str(parsed.get("private_context", "")).strip()[:6000] or previous
     group_context = str(parsed.get("group_context", "")).strip()[:3000] or previous_group
-    valid_ids = [f"db:{row.get('id')}" for row in rows if row.get("id") is not None]
+    valid_ids = [f"db:{row.get('id')}" for row in rows if row.get("id") is not None] + [f"reply:{row.get('id')}" for row in addressed_replies if row.get("id") is not None]
     incoming_continuity = parse_continuity(parsed.get("continuity", {}), valid_ids)
     continuity = merge_continuity(previous_continuity, incoming_continuity)
     if private_context or group_context:
