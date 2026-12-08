@@ -553,7 +553,7 @@
   {
     "id": "director_disagreement_variant",
     "category": "director",
-    "message": "Нет, не совсем.",
+    "message": "Не совсем.",
     "director_only": true,
     "director_expected": {
       "intent": "disagreement",
