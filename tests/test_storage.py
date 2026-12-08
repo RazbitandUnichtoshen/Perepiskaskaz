@@ -13,6 +13,9 @@ def test_connection_context_manager_closes_handle_and_rolls_back_errors(tmp_path
     connection = None
     try:
         with storage.connect() as connection:
+            # sqlite3 implicitly begins transactions for DML, not DDL.
+            # Begin explicitly so both schema creation and the insert roll back.
+            connection.execute("BEGIN")
             connection.execute("CREATE TABLE lifecycle(value TEXT)")
             connection.execute("INSERT INTO lifecycle(value) VALUES('uncommitted')")
             raise RuntimeError("force rollback")
@@ -770,3 +773,23 @@ os._exit(24)
         ).fetchone()
         assert row is None
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+
+
+
+def test_connection_context_manager_commits_and_closes_successfully(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "connection_commit.db")
+    connection = None
+    with storage.connect() as connection:
+        connection.execute("CREATE TABLE committed(value TEXT)")
+        connection.execute("INSERT INTO committed(value) VALUES('saved')")
+
+    assert connection is not None
+    try:
+        connection.execute("SELECT 1")
+        assert False, "connection should be closed after a successful context"
+    except sqlite3.ProgrammingError:
+        pass
+
+    with storage.connect() as reopened:
+        row = reopened.execute("SELECT value FROM committed").fetchone()
+        assert row["value"] == "saved"
