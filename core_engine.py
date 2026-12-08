@@ -96,9 +96,9 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
         ), context=context, seed=text)
     if re.fullmatch(r"(?:интересно|ясно|понятно|хорошо|ладно|неплохо)[!. ]*", lower):
         return _choose_variant((
-            "Угу. Не буду забивать паузу лишними словами.",
-            "Вот и славно. Если появится продолжение — я рядом.",
-            "Пожалуй, на этом пока остановимся.",
+            "Да, тут есть о чём подумать.",
+            "Угу, тут и правда есть над чем подумать.",
+            "Пожалуй, есть о чём поразмыслить.",
         ), context=context, seed=text)
     if re.fullmatch(r"(?:привет|здравствуй|доброе утро|добрый день|добрый вечер|хай|ку)[!. ]*", lower):
         return _choose_variant((
