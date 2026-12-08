@@ -1068,3 +1068,34 @@ def test_npc_goals_reveal_after_attended_meetings_but_not_missed_ones(tmp_path, 
     assert all(row["status"] == "active" for row in known)
     assert all(row["progress"] == 3 for row in known)
     assert all(row["discovered_day"] == 4 for row in known)
+
+
+def test_otherworld_artifacts_are_found_once_and_remain_mysterious(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from interworld_research import (
+        advance_interworld_artifact, get_interworld_artifacts,
+        format_interworld_context, INTERWORLD_ARTIFACTS,
+    )
+    snap = {"location": "Сухой Поворот", "region": "западные дороги"}
+    first = advance_interworld_artifact(3, snap, {"summary": "После дождя Сказ заметил тёмный блеск."}, "day-3")
+    assert first["id"] == "black_glass_slab"
+    assert first["actual_found_at"] == "Сухой Поворот"
+    assert first["advice_status"] == "awaiting_conversation"
+    assert advance_interworld_artifact(3, snap, {}, "replay") is None
+    assert len(get_interworld_artifacts()) == 1
+    context = format_interworld_context()
+    assert "Чёрная стеклянная дощечка" in context
+    assert "происхождение не доказано" in context
+    assert len({item["id"] for item in INTERWORLD_ARTIFACTS}) == len(INTERWORLD_ARTIFACTS)
+
+
+def test_otherworld_artifact_schedule_adds_later_clues_in_order(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from interworld_research import advance_interworld_artifact, get_interworld_artifacts
+    for day in (3, 11, 24, 43, 72):
+        found = advance_interworld_artifact(day, {"location": "Почтовый дом Трёх Узлов"}, {}, f"day-{day}")
+        assert found is not None
+    artifacts = get_interworld_artifacts()
+    assert [item["id"] for item in artifacts] == [
+        "black_glass_slab", "single_earpiece", "plastic_card", "instant_photo", "metal_lighter"
+    ]
