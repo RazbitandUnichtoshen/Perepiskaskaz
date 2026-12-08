@@ -682,14 +682,23 @@ def test_canon_history_recording_is_shared_by_offline_and_ai_reply_paths():
     call = calls[0]
     # The call must be a direct statement in the response try-block, not nested
     # under the cloud-only else branch of if core_answer.
-    try_blocks = [node for node in ast.walk(function) if isinstance(node, ast.Try) and call in node.body]
-    assert len(try_blocks) == 1
-    assert call.lineno < next(
-        node.lineno for node in try_blocks[0].body
-        if isinstance(node, ast.If) and any(
-            isinstance(child, ast.Call)
-            and isinstance(child.func, ast.Attribute)
-            and child.func.attr == "reply_text"
-            for child in ast.walk(node)
-        )
-    )
+    # The call expression is wrapped in an Expr statement. It must be a
+    # direct statement in the response try-block, not inside the cloud-only else.
+    call_statements = [
+        statement
+        for node in ast.walk(function) if isinstance(node, ast.Try)
+        for statement in node.body
+        if isinstance(statement, ast.Expr)
+        and isinstance(statement.value, ast.Call)
+        and isinstance(statement.value.func, ast.Name)
+        and statement.value.func.id == "record_canon_stories_from_reply"
+    ]
+    assert len(call_statements) == 1
+    call_statement = call_statements[0]
+    reply_send_lines = [
+        node.lineno for node in ast.walk(function)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "reply_text"
+    ]
+    assert reply_send_lines and call_statement.lineno < min(reply_send_lines)    )
