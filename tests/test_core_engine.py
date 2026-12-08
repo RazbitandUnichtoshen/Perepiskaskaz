@@ -10,6 +10,33 @@ class OfflineCoreTests(unittest.TestCase):
         self.assertIn("Привет", answer)
         self.assertNotIn("hello", answer.lower())
 
+    def test_greeting_varies_between_conversations(self):
+        answers = {
+            respond("Привет!", variant_seed=f"chat-{index}")
+            for index in range(24)
+        }
+        self.assertGreaterEqual(len(answers), 2)
+
+    def test_greeting_avoids_immediate_repeat_in_same_conversation(self):
+        first = respond("Привет!", variant_seed="same-chat")
+        context = f"Собеседник: Привет!\\nСказ: {first}"
+        second = respond("Привет!", context=context, variant_seed="same-chat")
+        self.assertNotEqual(first, second)
+
+    def test_wellbeing_has_multiple_grounded_phrasings(self):
+        state = {
+            "location": "у старого моста",
+            "weather": "густой туман",
+            "adventure": "Пытаюсь починить сломанный фонарь.",
+        }
+        answers = {
+            respond("Как дела?", life_state=state, variant_seed=f"chat-{index}")
+            for index in range(24)
+        }
+        self.assertGreaterEqual(len(answers), 2)
+        self.assertTrue(all("Пытаюсь починить сломанный фонарь" in item for item in answers))
+        self.assertTrue(all("густой туман" in item for item in answers))
+
     def test_thanks(self):
         self.assertIn("пустяки", respond("Спасибо"))
 
