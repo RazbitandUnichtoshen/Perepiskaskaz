@@ -1018,6 +1018,7 @@ def get_skaz_npc_event(event_id):
 def create_skaz_npc_meeting(event_id, created_at):
     """Accept an invitation once; the resident waits at the recorded location."""
     with connect() as c:
+        c.execute("BEGIN IMMEDIATE")
         event = c.execute(
             "SELECT id,npc_id,npc_name,day_index,event_type,status,location "
             "FROM skaz_npc_events WHERE id=?",
@@ -1080,6 +1081,7 @@ def advance_skaz_npc_meetings(day_index, location, created_at):
     location = str(location)
     outcomes = []
     with connect() as c:
+        c.execute("BEGIN IMMEDIATE")
         rows = c.execute(
             "SELECT id,event_id,npc_id,npc_name,scheduled_day,location,status,last_checked_day "
             "FROM skaz_npc_meetings WHERE status='waiting' AND scheduled_day<=? "
@@ -1097,11 +1099,13 @@ def advance_skaz_npc_meetings(day_index, location, created_at):
                 status, delta = "missed", -1
                 description = f"Сказ не пришёл на встречу с {meeting['npc_name']} в {meeting['location']}"
             if status:
-                c.execute(
+                cursor = c.execute(
                     "UPDATE skaz_npc_meetings SET status=?,last_checked_day=?,resolved_at=? "
                     "WHERE id=? AND status='waiting'",
                     (status,day,str(created_at),meeting["id"]),
                 )
+                if cursor.rowcount != 1:
+                    continue
                 c.execute(
                     "INSERT INTO skaz_npc_deeds(npc_id,npc_name,deed_type,description,trust_delta,created_at) "
                     "VALUES(?,?,?,?,?,?)",
@@ -1372,6 +1376,7 @@ def resolve_skaz_npc_promise(promise_id, outcome, created_at):
         raise ValueError("Unsupported promise outcome")
     delta = 2 if outcome == "kept" else -2
     with connect() as c:
+        c.execute("BEGIN IMMEDIATE")
         row = c.execute("SELECT npc_id,npc_name,event_id,promise_text,status FROM skaz_npc_promises WHERE id=?", (int(promise_id),)).fetchone()
         if not row or row["status"] != "open":
             return False

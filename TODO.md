@@ -321,3 +321,9 @@
 - [x] Validate #1274 (`48072891290`) — success: **321 passed, 3 subtests passed**; runtime compile passed.
 - [x] Extended the same event-ledger treatment to manually recorded favors and debts; duplicate settlement cannot add another consequence. Validate #1277 (`48073084950`) — success: **322 passed, 3 subtests passed**.
 - [ ] Verify on Android runtime; no APK build or live bot restart without owner approval.
+
+
+## NPC consequence idempotency — 2026-12-08
+- [x] Add transactional guards for NPC meeting acceptance/completion and promise resolution; side effects are gated on the winning state transition.
+- [x] Add restart/replay regression for encounter → meeting → promise → relationship trust/deed/ledger counts.
+- [ ] Record the normal CI result after the commit is validated; Android runtime remains a separate owner-controlled check.

@@ -997,3 +997,72 @@ def test_person_memory_batch_marks_only_rows_included_in_summary(tmp_path, monke
     # An empty batch must never consume the pending backlog.
     assert storage.mark_person_messages_analysed(user_id, []) == 0
     assert storage.count_person_unanalysed(user_id) == 5
+
+
+def test_npc_meeting_and_promise_consequences_are_idempotent_after_reopen(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "npc_lifecycle.db")
+    storage.init_db()
+    storage.record_skaz_npc_encounter(
+        1, "rem", "Рем", "Малая Скобяная", "Поговорили у лавки", "day-1"
+    )
+    meeting_event = storage.create_skaz_npc_event(
+        "rem", "Рем", 2, "meeting", "Встреча с Ремом",
+        "Рем ждёт у переплётной", "day-2", location="переплётная у Нижнего края",
+    )
+    meeting = storage.create_skaz_npc_meeting(meeting_event["id"], "accepted-at")
+    assert meeting and meeting["status"] == "waiting"
+    first_outcome = storage.advance_skaz_npc_meetings(
+        meeting["scheduled_day"], meeting["location"], "met-at"
+    )
+    assert len(first_outcome) == 1
+    assert first_outcome[0]["status"] == "met"
+    assert storage.advance_skaz_npc_meetings(
+        meeting["scheduled_day"], meeting["location"], "duplicate-at"
+    ) == []
+    request_event = storage.create_skaz_npc_event(
+        "rem", "Рем", 3, "request", "Свёрток для мастерской",
+        "Отнести свёрток, не помяв бумагу", "day-3",
+    )
+    promise = storage.create_skaz_npc_promise(
+        request_event["id"], "Отнести свёрток в мастерскую", "promise-at"
+    )
+    assert promise and promise["status"] == "open"
+    assert storage.resolve_skaz_npc_promise(promise["id"], "kept", "kept-at") is True
+    assert storage.resolve_skaz_npc_promise(promise["id"], "broken", "duplicate-outcome-at") is False
+    storage.init_db()
+    assert storage.advance_skaz_npc_meetings(
+        meeting["scheduled_day"], meeting["location"], "after-restart"
+    ) == []
+    assert storage.resolve_skaz_npc_promise(
+        promise["id"], "broken", "after-restart"
+    ) is False
+    with storage.connect() as connection:
+        relationship = connection.execute(
+            "SELECT encounters,trust FROM skaz_npc_relationships WHERE npc_id='rem'"
+        ).fetchone()
+        meeting_row = connection.execute(
+            "SELECT status FROM skaz_npc_meetings WHERE id=?", (meeting["id"],)
+        ).fetchone()
+        promise_row = connection.execute(
+            "SELECT status FROM skaz_npc_promises WHERE id=?", (promise["id"],)
+        ).fetchone()
+        meeting_deeds = connection.execute(
+            "SELECT COUNT(*) FROM skaz_npc_deeds WHERE npc_id='rem' AND deed_type='meeting_met'"
+        ).fetchone()[0]
+        promise_deeds = connection.execute(
+            "SELECT COUNT(*) FROM skaz_npc_deeds WHERE npc_id='rem' AND deed_type='kept'"
+        ).fetchone()[0]
+        ledger_entries = connection.execute(
+            "SELECT entries_json FROM skaz_life_ledger WHERE day_index=?",
+            (meeting["scheduled_day"],),
+        ).fetchone()
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    assert tuple(relationship) == (1, 3)
+    assert meeting_row["status"] == "met"
+    assert promise_row["status"] == "kept"
+    assert meeting_deeds == 1
+    assert promise_deeds == 1
+    assert ledger_entries is not None
+    entries = __import__("json").loads(ledger_entries["entries_json"])
+    assert len(entries) == 2
+    assert {item["kind"] for item in entries} == {"npc_meeting_met", "npc_promise_kept"}

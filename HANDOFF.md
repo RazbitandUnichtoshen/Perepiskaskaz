@@ -352,3 +352,10 @@
 - Subprocess restart test verifies private profile, group-safe profile, structured continuity and revision snapshots after a fresh interpreter opens the same SQLite directory.
 - Malformed model/persisted status values no longer crash memory processing or retrieval.
 - Validate #1264 (`48071998571`) — success: **320 passed, 3 subtests passed**; compileall passed. No APK or live bot restart.
+
+
+## NPC consequence atomicity — 2026-12-08
+- Fixed a concurrency race in accepted meeting resolution: the waiting→met/missed transition now runs under `BEGIN IMMEDIATE`, and deeds/trust/life-ledger changes occur only after the conditional state update wins.
+- Serialized meeting creation and promise completion before reading pending/open state. This prevents competing callbacks from applying divergent outcomes or duplicating relationship consequences.
+- Added a lifecycle regression covering first encounter, accepted meeting, promise kept, conflicting duplicate outcome, repeated daily processing, and database reinitialization. CI result must be recorded only after the normal push workflow completes.
+- No Android APK, device runtime, Telegram live host, or physical SQLite file was touched.

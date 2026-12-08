@@ -233,3 +233,7 @@ Android runtime path binding and post-initialization read-only database health c
 - Added a fresh-interpreter restart test: private profile, separate group-safe profile, structured continuity and revision snapshots all survive process restart and repeated `init_db()`.
 - Hardened continuity parsing/ranking against malformed array/object status values from model JSON; malformed entries become tentative on parse/merge and are ignored safely when reading untrusted persisted data.
 - Validate #1264 (`48071998571`) — success: **320 passed, 3 subtests passed**; runtime Python compile passed.
+
+
+### NPC consequence integrity — 2026-12-08
+NPC meeting completion previously allowed a losing concurrent worker to append a deed and change trust after its conditional meeting-status update affected zero rows. The transition now acquires a SQLite write lock before reading, and side effects require the winning update. Meeting acceptance and promise resolution are also serialized before reading state. A restart/replay regression covers meeting and promise consequences; CI status is recorded in HANDOFF after the normal workflow completes.

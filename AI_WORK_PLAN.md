@@ -313,3 +313,10 @@
 - [x] Harden untrusted model/persisted status values in continuity parsing, merging and retrieval.
 - [x] Validate #1264 (`48071998571`) — success: 320 passed, 3 subtests; runtime Python compile passed.
 - [ ] Physical Android process-kill/restart check remains owner-controlled; no APK packaging or live Telegram service restart.
+
+
+### 2026-12-08 — NPC consequence atomicity
+- [x] Inspect meeting and promise transitions for duplicate side effects under concurrent background ticks/callbacks.
+- [x] Serialize meeting acceptance/completion and promise resolution before reading pending/open rows; gate meeting deeds/trust/ledger updates on the winning conditional update.
+- [x] Add a persistence/replay test for encounter → meeting → promise → trust changes.
+- [ ] Await normal CI and record exact pass/fail counts; do not infer Android or Telegram runtime behavior from unit tests.
