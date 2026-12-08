@@ -74,3 +74,7 @@ python skaz_eval.py
 - При выключенном OpenRouter или активной дневной квоте цикл не создаёт задачи. После восстановления доступности отложенная работа подхватывается автоматически.
 - Ошибка или остановка процесса не теряет очередь: необработанные сообщения остаются в SQLite. Следующий запуск или следующий проход цикла может повторить анализ.
 - Диагностика фиксирует только тип события и стадию, без chat/user ID и текста переписки.
+
+## Windows desktop host
+
+`desktop/skaz_desktop.py` is a native Windows control surface, not an alternate chat implementation. It launches the same `bot.py` as a child process with credentials loaded from a current-user Windows DPAPI vault, then reuses Telegram handlers, `ai_orchestrator.py`, `local_model.py`, `storage.py`, lore retrieval, background loops, archive sync, diagnostics and `owner_panel.py` JSON IPC. The Windows local-model adapter uses Ollama; Android keeps its LiteRT-LM bridge. Only one long-polling process may use a Telegram Bot Token at a time, so Android runtime must be stopped before the Windows host starts. Windows and Android currently have separate SQLite stores; GitHub archive uploads are available, but automatic two-way database merge is not implemented.
