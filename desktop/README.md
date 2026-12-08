@@ -28,3 +28,7 @@ Windows EXE и заголовок окна используют исходную
 
 ## Сборка
 Windows workflow создаёт Skaz.exe и zip-артефакт с ресурсами. Сборка выполняется в GitHub Actions на Windows runner.
+
+
+## Проверка встроенного ядра
+Перед публикацией workflow запускает собранный `Skaz.exe` в режиме внутренней проверки импорта. Проверяются `storage`, `bot`, `owner_panel`, `ai_orchestrator` и `core_engine`. Результат записывается в `SkazData/bundle-self-test.txt`; сборка не публикуется, если любой модуль не загружается из готового EXE.
