@@ -306,3 +306,10 @@
 - Добавлен regression-тест: первый выбор фиксируется, повторный противоположный выбор отклоняется, после чтения из базы сохраняются исходный ключ, последствие, проект и timestamp.
 - Существующие daily adventures, NPC encounters/events и shop purchase уже используют уникальные ключи/транзакции для защиты от повторов; этот пакет закрывает найденную гонку именно в переходе life choice.
 - Проверка относится к SQLite-коду и автоматическому CI. Поведение на Android-устройстве и восстановление после физического отключения питания не подтверждались.
+
+### 2026-12-08 — durable personal memory
+- [x] Prove private profile, group-safe profile, structured continuity and revision history survive a fresh Python process and repeated DB initialization.
+- [x] Prevent large backlogs from being marked analysed before their rows were included in the saved memory batch.
+- [x] Harden untrusted model/persisted status values in continuity parsing, merging and retrieval.
+- [x] Validate #1264 (`48071998571`) — success: 320 passed, 3 subtests; runtime Python compile passed.
+- [ ] Physical Android process-kill/restart check remains owner-controlled; no APK packaging or live Telegram service restart.
