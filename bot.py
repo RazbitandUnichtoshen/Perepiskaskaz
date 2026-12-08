@@ -1239,7 +1239,9 @@ async def respond(update,context):
         # With OpenRouter disabled, leave the turn to local Qwen3 so the
         # device-only test switch actually tests the local model.
         if (not artifact_consultation or artifact_consultation.get("status") != "advice_received") and dialogue_decision["can_handle_offline"] and (
-            OPENROUTER_ENABLED or dialogue_decision["intent"] == "crisis_support"
+            OPENROUTER_ENABLED
+            or dialogue_decision["intent"] == "crisis_support"
+            or dialogue_decision["reason"] in {"depression_support_safety_check", "ongoing_distress_safety_check"}
         ):
             core_answer = core_respond(
                 content, context=context_text, has_image=bool(image_bytes),
