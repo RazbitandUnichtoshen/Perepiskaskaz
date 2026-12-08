@@ -970,15 +970,20 @@ async def _run_chat_archive_sync(chat_id):
         while chat_id in archive_sync_dirty:
             await asyncio.sleep(ARCHIVE_SYNC_DEBOUNCE_SECONDS)
             archive_sync_dirty.discard(chat_id)
-            last_upload = archive_sync_last_upload.get(chat_id, 0.0)
-            wait = ARCHIVE_SYNC_MIN_INTERVAL_SECONDS - (time.monotonic() - last_upload)
+            last_upload = archive_sync_last_upload.get(chat_id)
+            if last_upload is None:
+                last_upload = get_chat_archive_last_upload(chat_id)
+                archive_sync_last_upload[chat_id] = last_upload
+            wait = ARCHIVE_SYNC_MIN_INTERVAL_SECONDS - (time.time() - last_upload)
             if wait > 0:
                 await asyncio.sleep(wait)
             archive_sync_dirty.discard(chat_id)
             try:
                 uploaded = await sync_chat_archive(chat_id, archive_sync_user_ids.get(chat_id))
                 if uploaded:
-                    archive_sync_last_upload[chat_id] = time.monotonic()
+                    last_upload = time.time()
+                    archive_sync_last_upload[chat_id] = last_upload
+                    set_chat_archive_last_upload(chat_id, last_upload)
             except Exception:
                 log.exception("Conversation archive sync failed for chat %s", chat_id)
                 record_diagnostic("conversation_upload_failed", stage="worker")
