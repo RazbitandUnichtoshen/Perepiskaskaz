@@ -91,3 +91,16 @@ class DiagnosticLogTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_conversation_snapshot_keeps_source_ids_for_memory_audit(self):
+        snapshot = diagnostics.build_conversation_snapshot([
+            {"role": "user", "speaker": "Путник", "time": "2026-12-08T10:00:00Z",
+             "source_id": 321, "text": "Вернёмся к настройке памяти позже."},
+            {"role": "memory", "speaker": "СТРУКТУРИРОВАННАЯ ПАМЯТЬ",
+             "time": "2026-12-08T10:05:00Z",
+             "text": "{\\"open_threads\\":[{\\"text\\":\\"Настройка памяти\\",\\"evidence_ids\\":[\\"db:321\\"]}]}"},
+        ])
+        self.assertIn('"source_id":"321"', snapshot)
+        self.assertIn('"role":"СТРУКТУРИРОВАННАЯ ПАМЯТЬ"', snapshot)
+        self.assertIn('"db:321"', snapshot)
