@@ -105,7 +105,13 @@ def init_db():
         CREATE TABLE IF NOT EXISTS memory_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,memory_json TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_memory_revisions_chat ON memory_revisions(chat_id,id);
         """)
-        # Preserve old transcript rows, but seed receipts so Telegram replays cannot\n        # create another copy of a message already present in the legacy database.\n        c.execute(\n            "INSERT OR IGNORE INTO telegram_message_receipts(chat_id,telegram_message_id) "\n            "SELECT DISTINCT chat_id,telegram_message_id FROM messages WHERE telegram_message_id IS NOT NULL"\n        )\n        consent_columns = {row["name"] for row in c.execute("PRAGMA table_info(memory_consents)")}
+        # Preserve old transcript rows, but seed receipts so Telegram replays cannot
+        # create another copy of a message already present in the legacy database.
+        c.execute(
+            "INSERT OR IGNORE INTO telegram_message_receipts(chat_id,telegram_message_id) "
+            "SELECT DISTINCT chat_id,telegram_message_id FROM messages WHERE telegram_message_id IS NOT NULL"
+        )
+        consent_columns = {row["name"] for row in c.execute("PRAGMA table_info(memory_consents)")}
         if "explicit" not in consent_columns:
             c.execute("ALTER TABLE memory_consents ADD COLUMN explicit INTEGER NOT NULL DEFAULT 0")
             # Older versions allowed disabling memory. The current bot uses automatic
