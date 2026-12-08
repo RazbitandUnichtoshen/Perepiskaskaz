@@ -5,7 +5,7 @@
 - Добавлена AST-регрессия, которая не позволяет незаметно вернуть вызов внутрь cloud-only ветки.
 - Обновлены ARCHITECTURE.md, FEATURE_REGISTRY.md, HANDOFF.md и TODO.md. Полноценные mock-based Telegram integration tests остаются следующей задачей.
 - Архивирование подтверждено кодом как включённое при наличии SKAZ_GITHUB_TOKEN и отсутствии SKAZ_ARCHIVE_ENABLED=0; архивы gzip plaintext, не шифруются по решению владельца. Старые исторические заметки о временном отключении архивов ниже не описывают текущее состояние.
-- CI для текущего коммита — ожидается. Живой Telegram-хост, Android inference и APK не запускались.
+- Validate run `48084009579` на HEAD `11ab2cf` — success: **344 passed, 3 subtests passed**; compileall прошёл. Живой Telegram-хост, Android inference и APK не запускались.
 
 ## 2026-12-08 — выделено состояние AI runtime и уточнена телеметрия
 

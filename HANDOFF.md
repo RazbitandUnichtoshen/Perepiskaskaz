@@ -27,7 +27,8 @@
 
 ## Текущая техническая точка — 2026-12-08
 - Последний подтверждённый кодовый этап до текущего пакета: `a656159863ed43166f1960ce5326b62ba87c4451` — выделение HTTP-шлюза OpenRouter.
-- Последний подтверждённый CI HEAD до текущего пакета: `314069a7f2ac3d1f59e465d2107c6bbccca61dce` (run `48080702771`, success). Текущий пакет исправляет общий post-generation этап канон-истории; дождаться его CI перед следующим изменением.
+- Последний проверенный HEAD: `11ab2cfbfd970e676f2a3dff34cc04213cc2d597` — общий post-generation этап канон-истории теперь работает для offline и AI/fallback ответов.
+- Validate run `48084009579` — success: **344 passed, 3 subtests passed**; compileall прошёл.
 - Выделены `ai_orchestrator.py` (очередь/приоритеты/local fallback), `local_model.py` (Android LiteRT-LM) и `ai_runtime_state.py` (общие блокировки, уведомления о квоте, runtime-status); `bot.py` сохранил совместимые адаптеры.
 - `diagnostics.py` остаётся единственным владельцем технического журнала; события `dialogue_core_reply` теперь сохраняют только allowlisted classifier metadata (`intent`, `act`, `strategy`, `confidence`), без текста сообщений.
 - Validate run `48078770867` — success: **337 passed, 3 subtests passed**; compileall прошёл.
@@ -35,7 +36,8 @@
 - Добавлены `tests/test_fallback_responses.py` и `ARCHITECTURE.md`; workflow compileall проверяет новые runtime-модули.
 - Предыдущий Validate #1289 (run `48076224965`) — success: **329 passed, 3 subtests passed**; compileall прошёл. В первых прогонах выявлена несовместимость старых monkeypatch-тестов, исправлена совместимым адаптером.
 - Предыдущий runtime-пакет Validate #1283 (run `48074498008`) также прошёл.
-- Последний end-to-end code review подтвердил: обычные сообщения сохраняются в `on_message`, команды — отдельным handler-фильтром, поэтому одна реплика не проходит через оба persistence-пути. Канон-история теперь должна вызываться после выбора любой ветки ответа.
+- End-to-end code review: команды проходят отдельный `filters.COMMAND` handler; обычные реплики сохраняются в `on_message`, затем `respond` собирает историю/контексты, выбирает offline/AI/fallback, записывает канон-историю и отправляет ответ; дневник сохраняет ответ после отправки.
+- Добавлена AST-регрессия на общий вызов канон-истории для обеих веток.
 - Не считать CI подтверждением работы на физическом Android или живом Telegram.
 
 ## Ограничения эксплуатации
