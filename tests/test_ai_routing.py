@@ -680,14 +680,8 @@ def test_canon_history_recording_is_shared_by_offline_and_ai_reply_paths():
     ]
     assert len(calls) == 1
     call = calls[0]
-    # The call must be a direct statement in the response try-block, not nested
-    # under the cloud-only else branch of if core_answer.
-    # The call expression is wrapped in an Expr statement. It must be a
-    # direct statement in the response try-block, not inside the cloud-only else.
     call_statements = [
-        statement
-        for node in ast.walk(function) if isinstance(node, ast.Try)
-        for statement in node.body
+        statement for statement in function.body
         if isinstance(statement, ast.Expr)
         and isinstance(statement.value, ast.Call)
         and isinstance(statement.value.func, ast.Name)
@@ -695,39 +689,37 @@ def test_canon_history_recording_is_shared_by_offline_and_ai_reply_paths():
     ]
     assert len(call_statements) == 1
     call_statement = call_statements[0]
-    response_try = next(
-        node for node in ast.walk(function)
-        if isinstance(node, ast.Try) and any(
-            isinstance(statement, ast.Expr)
-            and isinstance(statement.value, ast.Call)
-            and isinstance(statement.value.func, ast.Name)
-            and statement.value.func.id == "record_canon_stories_from_reply"
-            for statement in node.body
-        )
+    response_try = next(node for node in function.body if isinstance(node, ast.Try))
+    assert call_statement.lineno > response_try.end_lineno
+    assert not any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "record_canon_stories_from_reply"
+        for node in ast.walk(response_try)
     )
     delivery_calls = [
-        node for statement in response_try.body for node in ast.walk(statement)
+        node for node in ast.walk(response_try)
         if isinstance(node, ast.Call)
         and isinstance(node.func, ast.Name)
         and node.func.id == "send_reply_parts"
     ]
-    assert len(delivery_calls) == 1
-    assert call_statement.lineno < delivery_calls[0].lineno
+    assert len(delivery_calls) == 2  # normal answer and fallback answer
+    assert call_statement.lineno > max(node.lineno for node in delivery_calls)
 
 
 def test_book_lore_retrieval_returns_matching_source_passages(monkeypatch):
     import bot
 
     monkeypatch.setattr(bot, "LORE_DOCS", [
-        ("books/book1.md", "# Китан и Сквозник\n\nКитан встретил Сквозника у старых ворот Кагалота."),
-        ("characters/kitan.md", "# Китан\n\nКитан носит дорожный плащ."),
+        ("books/Книга-1-Оборот.md", "# Серобор и Кагалот\n\nУтром на третий день дорога пошла в гору, и я наконец увидел то, чего ждал: тонкую, грязную нитку дыма над кромкой леса. Дым на горизонте означал Кагалот."),
+        ("characters/kitan.md", "# Китан\n\nУ ворот Кагалота он назвался чужим именем, которое записал Гарт."),
         ("books/other.md", "# Другая глава\n\nВ главе говорится о дальнем море."),
     ])
 
-    result = bot.relevant_lore("Что известно о встрече Китана со Сквозником?")
+    result = bot.relevant_lore("Когда Китан увидел Кагалот после Серобора?")
 
-    assert "books/book1.md" in result
-    assert "Китан встретил Сквозника" in result
+    assert "books/Книга-1-Оборот.md" in result
+    assert "на третий день" in result
     assert "characters/kitan.md" in result
 
 

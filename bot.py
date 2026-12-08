@@ -1267,11 +1267,6 @@ async def respond(update,context):
                 prompt += "\n\nПОРА ВЕРНУТЬСЯ К НЕКОТОРЫМ СТАРЫМ НАХОДКАМ: если нынешняя беседа естественно касается одной из них, расскажи о записанном результате действия из состояния мира. Не заставляй тему без повода. Не добавляй незафиксированных открытий и не выдавай догадку за факт.\n"
             answer=await ask_ai(system_prompt,prompt,images=image_bytes or None)
             artifact_decision_made = bool(artifact_consultation and artifact_consultation.get("status") == "advice_received")
-        # Record canon-linked stories for every delivered reply, regardless of
-        # whether the deterministic core or an AI provider generated it.
-        record_canon_stories_from_reply(
-            answer, int(world_snapshot_now["day_index"]), datetime.now(timezone.utc).isoformat()
-        )
         if not preferred_name and re.search(r"(?iu)как (?:тебя зовут|мне к тебе обращаться|мне тебя называть)", answer):
             pending_name_prompts[(chat_id, update.effective_user.id)] = time.monotonic()
         artifact_prompt_message = None
@@ -1321,6 +1316,11 @@ async def respond(update,context):
         else:
             answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None),life_state={"location": world_snapshot_now.get("location"), "weather": world_snapshot_now.get("weather"), "adventure": adventure.get("summary")},user_id=update.effective_user.id)
         await send_reply_parts(msg, answer, split_telegram_message)
+    # Persist canon-linked events only after Telegram confirms that the final
+    # answer (AI/core or fallback) was delivered successfully.
+    record_canon_stories_from_reply(
+        answer, int(world_snapshot_now["day_index"]), datetime.now(timezone.utc).isoformat()
+    )
     if has_memory_consent(chat_id, update.effective_user.id):
         save_skaz_diary(chat_id, answer, datetime.now(timezone.utc).isoformat(),user_id=update.effective_user.id)
         schedule_chat_archive_sync(chat_id, update.effective_user.id)

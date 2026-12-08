@@ -17,7 +17,7 @@ def test_relevant_lore_finds_canon_section(monkeypatch):
 
 
 def test_relevant_lore_splits_long_chapters(monkeypatch):
-    long_text = "# Глава о Сквознике\n\n" + ("В этой главе Сквозник идёт через Оборот. " * 180)
+    long_text = "# Глава о Сквозниках\n\n" + ("Сквозники предлагают «терпимее» вместо свободы в Крае. " * 180)
     monkeypatch.setattr(bot, "LORE_DOCS", [("book.md", long_text)])
     result = bot.relevant_lore("Сквозник Оборот")
     assert "Сквозник" in result
@@ -36,12 +36,12 @@ def test_relevant_lore_normalizes_russian_endings(monkeypatch):
         bot,
         "LORE_DOCS",
         [
-            ("characters.md", "# Сквозник\n\nСквозник знает дорогу в загробный мир."),
+            ("characters.md", "# Сквозник\n\nСквозники — руки Сквозного в Крае. Они предлагают «терпимее» вместо свободы."),
             ("other.md", "# Лавка\n\nНа прилавке лежат старые лампы."),
         ],
     )
-    result = bot.relevant_lore("Что известно о Сквозника?")
-    assert "Сквозник знает дорогу" in result
+    result = bot.relevant_lore("Что известно о Сквозников?")
+    assert "предлагают «терпимее» вместо свободы" in result
 
 
 def test_relevant_lore_ranks_specific_passage_above_generic_mentions(monkeypatch):
@@ -278,3 +278,18 @@ def test_relevant_lore_prioritizes_exact_named_artifact_over_generic_blade_menti
     result = bot.relevant_lore("Слышал о странном клинке Дослов?")
     assert "Дослов — второй из пары с Полусловом" in result
     assert "найдётся не в виде клинка" in result
+
+
+def test_load_lore_includes_the_five_canonical_book_manuscripts():
+    documents = dict(bot.load_lore())
+    expected_books = {
+        "books/Книга-1-Оборот.md",
+        "books/Книга-2-Обломки.md",
+        "books/Книга-3-Другая-сторона.md",
+        "books/Книга-4-Сны-которые-звали.md",
+        "books/Книга-5-Лампы-Китана.md",
+    }
+
+    assert expected_books.issubset(documents)
+    assert "Утром на третий день" in documents["books/Книга-1-Оборот.md"]
+    assert "Лампы Китана" in documents["books/Книга-5-Лампы-Китана.md"]
