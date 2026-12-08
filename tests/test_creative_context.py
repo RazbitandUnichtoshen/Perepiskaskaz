@@ -54,7 +54,7 @@ def test_repository_workshop_loads_and_retrieves_neighbor_in_the_rain():
 
 def test_repository_workshop_retrieves_day_without_stories_as_draft():
     result = creative_context.relevant_creative(
-        "Сказ не хочет рассказывать истории устал и хочет отдохнуть",
+        "Сказ сегодня никому ничего не рассказывать",
         creative_context.CREATIVE_DOCS,
     )
     assert "ADVENTURE_05_A_DAY_WITHOUT_STORIES.md" in result
