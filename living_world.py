@@ -11,8 +11,8 @@ from npc_goals import advance_npc_goals, get_known_npc_goals, format_known_npc_g
 from canon_history import (format_skaz_canon_history_context, format_canon_scene_opportunity,
                            get_skaz_canon_stories)
 from interworld_research import (ensure_interworld_notebook, advance_interworld_research,
-                                  advance_interworld_artifact, format_interworld_context,
-                                  get_interworld_notebook)
+                                  advance_interworld_artifact, advance_interworld_artifact_actions,
+                                  format_interworld_context, get_interworld_notebook)
 
 
 def _utc(value):
@@ -66,6 +66,7 @@ def advance_living_world(now=None):
             project_events = advance_skaz_projects(day, get_skaz_adventure(day), daily_snapshot, event_time.isoformat())
             research_event = advance_interworld_research(day, daily_snapshot, daily_event, event_time.isoformat())
             artifact_event = advance_interworld_artifact(day, daily_snapshot, daily_event, event_time.isoformat())
+            artifact_actions = advance_interworld_artifact_actions(day, event_time.isoformat())
             maybe_create_skaz_life_choice(day, daily_event, daily_snapshot, event_time.isoformat())
             ledger_entries = [{"kind": "daily", "summary": daily_event["summary"]}]
             encounter = npc_result.get("encounter")
@@ -95,6 +96,8 @@ def advance_living_world(now=None):
                     f"Найдена странная вещь: {artifact_event['name']} — {artifact_event['object']}. "
                     f"{artifact_event['clue']}"
                 )})
+            for action in artifact_actions or []:
+                ledger_entries.append({"kind": "interworld_consequence", "summary": action["summary"]})
             save_skaz_life_ledger(day, ledger_entries, event_time.isoformat())
             state = get_skaz_world_state() or state
             state["life_tick_day"] = day

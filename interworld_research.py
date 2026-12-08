@@ -3,7 +3,8 @@
 This is a fictional personal-life layer, deliberately separate from book canon.
 It uses only the Python standard library and the existing SQLite world-state store.
 """
-from storage import get_skaz_world_state, save_skaz_world_state
+from storage import (get_skaz_world_state, save_skaz_world_state,
+                     get_due_skaz_artifact_actions, mark_skaz_artifact_action_applied)
 
 STATE_KEY = "interworld-notebook-v1"
 
@@ -241,6 +242,156 @@ def advance_interworld_artifact(day_index, snapshot=None, adventure=None, create
     save_skaz_world_state(state, created_at, STATE_KEY)
     return record
 
+
+def classify_artifact_decision(artifact_id, decision_reply):
+    """Extract a conservative action key from Skaz's explicit natural-language decision."""
+    value = str(decision_reply or "").casefold()
+    rejected = ("не последую", "не соглашусь", "не согласен", "не согласна",
+                "совет не подходит", "отвергну совет", "откажусь от совета")
+    modified = ("изменю совет", "по-своему", "немного иначе", "частично", "переделаю", "не совсем")
+    accepted = ("принимаю совет", "согласен", "согласна", "послушаюсь", "ты прав", "ты права", "так и сделаю")
+    if any(phrase in value for phrase in rejected):
+        decision_type = "rejected"
+        action_key = "leave_untouched"
+    elif any(phrase in value for phrase in modified):
+        decision_type = "modified"
+        action_key = None
+    elif any(phrase in value for phrase in accepted):
+        decision_type = "accepted"
+        action_key = None
+    else:
+        decision_type = "unclear"
+        action_key = "leave_untouched"
+
+    if action_key is None:
+        if artifact_id == "black_glass_slab":
+            if "мастер" in value or "переплётчик" in value or "переплетчик" in value:
+                action_key = "show_to_bookbinder"
+            elif any(word in value for word in ("осмотр", "край", "скол")):
+                action_key = "inspect_edges"
+            elif any(word in value for word in ("вскры", "разбер")):
+                action_key = "open_casing"
+            else:
+                action_key = "keep_unopened"
+        elif artifact_id == "single_earpiece":
+            if any(word in value for word in ("дощечк", "сравн", "рядом")):
+                action_key = "compare_with_slab"
+            elif "мастер" in value:
+                action_key = "show_to_craftsman"
+            else:
+                action_key = "keep_apart"
+        elif artifact_id == "plastic_card":
+            if any(word in value for word in ("переплётчик", "переплетчик", "рем")):
+                action_key = "show_to_bookbinder"
+            elif any(word in value for word in ("цифр", "знак", "надпис")):
+                action_key = "study_marks"
+            else:
+                action_key = "store_separately"
+        elif artifact_id == "instant_photo":
+            if "картограф" in value:
+                action_key = "ask_cartographer"
+            elif any(word in value for word in ("книг", "рисунк", "сравн", "архитект")):
+                action_key = "compare_architecture"
+            else:
+                action_key = "preserve_photo"
+        elif artifact_id == "metal_lighter":
+            if any(word in value for word in ("кузнец", "мастер")):
+                action_key = "show_to_smith"
+            elif any(word in value for word in ("искр", "провер")):
+                action_key = "test_spark"
+            else:
+                action_key = "keep_closed"
+        else:
+            action_key = "leave_untouched"
+    return {"decision_type": decision_type, "action_key": action_key}
+
+
+_ARTIFACT_ACTION_OUTCOMES = {
+    ("black_glass_slab", "leave_untouched"): "Сказ решил пока не применять совет и оставил дощечку нетронутой; новых сведений не появилось.",
+    ("black_glass_slab", "show_to_bookbinder"): "Рем осмотрел края и скол; он не стал вскрывать корпус, но заметил ровную светлую полоску под стеклом.",
+    ("black_glass_slab", "inspect_edges"): "При осмотре скола обнаружилась тонкая светлая полоска под стеклом; корпус остался закрытым.",
+    ("black_glass_slab", "open_casing"): "Попытка осторожно поддеть край оставила царапину; корпус не открылся, новых выводов нет.",
+    ("black_glass_slab", "keep_unopened"): "Сказ убрал дощечку отдельно и решил не вскрывать её до появления более безопасного способа.",
+    ("single_earpiece", "leave_untouched"): "Сказ решил не трогать предмет; повторяющийся обрывок голоса остался единственной зацепкой.",
+    ("single_earpiece", "compare_with_slab"): "Когда предмет поднесли к дощечке, треск повторился, но голос не стал яснее; связь не доказана.",
+    ("single_earpiece", "show_to_craftsman"): "Мастер осмотрел решётку, но не распознал устройство; предмет оставили целым.",
+    ("single_earpiece", "keep_apart"): "Сказ хранит предмет отдельно от дощечки; новых звуков после переноса не было.",
+    ("plastic_card", "leave_untouched"): "Сказ решил пока не трогать карту; её назначение осталось неизвестным.",
+    ("plastic_card", "show_to_bookbinder"): "Рем прочитал цифры как последовательность, но не смог определить, что она обозначает.",
+    ("plastic_card", "study_marks"): "Сказ переписал видимые цифры и знак в тетрадь; значение пока не установлено.",
+    ("plastic_card", "store_separately"): "Карту убрали в отдельный конверт, не пытаясь использовать или расшифровывать её.",
+    ("instant_photo", "leave_untouched"): "Сказ решил пока не вмешиваться и сохранил карточку в прежнем виде.",
+    ("instant_photo", "compare_architecture"): "Рем сравнил линии на изображении с рисунками в дорожной книге; совпадения не нашлось.",
+    ("instant_photo", "ask_cartographer"): "Картограф узнал тип городской планировки, но не смог назвать место.",
+    ("instant_photo", "preserve_photo"): "Сказ убрал карточку между сухими листами, чтобы не повредить выцветшие края.",
+    ("metal_lighter", "leave_untouched"): "Сказ решил не проверять предмет дальше и убрал его отдельно.",
+    ("metal_lighter", "show_to_smith"): "Кузнец подтвердил, что колёсико даёт искру, но отказался вскрывать корпус без безопасного способа.",
+    ("metal_lighter", "test_spark"): "Сказ проверил искру на открытом камне; огня не возникло, а клапан остался загадкой.",
+    ("metal_lighter", "keep_closed"): "Сказ решил не вскрывать коробок и убрал его отдельно от других находок.",
+}
+
+
+def _artifact_action_outcome(artifact_id, action_key):
+    return _ARTIFACT_ACTION_OUTCOMES.get(
+        (str(artifact_id), str(action_key)),
+        "Сказ записал, что пока не смог выполнить выбранный шаг; предмет остался без новых подтверждённых свойств.",
+    )
+
+
+def advance_interworld_artifact_actions(day_index, created_at=""):
+    """Apply due advice consequences to shared artifact state exactly once."""
+    day = int(day_index)
+    pending = get_due_skaz_artifact_actions(day)
+    if not pending:
+        return []
+    state = ensure_interworld_notebook(created_at or "world-start")
+    applied = set(state.get("applied_consultation_ids", []))
+    artifacts = state.setdefault("artifacts", [])
+    log_by_id = {}
+    changed = False
+    events = []
+    for consultation in pending:
+        consultation_id = int(consultation["id"])
+        artifact = next((item for item in artifacts if item.get("id") == consultation["artifact_id"]), None)
+        if artifact is None:
+            continue
+        research_log = artifact.setdefault("research_log", [])
+        prior = next((entry for entry in research_log if int(entry.get("consultation_id", -1)) == consultation_id), None)
+        if prior is not None:
+            outcome = prior["outcome"]
+        else:
+            outcome = _artifact_action_outcome(artifact["id"], consultation.get("action_key"))
+            entry = {
+                "consultation_id": consultation_id,
+                "day_index": day,
+                "decision_type": consultation.get("decision_type", "undetermined"),
+                "action_key": consultation.get("action_key", "observe"),
+                "outcome": outcome,
+            }
+            research_log.append(entry)
+            artifact["research_status"] = outcome
+            artifact["last_action_key"] = entry["action_key"]
+            artifact["last_action_day"] = day
+            applied.add(consultation_id)
+            changed = True
+        log_by_id[consultation_id] = outcome
+        events.append({
+            "consultation_id": consultation_id,
+            "artifact_id": artifact["id"],
+            "artifact_name": artifact["name"],
+            "summary": f"{artifact['name']}: {outcome}",
+        })
+    if changed:
+        state["applied_consultation_ids"] = sorted(applied)
+        state["last_updated_at"] = str(created_at)
+        save_skaz_world_state(state, created_at or "world-start", STATE_KEY)
+    # Write the SQL checkpoint only after the world state. If interrupted between
+    # these writes, the research_log lets the next tick finish without duplicating it.
+    for consultation_id, outcome in log_by_id.items():
+        mark_skaz_artifact_action_applied(consultation_id, outcome, day, created_at or "world-start")
+    return events
+
+
 def get_interworld_artifacts():
     return _load().get("artifacts", [])
 
@@ -271,6 +422,8 @@ def format_interworld_context(limit=8):
                 f"Зацепка: {item['clue']} Статус: {item['status']} "
                 f"Вопрос Сказа: {item['question']}"
             )
+            if item.get("research_status"):
+                lines.append(f"  Последний результат исследования: {item['research_status']}")
         lines.append(
             "Сказ не знает земных названий предметов: не называй находку смартфоном, наушником, банковской картой, фотографией или зажигалкой, пока собеседник сам не подскажет такое сравнение. Сначала описывай только видимые свойства. Сказ может сам заговорить об одной находке и попросить собеседника помочь решить, "
             "что делать дальше. Если просишь совета о конкретной находке, назови её точным именем из тетради и задай один ясный вопрос; не открывай второй вопрос, пока первый не получил ответа. Не перечисляй весь каталог без повода. Не утверждай, что вещи точно "
@@ -306,6 +459,8 @@ def format_interworld_notebook_report():
                 f"Состояние: {item['condition']}\nЗацепка: {item['clue']}\n"
                 f"Вопрос: {item['question']}\nСтатус: {item['status']}"
             )
+            for result in item.get("research_log", [])[-3:]:
+                lines.append(f"  Результат: {result.get('outcome', '')}")
     lines.append(
         "\nПока Сказ умеет поддерживать связь через амулет, но не знает, можно ли пройти сквозь неё самому."
     )

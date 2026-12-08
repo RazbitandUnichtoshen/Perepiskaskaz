@@ -11,7 +11,8 @@ from world import format_world_context, world_snapshot
 from adventures import format_adventure_context
 from living_world import advance_living_world, format_life_report
 from skaz_projects import format_projects_report, format_projects_context, format_skaz_life_choice_report
-from interworld_research import format_interworld_context, format_interworld_notebook_report, get_interworld_artifacts
+from interworld_research import (format_interworld_context, format_interworld_notebook_report,
+                                 get_interworld_artifacts, classify_artifact_decision)
 from shop import is_shop_intent, process_purchase, format_shop_context, record_shop_visit
 from npc_life import format_npc_context, format_acquaintances, format_npc_profile, format_npc_meetings, accept_npc_meeting, decline_npc_meeting, NPCS
 from canon_history import record_canon_stories_from_reply
@@ -990,10 +991,18 @@ def _format_artifact_consultation_context(chat_id, user_id, day_index):
         elif status == "considered":
             due = int(row.get("followup_day") or 0)
             timing = "срок вернуться к результату уже наступил" if int(day_index) >= due else f"проверка результата не раньше игрового дня {due}"
-            lines.append(
-                f"- «{name}»: совет: {row.get('advice') or 'не записан'}. "
-                f"Решение Сказа: {row.get('decision_reply') or 'не записано'}. {timing}."
-            )
+            if row.get("action_applied_day") is not None:
+                lines.append(
+                    f"- «{name}»: совет: {row.get('advice') or 'не записан'}. "
+                    f"Решение: {row.get('decision_reply') or 'не записано'}. "
+                    f"Фактическое состояние находки после действия: {row.get('world_outcome') or 'не записано'}. {timing}."
+                )
+            else:
+                lines.append(
+                    f"- «{name}»: совет: {row.get('advice') or 'не записан'}. "
+                    f"Решение: {row.get('decision_reply') or 'не записано'}. "
+                    f"Действие ещё не применено к состоянию мира. {timing}."
+                )
         elif status == "outcome_reported":
             lines.append(
                 f"- «{name}»: совет: {row.get('advice') or 'не записан'}. "
@@ -1004,7 +1013,7 @@ def _format_artifact_consultation_context(chat_id, user_id, day_index):
         "Эти записи не относятся к другим людям и другим чатам. Не приписывай собеседнику чужие советы. "
         "Если совет получен сейчас, объясни собственное решение и ближайший реальный шаг. "
         "Не выдавай намерение за выполненное действие. Если срок проверки наступил и разговор вернулся к предмету, "
-        "расскажи правдоподобный результат только в рамках уже записанного решения; если ничего не сделал — скажи прямо."
+        "опирайся на записанное фактическое состояние предмета; не добавляй незафиксированные открытия."
     )
     return "\n".join(lines)
 
@@ -1591,9 +1600,9 @@ async def respond(update,context):
                 "Не выдумывай контекст, не задавай вопрос автоматически и не повторяй уже сказанное."
             )
             if artifact_consultation and artifact_consultation.get("status") == "advice_received":
-                prompt += "\n\nСОВЕТ О НАХОДКЕ: собеседник ответил на твой вопрос. Взвесь его по существу. Ты вправе принять совет, изменить его или не согласиться; кратко объясни почему. Если принимаешь — назови один конкретный следующий шаг, который действительно собираешься предпринять. Не обещай мгновенный результат и не утверждай, что уже сделал то, чего ещё не было.\n"
+                prompt += "\n\nСОВЕТ О НАХОДКЕ: собеседник ответил на твой вопрос. Взвесь его по существу. В начале ответа ясно скажи одну из формулировок: «я принимаю совет», «я изменю совет» или «я не последую ему»; затем объясни почему. Назови один конкретный следующий шаг. Не обещай мгновенный результат и не утверждай, что уже сделал то, чего ещё не было.\n"
             if due_artifact_consultations:
-                prompt += "\n\nПОРА ВЕРНУТЬСЯ К НЕКОТОРЫМ СТАРЫМ НАХОДКАМ: если нынешняя беседа естественно касается одной из них, расскажи, что вышло из прежнего решения. Не заставляй тему без повода. Не выдумывай успешный опыт: если не проверил или отложил дело, скажи это прямо.\n"
+                prompt += "\n\nПОРА ВЕРНУТЬСЯ К НЕКОТОРЫМ СТАРЫМ НАХОДКАМ: если нынешняя беседа естественно касается одной из них, расскажи о записанном результате действия из состояния мира. Не заставляй тему без повода. Не добавляй незафиксированных открытий и не выдавай догадку за факт.\n"
             answer=await ask_ai(system_prompt,prompt,images=image_bytes or None)
             record_canon_stories_from_reply(answer,int(world_snapshot_now["day_index"]),datetime.now(timezone.utc).isoformat())
             artifact_decision_made = bool(artifact_consultation and artifact_consultation.get("status") == "advice_received")
@@ -1607,9 +1616,11 @@ async def respond(update,context):
                 if candidate:
                     artifact_prompt_message = (candidate, sent_message.message_id)
         if artifact_decision_made and artifact_consultation:
+            decision = classify_artifact_decision(artifact_consultation["artifact_id"], answer)
             resolve_skaz_artifact_consultation(
                 artifact_consultation["id"], answer, int(world_snapshot_now["day_index"]),
                 datetime.now(timezone.utc).isoformat(),
+                decision_type=decision["decision_type"], action_key=decision["action_key"],
             )
         if artifact_prompt_message and has_memory_consent(chat_id, update.effective_user.id):
             candidate, prompt_message_id = artifact_prompt_message

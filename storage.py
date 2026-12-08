@@ -120,6 +120,13 @@ def init_db():
         if 'user_id' not in diary_columns:
             c.execute("ALTER TABLE skaz_diary ADD COLUMN user_id INTEGER")
         c.execute("CREATE INDEX IF NOT EXISTS idx_skaz_diary_user ON skaz_diary(user_id,id)")
+        artifact_columns = {row["name"] for row in c.execute("PRAGMA table_info(skaz_artifact_consultations)")}
+        for column, declaration in (("decision_type", "TEXT NOT NULL DEFAULT 'undetermined'"),
+                                    ("action_key", "TEXT NOT NULL DEFAULT 'observe'"),
+                                    ("world_outcome", "TEXT NOT NULL DEFAULT ''"),
+                                    ("action_applied_day", "INTEGER")):
+            if column not in artifact_columns:
+                c.execute(f"ALTER TABLE skaz_artifact_consultations ADD COLUMN {column} {declaration}")
     # Group history may contain sensitive volunteered details. On POSIX hosts
     # (including Termux), keep the SQLite database readable only by its owner.
     if os.name == "posix":
@@ -1412,7 +1419,8 @@ def get_group_person_profiles(chat, limit=30):
     return [dict(row) for row in rows]
 _ARTIFACT_CONSULTATION_SELECT = (
     "id,chat_id,user_id,artifact_id,prompt_message_id,advice,decision_reply,"
-    "outcome_reply,status,created_at,updated_at,decision_day,followup_day"
+    "outcome_reply,status,created_at,updated_at,decision_day,followup_day,"
+    "decision_type,action_key,world_outcome,action_applied_day"
 )
 
 
@@ -1491,7 +1499,7 @@ def get_skaz_artifact_consultations(chat_id, user_id, limit=5):
     return [dict(row) for row in reversed(rows)]
 
 
-def resolve_skaz_artifact_consultation(consultation_id, decision_reply, day_index, updated_at):
+def resolve_skaz_artifact_consultation(consultation_id, decision_reply, day_index, updated_at, decision_type="undetermined", action_key="observe"):
     """Persist Skaz's own decision and schedule a later consequence check."""
     value = str(decision_reply or "").strip()[:4000]
     if not value:
@@ -1500,9 +1508,10 @@ def resolve_skaz_artifact_consultation(consultation_id, decision_reply, day_inde
     with connect() as c:
         cur = c.execute(
             "UPDATE skaz_artifact_consultations SET decision_reply=?,status='considered',"
-            "decision_day=?,followup_day=?,updated_at=? "
+            "decision_day=?,followup_day=?,decision_type=?,action_key=?,updated_at=? "
             "WHERE id=? AND status='advice_received'",
-            (value, day, day + 3, str(updated_at), int(consultation_id)),
+            (value, day, day + 3, str(decision_type or "undetermined")[:24],
+             str(action_key or "observe")[:48], str(updated_at), int(consultation_id)),
         )
         row = c.execute(
             f"SELECT {_ARTIFACT_CONSULTATION_SELECT} FROM skaz_artifact_consultations WHERE id=?",
@@ -1516,7 +1525,7 @@ def get_due_skaz_artifact_consultations(chat_id, user_id, day_index):
         rows = c.execute(
             f"SELECT {_ARTIFACT_CONSULTATION_SELECT} FROM skaz_artifact_consultations "
             "WHERE chat_id=? AND user_id=? AND status='considered' AND followup_day<=? "
-            "ORDER BY followup_day,id",
+            "AND action_applied_day IS NOT NULL ORDER BY followup_day,id",
             (int(chat_id), int(user_id), int(day_index)),
         ).fetchall()
     return [dict(row) for row in rows]
@@ -1529,7 +1538,7 @@ def complete_skaz_artifact_consultation_outcome(consultation_id, outcome_reply, 
     with connect() as c:
         cur = c.execute(
             "UPDATE skaz_artifact_consultations SET outcome_reply=?,status='outcome_reported',updated_at=? "
-            "WHERE id=? AND status='considered' AND followup_day<=?",
+            "WHERE id=? AND status='considered' AND followup_day<=? AND action_applied_day IS NOT NULL",
             (value, str(updated_at), int(consultation_id), int(day_index)),
         )
         row = c.execute(
@@ -1537,3 +1546,32 @@ def complete_skaz_artifact_consultation_outcome(consultation_id, outcome_reply, 
             (int(consultation_id),),
         ).fetchone()
     return dict(row) if row and (cur.rowcount == 1 or row["status"] == "outcome_reported") else None
+
+def get_due_skaz_artifact_actions(day_index):
+    """Return world actions whose three-day delay has elapsed and is not yet applied."""
+    with connect() as c:
+        rows = c.execute(
+            "SELECT id,artifact_id,decision_type,action_key,followup_day "
+            "FROM skaz_artifact_consultations WHERE status='considered' "
+            "AND followup_day<=? AND action_applied_day IS NULL ORDER BY followup_day,id",
+            (int(day_index),),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def mark_skaz_artifact_action_applied(consultation_id, world_outcome, day_index, updated_at):
+    """Attach one deterministic world-state consequence to a consultation, once."""
+    value = str(world_outcome or "").strip()[:1000]
+    if not value:
+        return None
+    with connect() as c:
+        c.execute(
+            "UPDATE skaz_artifact_consultations SET world_outcome=?,action_applied_day=?,updated_at=? "
+            "WHERE id=? AND status='considered' AND action_applied_day IS NULL",
+            (value, int(day_index), str(updated_at), int(consultation_id)),
+        )
+        row = c.execute(
+            f"SELECT {_ARTIFACT_CONSULTATION_SELECT} FROM skaz_artifact_consultations WHERE id=?",
+            (int(consultation_id),),
+        ).fetchone()
+    return dict(row) if row else None
