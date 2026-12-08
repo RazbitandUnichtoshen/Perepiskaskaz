@@ -7,7 +7,7 @@ from pathlib import Path
 
 from core_engine import respond
 
-CASES_PATH = Path(__file__).with_name("skaz_dialogue_cases.json")
+CASES_PATH = Path(__file__).parent / "eval" / "skaz_dialogue_cases.json"
 
 
 def load_cases(path=CASES_PATH):
