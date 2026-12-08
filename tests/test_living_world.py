@@ -1079,6 +1079,7 @@ def test_otherworld_artifacts_are_found_once_and_remain_mysterious(tmp_path, mon
     snap = {"location": "Сухой Поворот", "region": "западные дороги"}
     first = advance_interworld_artifact(3, snap, {"summary": "После дождя Сказ заметил тёмный блеск."}, "day-3")
     assert first["id"] == "black_glass_slab"
+    assert first["object"] == "плоская чёрная пластина неизвестного назначения"
     assert first["actual_found_at"] == "Сухой Поворот"
     assert first["advice_status"] == "awaiting_conversation"
     assert advance_interworld_artifact(3, snap, {}, "replay") is None
