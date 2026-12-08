@@ -56,3 +56,5 @@
 - Не перезапускать живой Telegram-хост и не отправлять инициативные или тестовые сообщения без отдельного распоряжения.
 - Не публиковать тексты личных переписок, токены, ключи или другие секреты.
 - После значимого пакета дождаться одного штатного CI, записать его результат и отдельно указать непроверенные ручные действия.
+
+- Windows runtime parity: `desktop/skaz_desktop.py` now launches the existing `bot.py` as a child runtime, not a second simplified chat. The Windows control panel exposes Telegram runtime start/stop, Android polling exclusivity guard, DPAPI-protected credentials, OpenRouter/local Ollama settings, the existing owner-panel IPC (draft/approve/cancel/calendar), SQLite overview, canon search and bot logs. `local_model.py` gained an Ollama adapter; Android LiteRT-LM remains unchanged. Windows and Android data folders are separate; GitHub archive upload is supported, but bidirectional SQLite merge is not implemented. Telegram Bot Token/API keys cannot be extracted from Android Keystore or GitHub Actions Secrets and must be entered once into the Windows vault. Do not start Windows runtime until Android polling is stopped.
