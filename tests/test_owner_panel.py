@@ -117,6 +117,7 @@ def test_event_draft_creates_persistent_calendar_entry_and_invitation(tmp_path, 
 
     async def fake_ai(system, prompt, temperature=0.7):
         assert "ПАРАМЕТРЫ СОБЫТИЯ" in prompt
+        assert "+0200" in prompt
         assert "Соляной ряд" in prompt
         return "Приходи завтра на Соляной ряд. Буду ждать."
 
@@ -133,7 +134,8 @@ def test_event_draft_creates_persistent_calendar_entry_and_invitation(tmp_path, 
 
     app = FakeApp()
     now = datetime.now(timezone.utc)
-    event_at = (now + timedelta(days=3)).isoformat()
+    local_zone = timezone(timedelta(hours=2))
+    event_at = (now.astimezone(local_zone) + timedelta(days=3)).isoformat()
     request = {
         "type": "draft",
         "owner_id": "900",
