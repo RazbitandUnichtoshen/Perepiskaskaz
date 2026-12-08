@@ -37,6 +37,10 @@ LOCATIONS = (
     {"name": "Мерев", "region": "дальние земли", "kind": "city", "nearby": "старая почтовая дорога, Тихая Заводь"},
     {"name": "Тихая Заводь", "region": "дальние земли", "kind": "port", "nearby": "Мерев, речные поселения"},
     {"name": "развалины Счётной башни", "region": "дальние земли", "kind": "ruins", "nearby": "старый тракт, Мерев"},
+    # Original Telegram-side additions inspired by the western-road tales;
+    # neither location is asserted to be part of the five-book canon.
+    {"name": "Почтовый дом Трёх Узлов", "region": "западные дороги", "kind": "waystation", "nearby": "Борки, старая почтовая дорога, Эхо-ущелье"},
+    {"name": "Сухой Поворот", "region": "западные дороги", "kind": "crossroads", "nearby": "Борки, Почтовый дом Трёх Узлов"},
 )
 
 RESIDENTS = (
