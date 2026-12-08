@@ -2,6 +2,7 @@
 import asyncio
 import base64
 import gzip
+import hashlib
 import json
 import logging
 import os
@@ -200,7 +201,9 @@ async def upload_chat_conversation(token, chat_id, records, repository=REPOSITOR
         return False
     chat_number = int(chat_id)
     chat_kind = "private" if chat_number > 0 else "group"
-    remote_path = f"conversations/{chat_kind}_{abs(chat_number)}.jsonl.gz"
+    archive_key = hashlib.sha256(str(abs(chat_number)).encode("ascii")).hexdigest()
+    # Versioned namespace avoids replacing the historical plaintext archive.
+    remote_path = f"conversations/v2/{chat_kind}_{archive_key}.jsonl.gz"
     headers = {
         "Authorization": "Bearer " + token,
         "Accept": "application/vnd.github+json",
