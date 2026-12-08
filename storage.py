@@ -1,6 +1,7 @@
 import os
 import sqlite3
 import json
+import time
 from pathlib import Path
 
 DB = Path(os.getenv("SKAZ_DATA_DIR", str(Path(__file__).parent))) / "group_chronicle.db"
@@ -24,6 +25,7 @@ def init_db():
         c.execute("PRAGMA synchronous=NORMAL")
         c.executescript("""
         CREATE TABLE IF NOT EXISTS settings(chat_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS chat_archive_sync(chat_id INTEGER PRIMARY KEY,last_upload_epoch REAL NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS group_proactive(chat_id INTEGER PRIMARY KEY,last_sent_at TEXT NOT NULL,last_message TEXT NOT NULL DEFAULT '');
         CREATE TABLE IF NOT EXISTS memory_consents(chat_id INTEGER NOT NULL,user_id INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,updated_at TEXT NOT NULL,explicit INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(chat_id,user_id));
         CREATE TABLE IF NOT EXISTS private_contacts(chat_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1, last_user_at TEXT NOT NULL, last_sent_at TEXT);
@@ -364,6 +366,26 @@ def save_message(chat, user, name, message, msg_id, created):
             "VALUES(?,?,?,?,?,?)",
             (chat, user, name, message, msg_id, created),
         )
+
+
+def get_chat_archive_last_upload(chat):
+    with connect() as c:
+        row = c.execute(
+            "SELECT last_upload_epoch FROM chat_archive_sync WHERE chat_id=?",
+            (int(chat),),
+        ).fetchone()
+    return float(row["last_upload_epoch"]) if row else 0.0
+
+
+def set_chat_archive_last_upload(chat, epoch=None):
+    stamp = float(epoch if epoch is not None else time.time())
+    with connect() as c:
+        c.execute(
+            "INSERT INTO chat_archive_sync(chat_id,last_upload_epoch) VALUES(?,?) "
+            "ON CONFLICT(chat_id) DO UPDATE SET last_upload_epoch=excluded.last_upload_epoch",
+            (int(chat), stamp),
+        )
+    return stamp
 
 
 def get_chat_archive_records(chat, limit=100000):
