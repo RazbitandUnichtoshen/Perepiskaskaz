@@ -458,3 +458,116 @@ def test_chat_archive_upload_throttle_persists_between_restarts(tmp_path, monkey
     assert storage.get_chat_archive_last_upload(chat_id) == 1796724000.5
     storage.set_chat_archive_last_upload(chat_id, 1796724600.5)
     assert storage.get_chat_archive_last_upload(chat_id) == 1796724600.5
+
+
+
+def test_memory_survives_database_reopen_with_evidence_and_chat_boundaries(tmp_path, monkeypatch):
+    """A fresh SQLite connection and schema init must recover durable memory."""
+    database = tmp_path / "restart_memory.db"
+    monkeypatch.setattr(storage, "DB", database)
+    storage.init_db()
+
+    private_chat, group_chat, other_chat = 444, -100444, -100999
+    user_id, other_user_id = 44, 99
+    stamp = "2026-12-08T14:00:00+00:00"
+
+    for chat_id, member_id in (
+        (private_chat, user_id),
+        (group_chat, user_id),
+        (group_chat, other_user_id),
+        (other_chat, other_user_id),
+    ):
+        storage.ensure_memory_default(chat_id, member_id, True, stamp)
+
+    storage.save_message(
+        private_chat, user_id, "Путник",
+        "Я обещал проверить старую карту после работы", 4401,
+        "2026-12-08T14:01:00+00:00",
+    )
+    storage.save_message(
+        group_chat, user_id, "Путник",
+        "На карте отмечен заброшенный мост", 4402,
+        "2026-12-08T14:02:00+00:00",
+    )
+    storage.save_message(
+        group_chat, other_user_id, "Другой путник",
+        "Я только слышал слух о мосте", 9901,
+        "2026-12-08T14:03:00+00:00",
+    )
+    storage.save_message(
+        other_chat, other_user_id, "Другой путник",
+        "Это отдельный разговор", 9902,
+        "2026-12-08T14:04:00+00:00",
+    )
+
+    continuity = {
+        "open_threads": [{
+            "text": "Вернуться к проверке старой карты",
+            "status": "open",
+            "source_type": "direct_statement",
+            "confidence": "confirmed",
+            "evidence_ids": ["4401"],
+        }],
+        "commitments": [{
+            "text": "Проверить карту после работы",
+            "status": "open",
+            "source_type": "promise",
+            "confidence": "confirmed",
+            "evidence_ids": ["4401"],
+        }],
+        "unresolved_questions": [],
+        "preferences": [],
+        "corrections": [{
+            "text": "Сведения о мосте в группе пока только слух",
+            "source_type": "hearsay",
+            "confidence": "unverified",
+            "evidence_ids": ["9901"],
+        }],
+    }
+    storage.save_person_profile(
+        user_id, "Путник", "Личный профиль: любит старые карты.",
+        "2026-12-08T14:05:00+00:00",
+        group_profile="Общий профиль: обсуждает карты и дороги.",
+        continuity=continuity,
+    )
+    group_memory = {
+        "events": [{
+            "text": "На карте отмечен заброшенный мост",
+            "status": "unverified",
+            "source_type": "group_message",
+            "confidence": "reported",
+            "participants": ["Путник"],
+            "evidence_ids": ["4402"],
+        }],
+        "running_jokes": [],
+        "shared_facts": [],
+        "open_threads": [],
+    }
+    storage.save_group_memory(group_chat, group_memory, "2026-12-08T14:06:00+00:00")
+    storage.set_chat_archive_last_upload(group_chat, 1796740000.0)
+
+    # Close every live connection, then initialize the same database as a
+    # newly started application process would.
+    connection = storage.connect()
+    connection.close()
+    storage.init_db()
+
+    restored = storage.get_person_continuity(user_id)
+    assert restored == continuity
+    assert storage.get_person_memory_revision_count(user_id) == 1
+    assert storage.get_person_profile(user_id) == "Личный профиль: любит старые карты."
+    assert storage.get_person_profile(user_id, for_group=True) == (
+        "Общий профиль: обсуждает карты и дороги."
+    )
+    assert storage.get_group_memory(group_chat)["events"] == group_memory["events"]
+    assert storage.get_memory_revision_count(group_chat) == 1
+    assert storage.get_chat_archive_last_upload(group_chat) == 1796740000.0
+
+    person_messages = storage.get_person_messages(user_id, limit=20)
+    assert [row["telegram_message_id"] for row in person_messages] == [4401, 4402]
+    assert all(row["user_id"] == user_id for row in person_messages)
+    assert storage.get_person_messages(other_user_id, limit=20)[-1]["telegram_message_id"] == 9902
+
+    evidence = storage.get_messages_by_telegram_ids(group_chat, ["4402", "9901"])
+    assert [row["telegram_message_id"] for row in evidence] == [4402, 9901]
+    assert storage.get_person_memory_revisions(user_id)[0]["memory"]["continuity"] == continuity
