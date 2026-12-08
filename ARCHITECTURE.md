@@ -24,11 +24,11 @@
 | `bot.py` | Telegram-адаптер и оркестратор: handlers, контекст, маршрутизация, вызовы доменов | Содержать длинные наборы fallback-фраз, SQL-схему или логику NPC |
 | `core_engine.py` | Чистое офлайн-ядро: классификация и детерминированные ответы | Читать БД, обращаться к Telegram/HTTP, менять мир |
 | `ai_runtime_state.py` | Состояние очереди AI, блокировка локального native inference, дедупликация уведомления о квоте и запись runtime-status | Не содержит Telegram handlers, сетевых вызовов, SQLite или Android UI |
-| `ai_orchestrator.py` | Арбитраж AI-запросов: приоритет ответов людям, defer фоновых задач, timeout ожидания очереди и выбор локального fallback | Владеть Telegram handlers, HTTP transport или Android Java bridge |
+| `ai_orchestrator.py` | Арбитраж AI-запросов: приоритет ответов людям, defer фоновых задач, timeout ожидания очереди, circuit breaker провайдера и выбор локального fallback | Владеть Telegram handlers, HTTP transport или Android Java bridge |
 | `ai_gateway.py` | HTTP-транспорт OpenRouter: payload, модельный failover, retry, timeout и обработка ответов провайдера; настройки и callbacks внедряются снаружи | Владеть Telegram-контекстом, очередью запросов, локальным Android runtime или SQLite |
 | `local_model.py` | Компактирование системного промпта и безопасный вызов Android LiteRT-LM; блокировка зависшего native inference, timeout и диагностика через callbacks | Владеть очередью запросов, Telegram, OpenRouter или SQLite |
 | `fallback_responses.py` | Последний резервный текстовый ответ при ошибке ИИ; защита от повторов | Владеть хранением; получает `get_skaz_diary_fn`, `search_messages_fn`, `is_enabled_fn` через dependency injection |
-| `storage.py` | SQLite schema, запросы, миграции, атомарные переходы состояния и receipts для дедупликации Telegram updates | Решать, что должен сказать Сказ, или оркестрировать игровые циклы |
+| `storage.py` | SQLite schema, запросы, миграции, атомарные переходы состояния, receipts Telegram и локальный FTS5/BM25-поиск с fallback; consent-safe выборки отложенного анализа памяти | Решать, что должен сказать Сказ, или оркестрировать игровые циклы |
 | `conversation_memory.py` | Чистые функции разбора, валидации, объединения и форматирования continuity | Открывать SQLite или смешивать личную память с групповой |
 | `world.py` | География, время и снимок текущего мира | Продвигать NPC-жизнь или обрабатывать Telegram |
 | `living_world.py` | Суточный цикл мира, связывание доменов и летопись | Дублировать хранилище/SQL или определять Telegram-команды |
@@ -63,3 +63,14 @@ python -m compileall -q bot.py core_engine.py fallback_responses.py ai_gateway.p
 pytest -q
 python skaz_eval.py
 ```
+
+## Восстановление фонового анализа памяти
+
+`bot.py` запускает `memory_analysis_recovery_loop()` после старта Telegram-приложения. Источник истины — уже сохранённые в `storage.py` сообщения с флагами `analysed` и `person_analysed`; отдельная очередь и новая миграция не нужны.
+
+- `get_chats_with_pending_analysis()` выбирает только сообщения, разрешённые тем же фильтром памяти, что и обычный групповой анализ.
+- `get_users_with_pending_person_analysis()` выбирает личную историю по Telegram ID с тем же consent-фильтром.
+- За один проход запускается не более одной фоновой задачи; личная и групповая работа чередуются.
+- При выключенном OpenRouter или активной дневной квоте цикл не создаёт задачи. После восстановления доступности отложенная работа подхватывается автоматически.
+- Ошибка или остановка процесса не теряет очередь: необработанные сообщения остаются в SQLite. Следующий запуск или следующий проход цикла может повторить анализ.
+- Диагностика фиксирует только тип события и стадию, без chat/user ID и текста переписки.

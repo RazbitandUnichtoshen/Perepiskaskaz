@@ -1143,3 +1143,39 @@ def test_message_search_uses_optional_fts5_and_preserves_consent_and_delete_rule
     assert storage.search_messages(chat_id, "рукопись" if enabled else "сквозник") == []
     with storage.connect() as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+
+
+def test_pending_memory_work_lists_only_consent_eligible_backlogs(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "pending_memory.db")
+    storage.init_db()
+    first_chat, second_chat = -100990, -100991
+    first_user, second_user = 990, 991
+    storage.set_memory_consent(first_chat, first_user, True, "2026-12-08T09:00:00Z")
+    storage.set_memory_consent(second_chat, second_user, True, "2026-12-08T11:00:00Z")
+
+    for index in range(5):
+        storage.save_message(
+            first_chat, first_user, "Путник", f"Обсуждение первой темы {index}",
+            99000 + index, f"2026-12-08T10:0{index}:00Z",
+        )
+        # These records predate the participant's memory start time and must
+        # not enter either the group or personal analysis queue.
+        storage.save_message(
+            second_chat, second_user, "Собеседник", f"Старая тема {index}",
+            99100 + index, f"2026-12-08T10:0{index}:00Z",
+        )
+
+    assert storage.get_chats_with_pending_analysis(min_count=5) == [first_chat]
+    assert storage.get_users_with_pending_person_analysis(min_count=5) == [first_user]
+
+    with storage.connect() as connection:
+        connection.execute(
+            "UPDATE messages SET analysed=1 WHERE chat_id=?",
+            (first_chat,),
+        )
+        connection.execute(
+            "UPDATE messages SET person_analysed=1 WHERE user_id=?",
+            (first_user,),
+        )
+    assert storage.get_chats_with_pending_analysis(min_count=5) == []
+    assert storage.get_users_with_pending_person_analysis(min_count=5) == []

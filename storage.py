@@ -284,6 +284,21 @@ def count_person_unanalysed(user):
         ).fetchone()[0]
 
 
+def get_users_with_pending_person_analysis(min_count=5, limit=100):
+    """List users whose consented messages still need private-memory analysis."""
+    threshold = max(1, int(min_count))
+    bounded_limit = max(1, min(int(limit), 500))
+    with connect() as c:
+        rows = c.execute(
+            "SELECT m.user_id,MIN(m.id) AS first_pending_id FROM messages m "
+            "JOIN memory_consents mc ON mc.chat_id=m.chat_id AND mc.user_id=m.user_id "
+            "WHERE mc.enabled=1 AND m.created_at>=mc.updated_at AND m.person_analysed=0 "
+            "GROUP BY m.user_id HAVING COUNT(*)>=? ORDER BY first_pending_id LIMIT ?",
+            (threshold, bounded_limit),
+        ).fetchall()
+    return [int(row["user_id"]) for row in rows]
+
+
 def save_person_profile(user, display_name, profile, updated_at, group_profile="", continuity=None):
     encoded = json.dumps(continuity, ensure_ascii=False, sort_keys=True) if continuity is not None else None
     revision = json.dumps({
@@ -525,6 +540,24 @@ def count_unanalysed(chat):
             "AND mc.user_id=messages.user_id AND mc.enabled=1 "
             "AND messages.created_at>=mc.updated_at)", (chat,)
         ).fetchone()[0]
+
+
+
+def get_chats_with_pending_analysis(min_count=30, limit=100):
+    """List chats with enough consented, unanalysed messages for a memory pass."""
+    threshold = max(1, int(min_count))
+    bounded_limit = max(1, min(int(limit), 500))
+    with connect() as c:
+        rows = c.execute(
+            "SELECT m.chat_id,MIN(m.id) AS first_pending_id FROM messages m "
+            "WHERE m.analysed=0 AND EXISTS ("
+            "SELECT 1 FROM memory_consents mc WHERE mc.chat_id=m.chat_id "
+            "AND mc.user_id=m.user_id AND mc.enabled=1 "
+            "AND m.created_at>=mc.updated_at) "
+            "GROUP BY m.chat_id HAVING COUNT(*)>=? ORDER BY first_pending_id LIMIT ?",
+            (threshold, bounded_limit),
+        ).fetchall()
+    return [int(row["chat_id"]) for row in rows]
 
 
 def get_chat_stats(chat):

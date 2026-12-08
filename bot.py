@@ -1444,6 +1444,64 @@ async def safe_analyze(chat_id):
             log.exception("analysis failed for chat %s",chat_id)
             return False
 
+
+
+MEMORY_ANALYSIS_RECOVERY_SECONDS = max(
+    60, int(os.getenv("SKAZ_MEMORY_RECOVERY_SECONDS", "300"))
+)
+
+
+async def recover_pending_memory_work():
+    """Schedule one durable backlog item when the cloud route is available and idle."""
+    if not OPENROUTER_ENABLED or free_model_quota.is_blocked():
+        return False
+    group_active = any(not task.done() for task in analysis_tasks.values())
+    person_active = any(not task.done() for task in person_analysis_tasks.values())
+    if group_active or person_active:
+        return False
+
+    pending_chats = get_chats_with_pending_analysis(min_count=ANALYZE_EVERY, limit=1)
+    pending_users = get_users_with_pending_person_analysis(min_count=5, limit=1)
+    if not pending_chats and not pending_users:
+        return False
+
+    # Process one item at a time: background analysis must never flood or contend
+    # with a user-facing reply. Alternate group and personal work when both wait.
+    prefer_person = getattr(recover_pending_memory_work, "_prefer_person", False)
+    if pending_chats and pending_users:
+        if prefer_person:
+            schedule_person_analysis(pending_users[0])
+        else:
+            schedule_analysis(pending_chats[0])
+        recover_pending_memory_work._prefer_person = not prefer_person
+    elif pending_chats:
+        schedule_analysis(pending_chats[0])
+        recover_pending_memory_work._prefer_person = True
+    else:
+        schedule_person_analysis(pending_users[0])
+        recover_pending_memory_work._prefer_person = False
+
+    record_diagnostic("memory_analysis_recovered", stage="pending_backlog", count=1)
+    return True
+
+
+async def memory_analysis_recovery_loop():
+    """Recover pending SQLite-backed analysis after restarts, deferrals, and quota resets."""
+    await asyncio.sleep(30)
+    while True:
+        try:
+            await recover_pending_memory_work()
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            log.exception("Memory analysis recovery scan failed")
+            record_diagnostic(
+                "memory_analysis_recovery_failed",
+                stage="background_worker",
+                exception_type=type(error).__name__,
+            )
+        await asyncio.sleep(MEMORY_ANALYSIS_RECOVERY_SECONDS)
+
 def parse_group_memory(raw, valid_message_ids):
     """Validate model-produced group memory before it reaches SQLite."""
     fence = chr(96) * 3
@@ -2011,6 +2069,7 @@ async def start_background_loops(app):
     app.create_task(private_initiative_loop(app), name="skaz-private-initiative")
     app.create_task(group_initiative_loop(app), name="skaz-group-initiative")
     app.create_task(living_world_loop(app), name="skaz-living-world")
+    app.create_task(memory_analysis_recovery_loop(), name="skaz-memory-recovery")
     panel_data_dir = Path(os.getenv("SKAZ_DATA_DIR", str(Path(__file__).parent)))
     app.create_task(
         owner_panel_loop(app, panel_data_dir, SUPERADMIN_TELEGRAM_ID,
