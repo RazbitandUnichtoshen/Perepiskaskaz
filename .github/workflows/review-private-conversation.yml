@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - "conversations/v2/private_7ad5b2ee07b59a8cadb4e749a21d53c90b7d32eeb8062be78aa49b94814e3da6.jsonl.gz"
+      - "tools/export_private_conversation.py"
+      - ".github/workflows/review-private-conversation.yml"
 
 permissions:
   contents: read
