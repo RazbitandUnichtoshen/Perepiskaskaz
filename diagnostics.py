@@ -178,6 +178,8 @@ def build_conversation_snapshot(records, max_records=100000):
             "role": role or "Собеседник",
             "text": _redact_conversation_text(record.get("text", ""))[:4000],
         }
+        if record.get("source_id") is not None:
+            item["source_id"] = _safe(record.get("source_id"), 48)
         lines.append(json.dumps(item, ensure_ascii=False, separators=(",", ":")))
     return "\n".join(lines) + ("\n" if lines else "")
 
