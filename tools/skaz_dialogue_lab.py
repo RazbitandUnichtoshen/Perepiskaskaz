@@ -140,31 +140,51 @@ class DialogueHarness:
 
     def _creative_life_context(self, query, day_index=None):
         stories = creative_life.load_creative_life_stories()
-        story = next((item for item in stories if item["story_id"] == "neighbor_in_the_rain"), None)
-        if not story:
-            return "", set()
-        next_scene = "first_meeting"
+        folded_query = str(query).casefold()
+        generic_life = folded_query.strip(" ?!.") in {
+            "как дела", "как у тебя дела", "как ты", "чем занимаешься",
+            "что делаешь", "что нового",
+        }
+        story = None
+        scene = None
+        active = False
+        previous_outcomes = []
         if self.creative_events:
             last = self.creative_events[-1]
             if day_index is not None and int(day_index) <= int(last["day_index"]):
                 return "", set()
+            story_id = last["story"]["story_id"]
+            story = next((item for item in stories if item["story_id"] == story_id), None)
             next_scene = last["choice"].get("next_scene_id")
-        if not next_scene:
-            return "", set()
-        scene = next((item for item in story["scenes"] if item["scene_id"] == next_scene), None)
-        folded_query = str(query).casefold()
-        generic_life = folded_query.strip(" ?!.") in {"как дела", "как ты", "чем занимаешься", "что делаешь", "что нового"}
-        if not scene or (generic_life and not self.creative_events) or (not generic_life and not any(word in folded_query for word in ("левен", "табурет", "дожд", "ящик", "мастерск"))):
-            return "", set()
+            if not story or not next_scene:
+                return "", set()
+            scene = next((item for item in story["scenes"] if item["scene_id"] == next_scene), None)
+            active = True
+            previous_outcomes = [
+                str(item.get("summary") or "")
+                for item in self.creative_events
+                if item["story"]["story_id"] == story_id
+            ]
+            if not scene or not generic_life and not any(
+                keyword in folded_query for keyword in scene.get("trigger_keywords", [])
+            ):
+                return "", set()
+        else:
+            for candidate in stories:
+                opening = candidate["scenes"][0]
+                if any(keyword in folded_query for keyword in opening.get("trigger_keywords", [])):
+                    story, scene = candidate, opening
+                    break
+            if not story:
+                return "", set()
         context = (
             "ВОЗМОЖНОЕ ПРОДОЛЖЕНИЕ ТВОЕЙ ЛИЧНОЙ ЖИЗНИ (не книжный канон): "
             f"{story['title']} [{story['story_id']}], сцена {scene['scene_id']}. "
-            "Это возможность, не свершившийся факт. "
+            + ("Статус: уже начатая ветка. " if active else "Статус: авторская возможность, ещё не прожита. ")
             + str(scene.get("prompt") or "")
             + " Варианты: " + "; ".join(choice.get("label", choice["choice_id"]) for choice in scene["choices"])
             + ". Выбери сам, участвовать ли; можешь отказаться или уйти. "
-            + ("Уже прожито: " + " ".join(str(item.get("summary") or "") for item in self.creative_events) + ". "
-               if self.creative_events else "")
+            + ("Уже прожито: " + " ".join(previous_outcomes) + ". " if previous_outcomes else "")
             + "Если сцена реально произошла, добавь служебную метку в конце ответа."
         )
         return context, {(story["story_id"], scene["scene_id"])}
