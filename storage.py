@@ -157,9 +157,6 @@ def init_db():
         # Keep the existing Python search as a fully supported fallback.
         global _MESSAGE_FTS5_AVAILABLE
         try:
-            index_exists = c.execute(
-                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='messages_fts'"
-            ).fetchone() is not None
             c.execute(
                 "CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING "
                 "fts5(message, content='messages', content_rowid='id', tokenize='unicode61')"
@@ -178,8 +175,20 @@ def init_db():
                     INSERT INTO messages_fts(rowid,message) VALUES(new.id,new.message);
                 END;
             """)
-            if not index_exists:
+            c.execute(
+                "CREATE TABLE IF NOT EXISTS message_search_meta("
+                "key TEXT PRIMARY KEY,value TEXT NOT NULL)"
+            )
+            ready = c.execute(
+                "SELECT value FROM message_search_meta WHERE key='fts5_ready'"
+            ).fetchone()
+            if not ready or ready["value"] != "1":
+                # A crash during first-time setup leaves no ready marker, so the
+                # next startup safely rebuilds the external-content index.
                 c.execute("INSERT INTO messages_fts(messages_fts) VALUES('rebuild')")
+                c.execute(
+                    "INSERT OR REPLACE INTO message_search_meta(key,value) VALUES('fts5_ready','1')"
+                )
             _MESSAGE_FTS5_AVAILABLE = True
         except sqlite3.OperationalError:
             _MESSAGE_FTS5_AVAILABLE = False
