@@ -1239,6 +1239,9 @@ def resolve_skaz_life_choice(choice_id, option_key, resolved_at):
     if key not in ("1", "2"):
         return None
     with connect() as c:
+        # Serialize the state transition. Two concurrent callbacks must not both
+        # observe a pending choice and attempt to apply different consequences.
+        c.execute("BEGIN IMMEDIATE")
         row = c.execute(
             "SELECT id,day_index,prompt,options_json,status,selected_key,consequence,focus_project,created_at,resolved_at "
             "FROM skaz_life_choices WHERE id=? AND status='pending'", (int(choice_id),)
