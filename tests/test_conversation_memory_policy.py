@@ -16,6 +16,7 @@ def test_explicit_health_context_is_valid_private_important_context():
                 {
                     "text": "Человек сам рассказал о лечении тревожного расстройства и о том, какая поддержка ему помогает.",
                     "status": "confirmed",
+                    "source_kind": "direct_user",
                     "evidence_ids": ["db:101"],
                 }
             ]

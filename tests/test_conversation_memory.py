@@ -135,6 +135,8 @@ def test_memory_provenance_separates_facts_promises_corrections_and_guesses():
         "important_context": [
             {"text": "Человек предпочитает спокойный разговор", "status": "confirmed",
              "source_kind": "direct_user", "evidence_ids": ["db:10"]},
+        ],
+        "preferences": [
             {"text": "Возможно, человеку нравится сарказм", "status": "confirmed",
              "source_kind": "inference", "evidence_ids": ["db:11"]},
         ],
@@ -153,7 +155,7 @@ def test_memory_provenance_separates_facts_promises_corrections_and_guesses():
     }, {"db:10", "db:11", "db:13", "db:14", "db:15", "reply:12"})
 
     assert parsed["important_context"][0]["status"] == "confirmed"
-    assert parsed["important_context"][1]["status"] == "tentative"
+    assert parsed["preferences"][0]["status"] == "tentative"
     assert parsed["commitments"][0]["source_kind"] == "skaz_reply"
     assert parsed["commitments"][1]["source_kind"] == "direct_user"
     assert len(parsed["corrections"]) == 1

@@ -100,7 +100,7 @@ def parse_continuity(value, valid_evidence_ids):
                 continue
             if category == "important_context" and source_kind not in {"direct_user", "legacy_unclassified"}:
                 continue
-            if category == "preferences" and source_kind not in {"direct_user", "explicit_correction", "legacy_unclassified"}:
+            if category == "preferences" and source_kind not in {"direct_user", "explicit_correction", "inference", "legacy_unclassified"}:
                 continue
             if category == "unresolved_questions" and source_kind not in {"direct_user", "legacy_unclassified"}:
                 continue
