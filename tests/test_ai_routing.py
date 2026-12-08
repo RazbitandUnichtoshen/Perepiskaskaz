@@ -539,3 +539,31 @@ def test_local_model_mixed_script_output_is_rejected_without_logging_text(monkey
     assert events[0][0] == "local_model_output_rejected"
     assert events[0][1]["reason"] == "unexpected_script"
     assert "response" not in events[0][1]
+
+
+
+def test_local_model_system_prompt_preserves_persona_and_voice_after_long_lore():
+    from bot import build_local_model_system_prompt
+
+    system = (
+        "LORE_PREFIX " * 400
+        + "ОТДЕЛЬНАЯ ПЕРСОНА И ЛИЧНАЯ ЛЕТОПИСЬ TELEGRAM-СКАЗА:"
+        + "PERSONA_SECTION: Сказ — отдельный персонаж, не Китан."
+        + "РУКОВОДСТВО ПО ЖИВОЙ РЕЧИ И ПОСТРОЕНИЮ ФРАЗ:"
+        + "VOICE_RULES: естественный русский, без повторов и шаблонных вступлений."
+    )
+    compact = build_local_model_system_prompt(system)
+
+    assert "PERSONA_SECTION" in compact
+    assert "VOICE_RULES" in compact
+    assert "Ты не Китан" in compact
+    assert len(compact) <= 4000
+
+
+def test_local_model_system_prompt_supports_custom_system_text():
+    from bot import build_local_model_system_prompt
+
+    compact = build_local_model_system_prompt("CUSTOM_VOICE_RULES")
+
+    assert "CUSTOM_VOICE_RULES" in compact
+    assert "Ты — Telegram-Сказ" in compact
