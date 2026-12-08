@@ -6,6 +6,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 BASE=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1]))
+sys.path.insert(0,str(BASE))
 DATA=Path(os.getenv("LOCALAPPDATA",Path.home()))/"Skaz"
 DATA.mkdir(parents=True,exist_ok=True)
 os.environ["SKAZ_DATA_DIR"]=str(DATA)
@@ -128,12 +129,14 @@ class App(tk.Tk):
         text=self.entry.get("1.0","end").strip()
         if not text:return
         self.entry.delete("1.0","end"); self.append("Ты",text,"user"); self.messages.append({"role":"user","content":text}); save("user",text)
-        self.busy=True; self.status.configure(text="● думаю…",fg=GOLD); threading.Thread(target=self.worker,args=(text,),daemon=True).start()
-    def worker(self,text):
+        self.busy=True; self.status.configure(text="● думаю…",fg=GOLD)
+        cloud_enabled=self.cloud.get(); model=self.model.get().strip(); api_key=self.key
+        threading.Thread(target=self.worker,args=(text,cloud_enabled,model,api_key),daemon=True).start()
+    def worker(self,text,cloud_enabled,model,api_key):
         try:
             ctx="\n".join(("Собеседник: " if m["role"]=="user" else "Сказ: ")+m["content"] for m in self.messages[-13:-1])
             answer=offline_respond(text,context=ctx) if offline_respond else None
-            if answer is None and self.cloud.get() and self.key: answer=ask_cloud(self.messages,self.model.get().strip(),self.key,lore(text))
+            if answer is None and cloud_enabled and api_key: answer=ask_cloud(self.messages,model,api_key,lore(text))
             if answer is None: answer="Я пока не могу уверенно ответить без языковой модели. Включи OpenRouter или задай вопрос проще — моё автономное ядро не всезнающее."
             self.bus.put(("answer",answer))
         except Exception as e:self.bus.put(("error",f"Не удалось получить ответ: {type(e).__name__}: {e}"))
