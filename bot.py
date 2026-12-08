@@ -1618,6 +1618,11 @@ def _person_analysis_finished(user_id, completed):
         person_analysis_tasks.pop(user_id, None)
     try:
         succeeded = completed.result()
+        if succeeded:
+            record_diagnostic("person_memory_updated", stage="structured_continuity")
+            # Refresh the private audit archive after the memory revision commits.
+            if has_memory_consent(user_id, user_id):
+                schedule_chat_archive_sync(user_id, user_id)
         if succeeded and count_person_unanalysed(user_id) >= 5:
             schedule_person_analysis(user_id)
     except asyncio.CancelledError:
