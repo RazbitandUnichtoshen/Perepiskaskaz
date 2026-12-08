@@ -990,6 +990,8 @@ async def owner_only_commands(update, context):
                 await quiet_cmd(update, context)
             elif command == "/wake":
                 await wake_cmd(update, context)
+            elif command == "/privacy":
+                await privacy_cmd(update, context)
         raise ApplicationHandlerStop
 
 
@@ -1011,7 +1013,14 @@ async def start(update,context):
         schedule_chat_archive_sync(update.effective_chat.id, user.id)
  
 async def privacy_cmd(update, context):
-    await update.effective_message.reply_text("Я автоматически запоминаю ход наших разговоров в личных чатах и группах, где нахожусь. По Telegram ID узнаю собеседников между личкой и общими беседами, но не смешиваю чужие личные истории: в группе использую только уместный общий контекст. Сказ сохраняет переписку и собственные ответы в закрытом архиве проекта. Секреты вроде паролей, ключей и кодов не сохраняются.")
+    await update.effective_message.reply_text(
+        "Я автоматически запоминаю новые сообщения в личных чатах и группах, где нахожусь. "
+        "По Telegram ID узнаю собеседников между личкой и общими беседами, но в группе "
+        "использую только уместный общий контекст и не раскрываю чужие личные разговоры. "
+        "Переписка и мои ответы сохраняются в закрытом архиве проекта; отдельные необходимые "
+        "фрагменты могут передаваться внешней ИИ-службе OpenRouter для ответов и анализа. "
+        "Не отправляй сюда пароли, ключи, коды и другие секреты: обычные сообщения сохраняются."
+    )
 
 
 async def quiet_cmd(update, context):
