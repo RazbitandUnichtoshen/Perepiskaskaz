@@ -1,0 +1,140 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import creative_context
+import creative_life
+import storage
+
+
+def setup_db(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "creative-life.db")
+    storage.init_db()
+
+
+def test_authored_neighbor_story_is_discovered_from_creative_folder():
+    stories = creative_life.load_creative_life_stories()
+    story = next(item for item in stories if item["story_id"] == "neighbor_in_the_rain")
+    assert [scene["scene_id"] for scene in story["scenes"]] == [
+        "first_meeting", "second_meeting", "third_meeting"
+    ]
+    assert len(story["scenes"][0]["choices"]) >= 4
+
+
+def test_new_markdown_story_is_seen_without_module_restart(tmp_path, monkeypatch):
+    monkeypatch.setattr(creative_context, "CREATIVE_DIR", tmp_path)
+    assert creative_context.refresh_creative_docs() == []
+    (tmp_path / "new_story.md").write_text(
+        "# Новая история\n\nЛевен и Сказ встретились под навесом.",
+        encoding="utf-8",
+    )
+    result = creative_context.relevant_creative("Левен встретились под навесом")
+    assert "new_story.md" in result
+
+
+def test_life_context_offers_matching_scene_as_unlived_opportunity(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    context, offered = creative_life.build_creative_life_context(
+        "Хочу поговорить о Левене и табурете"
+    )
+    assert offered == {"neighbor_in_the_rain"}
+    assert "ещё не прожита" in context
+    assert "Пошутить о табурете" in context
+    assert "не книжный канон" in context
+
+
+def test_generic_daily_question_can_surface_active_branch_only(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    story = creative_life.load_creative_life_stories()[0]
+    scene = story["scenes"][0]
+    choice = scene["choices"][0]
+    creative_life.record_creative_life_event(
+        {"story": story, "scene": scene, "choice": choice, "summary": choice["outcome"]},
+        10, "2026-12-09T00:00:00+00:00",
+    )
+    context, offered = creative_life.build_creative_life_context("Как у тебя дела?")
+    assert offered == {"neighbor_in_the_rain"}
+    assert "second_meeting" in context
+    assert "уже начатая ветка" in context
+
+
+def test_event_marker_is_removed_and_only_offered_valid_choice_is_accepted():
+    marker = (
+        '[[SKAZ_LIFE_EVENT {"story_id":"neighbor_in_the_rain",'
+        '"scene_id":"first_meeting","choice_id":"joke_about_stool"}]]'
+    )
+    answer, event = creative_life.extract_creative_life_event(
+        "Пошутил о табурете.\n" + marker, {"neighbor_in_the_rain"}
+    )
+    assert answer == "Пошутил о табурете."
+    assert event["choice"]["choice_id"] == "joke_about_stool"
+
+    answer, event = creative_life.extract_creative_life_event(
+        "Обычный ответ. " + marker, set()
+    )
+    assert answer == "Обычный ответ."
+    assert event is None
+
+
+def test_invalid_scene_or_choice_never_becomes_a_lived_event():
+    marker = (
+        '[[SKAZ_LIFE_EVENT {"story_id":"neighbor_in_the_rain",'
+        '"scene_id":"invented_scene","choice_id":"invented_choice"}]]'
+    )
+    answer, event = creative_life.extract_creative_life_event(
+        "Я встретил кого-то. " + marker, {"neighbor_in_the_rain"}
+    )
+    assert answer == "Я встретил кого-то."
+    assert event is None
+
+
+def test_lived_choice_updates_state_relationship_and_ledger_once(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    story = next(
+        item for item in creative_life.load_creative_life_stories()
+        if item["story_id"] == "neighbor_in_the_rain"
+    )
+    scene = story["scenes"][0]
+    choice = next(item for item in scene["choices"] if item["choice_id"] == "offer_help")
+    event = {"story": story, "scene": scene, "choice": choice, "summary": choice["outcome"]}
+
+    first = creative_life.record_creative_life_event(
+        event, 12, "2026-12-09T00:00:00+00:00"
+    )
+    second = creative_life.record_creative_life_event(
+        event, 12, "2026-12-09T00:01:00+00:00"
+    )
+
+    assert first["created"] is True
+    assert second["created"] is False
+    states = storage.get_skaz_creative_story_states()
+    assert states[0]["status"] == "active"
+    assert states[0]["next_scene_id"] == "second_meeting"
+    events = creative_life.creative_life_history("neighbor_in_the_rain")
+    assert len(events) == 1
+    assert events[0]["choice_id"] == "offer_help"
+
+    relations = storage.get_skaz_npc_relationships()
+    leven = next(item for item in relations if item["npc_id"] == "leven")
+    assert leven["encounters"] == 1
+    ledger = storage.get_skaz_life_ledger(day_index=12, limit=10)
+    entries = [entry for row in ledger for entry in row["entries"]]
+    assert sum(entry["kind"] == "creative_story" for entry in entries) == 1
+
+
+def test_completed_story_is_not_offered_again(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    story = next(
+        item for item in creative_life.load_creative_life_stories()
+        if item["story_id"] == "neighbor_in_the_rain"
+    )
+    scene = story["scenes"][2]
+    choice = scene["choices"][0]
+    creative_life.record_creative_life_event(
+        {"story": story, "scene": scene, "choice": choice, "summary": choice["outcome"]},
+        20, "2026-12-09T00:00:00+00:00",
+    )
+    context, offered = creative_life.build_creative_life_context("Левен, записка Тарну")
+    assert context == ""
+    assert offered == set()
