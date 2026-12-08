@@ -95,7 +95,7 @@ class DiagnosticLogTests(unittest.TestCase):
              "source_id": 321, "text": "Вернёмся к настройке памяти позже."},
             {"role": "memory", "speaker": "СТРУКТУРИРОВАННАЯ ПАМЯТЬ",
              "time": "2026-12-08T10:05:00Z",
-             "text": "{\\"open_threads\\":[{\\"text\\":\\"Настройка памяти\\",\\"evidence_ids\\":[\\"db:321\\"]}]}"},
+             "text": json.dumps({"open_threads": [{"text": "Настройка памяти", "evidence_ids": ["db:321"]}]})},
         ])
         self.assertIn('"source_id":"321"', snapshot)
         self.assertIn('"role":"СТРУКТУРИРОВАННАЯ ПАМЯТЬ"', snapshot)
