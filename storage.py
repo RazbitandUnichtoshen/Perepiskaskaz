@@ -860,6 +860,7 @@ def get_skaz_life_ledger(day_index=None, limit=12):
     query += " ORDER BY day_index DESC LIMIT ?"
     args.append(max(1, min(int(limit), 60)))
     with connect() as c:
+        _ensure_skaz_creative_story_tables(c)
         rows = c.execute(query, args).fetchall()
     return [
         {"day_index": row["day_index"], "entries": json.loads(row["entries_json"]),
@@ -868,9 +869,36 @@ def get_skaz_life_ledger(day_index=None, limit=12):
     ]
 
 
+def _ensure_skaz_creative_story_tables(connection):
+    """Create the small creative-life schema lazily for tests and rolling upgrades."""
+    connection.executescript("""
+        CREATE TABLE IF NOT EXISTS skaz_creative_story_state(
+            story_id TEXT PRIMARY KEY,
+            status TEXT NOT NULL DEFAULT 'available' CHECK(status IN ('available','active','completed')),
+            next_scene_id TEXT,
+            last_day INTEGER,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS skaz_creative_story_events(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            story_id TEXT NOT NULL,
+            scene_id TEXT NOT NULL,
+            choice_id TEXT NOT NULL,
+            summary TEXT NOT NULL,
+            next_scene_id TEXT,
+            day_index INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE(story_id,scene_id,day_index)
+        );
+        CREATE INDEX IF NOT EXISTS idx_skaz_creative_events_day
+        ON skaz_creative_story_events(day_index,id);
+    """)
+
+
 def get_skaz_creative_story_states():
     """Return durable progress for authored creative-life stories."""
     with connect() as c:
+        _ensure_skaz_creative_story_tables(c)
         rows = c.execute(
             "SELECT story_id,status,next_scene_id,last_day,updated_at "
             "FROM skaz_creative_story_state ORDER BY story_id"
@@ -906,6 +934,7 @@ def record_skaz_creative_story_event(story_id, scene_id, choice_id, summary,
         return None
     next_scene = str(next_scene_id)[:100] if next_scene_id else None
     with connect() as c:
+        _ensure_skaz_creative_story_tables(c)
         c.execute("BEGIN IMMEDIATE")
         cursor = c.execute(
             "INSERT OR IGNORE INTO skaz_creative_story_events"
