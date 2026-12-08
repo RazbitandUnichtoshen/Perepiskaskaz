@@ -66,6 +66,14 @@ def advance_npc_goals(day_index, adventure=None, encounter=None, created_at=None
     day = int(day_index)
     quiet = (adventure or {}).get("kind") in ("quiet", "rest")
     relationships = {row["npc_id"]: row for row in get_skaz_npc_relationships()}
+    encounter_rows = encounter if isinstance(encounter, (list, tuple)) else [encounter]
+    encountered_ids = {
+        str(item.get("npc_id"))
+        for item in encounter_rows
+        if isinstance(item, dict)
+        and item.get("npc_id")
+        and item.get("status") in (None, "met")
+    }
     with connect() as db:
         for npc_id, (name, title, steps) in GOALS.items():
             relation = relationships.get(npc_id)
@@ -98,7 +106,7 @@ def advance_npc_goals(day_index, adventure=None, encounter=None, created_at=None
                     )
             # A meeting is a plausible source. Reveal earlier accumulated changes
             # only when Skaz actually encounters this resident on this day.
-            if encounter and encounter.get("npc_id") == npc_id:
+            if npc_id in encountered_ids:
                 db.execute(
                     "UPDATE skaz_npc_goals SET known=1 WHERE npc_id=?", (npc_id,)
                 )
