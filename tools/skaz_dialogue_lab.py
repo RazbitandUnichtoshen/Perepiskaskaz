@@ -163,7 +163,9 @@ class DialogueHarness:
             + str(scene.get("prompt") or "")
             + " Варианты: " + "; ".join(choice.get("label", choice["choice_id"]) for choice in scene["choices"])
             + ". Выбери сам, участвовать ли; можешь отказаться или уйти. "
-            "Если сцена реально произошла, добавь служебную метку в конце ответа."
+            + ("Уже прожито: " + " ".join(str(item.get("summary") or "") for item in self.creative_events) + ". "
+               if self.creative_events else "")
+            + "Если сцена реально произошла, добавь служебную метку в конце ответа."
         )
         return context, {(story["story_id"], scene["scene_id"])}
 
