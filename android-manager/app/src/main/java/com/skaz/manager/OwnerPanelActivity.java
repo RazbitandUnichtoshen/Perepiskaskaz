@@ -1,0 +1,415 @@
+package com.skaz.manager;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
+import android.widget.Spinner;
+import android.widget.TextView;
+import android.content.res.ColorStateList;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.UUID;
+
+/** Owner-only local control surface. Requests are processed by the Python bot process. */
+public class OwnerPanelActivity extends Activity {
+    private static final String OWNER_TELEGRAM_ID = "270083159";
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final ArrayList<Recipient> recipientItems = new ArrayList<>();
+    private Spinner recipientSpinner;
+    private ArrayAdapter<Recipient> recipientAdapter;
+    private RadioGroup actionGroup;
+    private EditText intentionField;
+    private TextView statusView;
+    private TextView previewView;
+    private TextView historyView;
+    private Button draftButton;
+    private Button approveButton;
+    private Button cancelButton;
+    private String currentDraftId = "";
+    private String renderedDraftId = "";
+    private final Runnable refresh = new Runnable() {
+        @Override public void run() {
+            readState();
+            handler.postDelayed(this, 1500);
+        }
+    };
+
+    private static final class Recipient {
+        final long chatId;
+        final String name;
+        Recipient(long chatId, String name) { this.chatId = chatId; this.name = name; }
+        @Override public String toString() { return name; }
+    }
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(0xFF11151B);
+        getWindow().setNavigationBarColor(0xFF11151B);
+        buildUi();
+        readState();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        handler.removeCallbacks(refresh);
+        handler.post(refresh);
+    }
+
+    @Override protected void onPause() {
+        handler.removeCallbacks(refresh);
+        super.onPause();
+    }
+
+    private void buildUi() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(18), dp(18), dp(18), dp(22));
+        root.setBackgroundColor(0xFF11151B);
+
+        TextView title = new TextView(this);
+        title.setText("ПАНЕЛЬ ВЛАДЕЛЬЦА");
+        title.setTextColor(0xFFF0E6D2);
+        title.setTextSize(23);
+        title.setLetterSpacing(0.06f);
+        root.addView(title, matchWrap());
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Поручение остаётся твоим. Слова подбирает Сказ.");
+        subtitle.setTextColor(0xFF9BA7B4);
+        subtitle.setTextSize(13);
+        subtitle.setPadding(0, dp(5), 0, dp(14));
+        root.addView(subtitle, matchWrap());
+
+        statusView = text("Связываюсь с ядром Сказа…", 0xFFFFD78A, 13);
+        statusView.setPadding(dp(13), dp(12), dp(13), dp(12));
+        statusView.setBackgroundColor(0xFF202833);
+        root.addView(statusView, matchWrap());
+
+        section(root, "КОМУ ОБРАТИТЬСЯ");
+        recipientSpinner = new Spinner(this);
+        recipientAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, recipientItems);
+        recipientAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        recipientSpinner.setAdapter(recipientAdapter);
+        root.addView(recipientSpinner, matchWrap());
+
+        section(root, "ЧТО НУЖНО СКАЗУ");
+        actionGroup = new RadioGroup(this);
+        actionGroup.setOrientation(RadioGroup.VERTICAL);
+        addRadio("Пусть Сказ сам напишет", "message", true);
+        addRadio("Передать мою мысль для ответа", "reply", false);
+        addRadio("Приглашение или сюжетное событие", "event", false);
+        root.addView(actionGroup, matchWrap());
+
+        section(root, "ТВОЁ НАМЕРЕНИЕ");
+        intentionField = new EditText(this);
+        intentionField.setTextColor(0xFFF0E6D2);
+        intentionField.setHintTextColor(0xFF8995A3);
+        intentionField.setHint("Опиши смысл, а не готовую реплику. Сказ сам подберёт слова…");
+        intentionField.setTextSize(14);
+        intentionField.setGravity(Gravity.TOP | Gravity.START);
+        intentionField.setMinLines(3);
+        intentionField.setMaxLines(6);
+        intentionField.setPadding(dp(12), dp(10), dp(12), dp(10));
+        intentionField.setBackgroundTintList(ColorStateList.valueOf(0xFF8995A3));
+        root.addView(intentionField, matchWrap());
+
+        draftButton = button("СОСТАВИТЬ ЧЕРНОВИК", v -> requestDraft());
+        root.addView(draftButton, buttonParams());
+
+        section(root, "ЧЕРНОВИК ОТ СКАЗА");
+        previewView = text("Здесь появится текст. Ничего не отправится без твоего подтверждения.", 0xFFE0E5EA, 14);
+        previewView.setPadding(dp(13), dp(13), dp(13), dp(13));
+        previewView.setBackgroundColor(0xFF1A2029);
+        previewView.setTextIsSelectable(true);
+        root.addView(previewView, matchWrap());
+
+        approveButton = button("ПОДТВЕРДИТЬ И ОТПРАВИТЬ", v -> approveDraft());
+        approveButton.setEnabled(false);
+        root.addView(approveButton, buttonParams());
+
+        cancelButton = button("ОТМЕНИТЬ ЧЕРНОВИК", v -> cancelDraft());
+        cancelButton.setEnabled(false);
+        root.addView(cancelButton, buttonParams());
+
+        section(root, "ПОСЛЕДНИЕ ДЕЙСТВИЯ");
+        historyView = text("История появится после первого действия.", 0xFF9BA7B4, 12);
+        historyView.setPadding(dp(12), dp(10), dp(12), dp(10));
+        historyView.setBackgroundColor(0xFF1A2029);
+        root.addView(historyView, matchWrap());
+
+        TextView note = text(
+                "Список содержит только личные чаты, которые уже открыты собеседником и в которых разрешены инициативные сообщения. Группы и закрытые личные чаты недоступны. Каждая отправка требует отдельного подтверждения.",
+                0xFF8995A3, 11);
+        note.setPadding(0, dp(14), 0, 0);
+        root.addView(note, matchWrap());
+
+        Button back = button("НАЗАД К ОСНОВНОМУ ПУЛЬТУ", v -> finish());
+        root.addView(back, buttonParams());
+
+        ScrollView page = new ScrollView(this);
+        page.setFillViewport(true);
+        page.addView(root);
+        setContentView(page);
+    }
+
+    private void addRadio(String label, String value, boolean checked) {
+        RadioButton radio = new RadioButton(this);
+        radio.setText(label);
+        radio.setTag(value);
+        radio.setTextColor(0xFFD3D9E0);
+        radio.setTextSize(13);
+        radio.setChecked(checked);
+        actionGroup.addView(radio, matchWrap());
+    }
+
+    private String selectedActionType() {
+        int selected = actionGroup.getCheckedRadioButtonId();
+        View view = actionGroup.findViewById(selected);
+        if (view instanceof RadioButton && view.getTag() != null) return String.valueOf(view.getTag());
+        return "message";
+    }
+
+    private void requestDraft() {
+        if (recipientItems.isEmpty() || recipientSpinner.getSelectedItemPosition() < 0) {
+            statusView.setText("Пока нет доступных личных собеседников. Проверь, что Сказ запущен и нужный человек уже нажал Start.");
+            return;
+        }
+        String intention = intentionField.getText().toString().trim();
+        if (intention.isEmpty()) {
+            statusView.setText("Сначала напиши, что именно ты хочешь поручить Сказу.");
+            return;
+        }
+        Recipient recipient = recipientItems.get(recipientSpinner.getSelectedItemPosition());
+        JSONObject request = new JSONObject();
+        try {
+            request.put("type", "draft");
+            request.put("owner_id", OWNER_TELEGRAM_ID);
+            request.put("action_id", UUID.randomUUID().toString());
+            request.put("target_chat_id", recipient.chatId);
+            request.put("action_type", selectedActionType());
+            request.put("intention", intention);
+            enqueue(request);
+            currentDraftId = "";
+            renderedDraftId = "";
+            approveButton.setEnabled(false);
+            cancelButton.setEnabled(false);
+            previewView.setText("Сказ обдумывает поручение и подбирает слова…");
+            statusView.setText("Запрос передан Сказу. Жду черновик.");
+            draftButton.setEnabled(false);
+            handler.postDelayed(() -> draftButton.setEnabled(true), 5000);
+        } catch (Exception error) {
+            statusView.setText("Не удалось передать поручение: " + error.getClass().getSimpleName());
+        }
+    }
+
+    private void approveDraft() {
+        if (currentDraftId.isEmpty()) return;
+        JSONObject request = new JSONObject();
+        try {
+            request.put("type", "approve");
+            request.put("owner_id", OWNER_TELEGRAM_ID);
+            request.put("action_id", currentDraftId);
+            enqueue(request);
+            approveButton.setEnabled(false);
+            cancelButton.setEnabled(false);
+            statusView.setText("Подтверждение принято. Сказ отправляет сообщение…");
+        } catch (Exception error) {
+            statusView.setText("Не удалось подтвердить отправку.");
+        }
+    }
+
+    private void cancelDraft() {
+        if (currentDraftId.isEmpty()) return;
+        JSONObject request = new JSONObject();
+        try {
+            request.put("type", "cancel");
+            request.put("owner_id", OWNER_TELEGRAM_ID);
+            request.put("action_id", currentDraftId);
+            enqueue(request);
+            approveButton.setEnabled(false);
+            cancelButton.setEnabled(false);
+            statusView.setText("Отмена передана Сказу.");
+        } catch (Exception error) {
+            statusView.setText("Не удалось отменить черновик.");
+        }
+    }
+
+    private void enqueue(JSONObject request) throws Exception {
+        File root = new File(getFilesDir(), "skaz/owner_panel/inbox");
+        if (!root.exists() && !root.mkdirs()) throw new IllegalStateException("Не удалось создать очередь");
+        String id = UUID.randomUUID().toString();
+        File temporary = new File(root, id + ".tmp");
+        File destination = new File(root, id + ".json");
+        try (FileOutputStream output = new FileOutputStream(temporary)) {
+            output.write(request.toString().getBytes(StandardCharsets.UTF_8));
+            output.getFD().sync();
+        }
+        if (!temporary.renameTo(destination)) {
+            temporary.delete();
+            throw new IllegalStateException("Не удалось передать запрос ядру");
+        }
+    }
+
+    private void readState() {
+        File state = new File(getFilesDir(), "skaz/owner_panel/state.json");
+        if (!state.isFile()) {
+            statusView.setText("Панель ждёт запущенное ядро Сказа. Вернись на главный экран и запусти его.");
+            return;
+        }
+        try {
+            String raw = new String(java.nio.file.Files.readAllBytes(state.toPath()), StandardCharsets.UTF_8);
+            JSONObject data = new JSONObject(raw);
+            JSONArray recipients = data.optJSONArray("recipients");
+            updateRecipients(recipients == null ? new JSONArray() : recipients);
+            JSONArray actions = data.optJSONArray("actions");
+            updateActions(actions == null ? new JSONArray() : actions);
+            JSONObject result = data.optJSONObject("last_result");
+            String message = result == null ? "" : result.optString("message", "");
+            if (!message.isEmpty()) statusView.setText(message);
+            else statusView.setText("Связь с ядром есть. Доступных личных собеседников: " + recipientItems.size() + ".");
+        } catch (Exception error) {
+            statusView.setText("Не удалось прочитать состояние панели. Ядро ещё запускается.");
+        }
+    }
+
+    private void updateRecipients(JSONArray source) throws Exception {
+        long selectedId = recipientSpinner.getSelectedItem() instanceof Recipient
+                ? ((Recipient) recipientSpinner.getSelectedItem()).chatId : -1;
+        ArrayList<Recipient> fresh = new ArrayList<>();
+        for (int i = 0; i < source.length(); i++) {
+            JSONObject item = source.optJSONObject(i);
+            if (item == null || !item.optBoolean("private_chat_open", false)) continue;
+            long id = item.optLong("chat_id", -1);
+            String name = item.optString("name", "Собеседник");
+            if (id > 0) fresh.add(new Recipient(id, name));
+        }
+        boolean changed = fresh.size() != recipientItems.size();
+        if (!changed) {
+            for (int i = 0; i < fresh.size(); i++) {
+                if (fresh.get(i).chatId != recipientItems.get(i).chatId
+                        || !fresh.get(i).name.equals(recipientItems.get(i).name)) { changed = true; break; }
+            }
+        }
+        if (!changed) return;
+        recipientItems.clear();
+        recipientItems.addAll(fresh);
+        recipientAdapter.notifyDataSetChanged();
+        for (int i = 0; i < recipientItems.size(); i++) {
+            if (recipientItems.get(i).chatId == selectedId) {
+                recipientSpinner.setSelection(i);
+                break;
+            }
+        }
+        draftButton.setEnabled(!recipientItems.isEmpty());
+    }
+
+    private void updateActions(JSONArray actions) {
+        StringBuilder history = new StringBuilder();
+        String readyId = "";
+        String readyText = "";
+        for (int i = 0; i < actions.length(); i++) {
+            JSONObject item = actions.optJSONObject(i);
+            if (item == null) continue;
+            String id = item.optString("action_id", "");
+            String status = item.optString("status", "");
+            if (readyId.isEmpty() && "draft_ready".equals(status)) {
+                readyId = id;
+                readyText = item.optString("draft_text", "");
+            }
+            history.append(statusLabel(status)).append(" · ")
+                    .append(item.optString("created_at", "")).append("\n");
+        }
+        if (!history.toString().isEmpty()) historyView.setText(history.toString());
+        if (!readyId.isEmpty()) {
+            currentDraftId = readyId;
+            if (!readyId.equals(renderedDraftId)) {
+                previewView.setText(readyText);
+                renderedDraftId = readyId;
+            }
+            approveButton.setEnabled(true);
+            cancelButton.setEnabled(true);
+        } else if (currentDraftId.isEmpty() || !hasReadyDraft(actions, currentDraftId)) {
+            if (!currentDraftId.isEmpty()) {
+                currentDraftId = "";
+                renderedDraftId = "";
+                previewView.setText("Черновик обработан. Здесь появится следующий.");
+            }
+            approveButton.setEnabled(false);
+            cancelButton.setEnabled(false);
+        }
+    }
+
+    private boolean hasReadyDraft(JSONArray actions, String id) {
+        for (int i = 0; i < actions.length(); i++) {
+            JSONObject item = actions.optJSONObject(i);
+            if (item != null && id.equals(item.optString("action_id"))
+                    && "draft_ready".equals(item.optString("status"))) return true;
+        }
+        return false;
+    }
+
+    private String statusLabel(String status) {
+        switch (status) {
+            case "generating": return "Черновик готовится";
+            case "draft_ready": return "Ожидает подтверждения";
+            case "sending": return "Отправляется";
+            case "sent": return "Отправлено";
+            case "cancelled": return "Отменено";
+            case "failed": return "Ошибка";
+            default: return status;
+        }
+    }
+
+    private void section(LinearLayout root, String value) {
+        TextView label = text(value, 0xFFD8C7A1, 12);
+        label.setPadding(0, dp(17), 0, dp(6));
+        root.addView(label, matchWrap());
+    }
+
+    private TextView text(String value, int color, int size) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextColor(color);
+        view.setTextSize(size);
+        return view;
+    }
+
+    private Button button(String label, View.OnClickListener listener) {
+        Button view = new Button(this);
+        view.setText(label);
+        view.setTextSize(12);
+        view.setTextColor(0xFFF0E6D2);
+        view.setAllCaps(false);
+        view.setBackgroundTintList(ColorStateList.valueOf(0xFF344354));
+        view.setOnClickListener(listener);
+        return view;
+    }
+
+    private LinearLayout.LayoutParams buttonParams() {
+        LinearLayout.LayoutParams params = matchWrap();
+        params.topMargin = dp(7);
+        return params;
+    }
+
+    private LinearLayout.LayoutParams matchWrap() {
+        return new LinearLayout.LayoutParams(-1, -2);
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+}
