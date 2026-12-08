@@ -1,6 +1,8 @@
 package com.skaz.manager;
 
 import android.app.Activity;
+import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -24,6 +26,9 @@ import java.io.FileInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Locale;
+import java.text.SimpleDateFormat;
 import java.util.UUID;
 
 /** Owner-only local control surface. Requests are processed by the Python bot process. */
@@ -134,14 +139,16 @@ public class OwnerPanelActivity extends Activity {
         root.addView(intentionField, matchWrap());
 
         section(root, "ДАТА И МЕСТО СОБЫТИЯ (ТОЛЬКО ДЛЯ СЮЖЕТНОГО СОБЫТИЯ)");
-        eventAtField = editField("2026-12-10T18:30:00+02:00");
+        eventAtField = editField("Дата и время события в часовом поясе телефона");
         root.addView(eventAtField, matchWrap());
+        root.addView(button("ВЫБРАТЬ ДАТУ И ВРЕМЯ СОБЫТИЯ", v -> pickDateTime(eventAtField)), buttonParams());
         eventLocationField = editField("Например: таверна «Пинта», Кагалот");
         root.addView(eventLocationField, matchWrap());
 
         section(root, "ОТЛОЖЕННАЯ ОТПРАВКА (НЕОБЯЗАТЕЛЬНО)");
-        deliverAtField = editField("Оставь пустым для немедленной отправки; иначе ISO 8601 с часовым поясом");
+        deliverAtField = editField("Оставь пустым для немедленной отправки");
         root.addView(deliverAtField, matchWrap());
+        root.addView(button("ВЫБРАТЬ ВРЕМЯ ОТПРАВКИ", v -> pickDateTime(deliverAtField)), buttonParams());
 
         draftButton = button("СОСТАВИТЬ ЧЕРНОВИК", v -> requestDraft());
         draftButton.setEnabled(false);
@@ -444,6 +451,30 @@ public class OwnerPanelActivity extends Activity {
         TextView label = text(value, 0xFFD8C7A1, 12);
         label.setPadding(0, dp(17), 0, dp(6));
         root.addView(label, matchWrap());
+    }
+
+    private void pickDateTime(EditText field) {
+        Calendar selected = Calendar.getInstance();
+        selected.add(Calendar.DAY_OF_YEAR, 1);
+        selected.set(Calendar.HOUR_OF_DAY, 18);
+        selected.set(Calendar.MINUTE, 0);
+        selected.set(Calendar.SECOND, 0);
+        selected.set(Calendar.MILLISECOND, 0);
+        DatePickerDialog dateDialog = new DatePickerDialog(this, (picker, year, month, day) -> {
+            selected.set(Calendar.YEAR, year);
+            selected.set(Calendar.MONTH, month);
+            selected.set(Calendar.DAY_OF_MONTH, day);
+            TimePickerDialog timeDialog = new TimePickerDialog(this, (timePicker, hour, minute) -> {
+                selected.set(Calendar.HOUR_OF_DAY, hour);
+                selected.set(Calendar.MINUTE, minute);
+                selected.set(Calendar.SECOND, 0);
+                SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US);
+                field.setText(format.format(selected.getTime()));
+            }, selected.get(Calendar.HOUR_OF_DAY), selected.get(Calendar.MINUTE), true);
+            timeDialog.show();
+        }, selected.get(Calendar.YEAR), selected.get(Calendar.MONTH), selected.get(Calendar.DAY_OF_MONTH));
+        dateDialog.getDatePicker().setMinDate(System.currentTimeMillis() + 120000L);
+        dateDialog.show();
     }
 
     private EditText editField(String hint) {
