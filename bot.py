@@ -16,7 +16,8 @@ from interworld_research import (format_interworld_context, format_interworld_no
 from shop import is_shop_intent, process_purchase, format_shop_context, record_shop_visit
 from npc_life import format_npc_context, format_acquaintances, format_npc_profile, format_npc_meetings, accept_npc_meeting, decline_npc_meeting, NPCS
 from canon_history import record_canon_stories_from_reply
-from diagnostics import record_diagnostic, upload_diagnostics, upload_chat_conversation, record_sqlite_health\nfrom telegram_delivery import send_reply_parts
+from diagnostics import record_diagnostic, upload_diagnostics, upload_chat_conversation, record_sqlite_health
+from telegram_delivery import send_reply_parts
 from ai_runtime_state import AIRuntimeState, write_status_file
 from owner_panel import owner_panel_loop
 from openrouter_policy import FreeModelQuota, is_daily_free_limit, is_free_model
