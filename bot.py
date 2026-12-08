@@ -983,9 +983,7 @@ async def owner_only_commands(update, context):
         # Ordinary users get a natural private introduction and controls for
         # their own proactive messages; every project/service command stays owner-only.
         command = (msg.text or "").split(maxsplit=1)[0].split("@", 1)[0].lower() if msg and msg.text else ""
-        if command == "/privacy":
-            await privacy_cmd(update, context)
-        elif chat and chat.type == "private":
+        if chat and chat.type == "private":
             if command == "/start":
                 await start(update, context)
             elif command == "/quiet":
@@ -2145,7 +2143,7 @@ def main():
     app=Application.builder().token(TOKEN).post_init(start_background_loops).build()
     # Archive all slash-commands, but allow only the owner to execute them.
     app.add_handler(MessageHandler(filters.COMMAND, owner_only_commands), group=-2)
-    for name,fn in [("start",start),("help",help_cmd),("privacy",privacy_cmd),("choices",choices_cmd),("choose",choose_cmd),("quiet",quiet_cmd),("wake",wake_cmd),("name",name_cmd),("name_reset",name_reset_cmd),("world",world_cmd),("life",life_cmd),("plans",plans_cmd),("notebook",notebook_cmd),("people",people_cmd),("people_done",people_done_cmd),("meetings",meetings_cmd),("meet_accept",meet_accept_cmd),("meet_decline",meet_decline_cmd),("promise",promise_accept_cmd),("promise_done",promise_done_cmd),("promise_break",promise_break_cmd),("favor",favor_cmd),("favor_return",favor_return_cmd),("debt",debt_cmd),("debt_from",debt_from_cmd),("debts",debts_cmd),("debt_paid",debt_paid_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
+    for name,fn in [("start",start),("help",help_cmd),("choices",choices_cmd),("choose",choose_cmd),("quiet",quiet_cmd),("wake",wake_cmd),("name",name_cmd),("name_reset",name_reset_cmd),("world",world_cmd),("life",life_cmd),("plans",plans_cmd),("notebook",notebook_cmd),("people",people_cmd),("people_done",people_done_cmd),("meetings",meetings_cmd),("meet_accept",meet_accept_cmd),("meet_decline",meet_decline_cmd),("promise",promise_accept_cmd),("promise_done",promise_done_cmd),("promise_break",promise_break_cmd),("favor",favor_cmd),("favor_return",favor_return_cmd),("debt",debt_cmd),("debt_from",debt_from_cmd),("debts",debts_cmd),("debt_paid",debt_paid_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
         app.add_handler(CommandHandler(name,fn))
     app.add_handler(CallbackQueryHandler(life_choice_callback, pattern=r"^life_choice:\d+:[12]$"))
     app.add_handler(MessageHandler(build_message_filter(),on_message))
