@@ -1,24 +1,22 @@
-# Сказ для Windows
+# Сказ — Windows runtime
 
-Первая настольная сборка 0.1.0. Отдельный интерфейс поверх существующего проекта; Telegram-хост не меняется.
+Windows-пульт запускает тот же Python runtime, что и Android: bot.py, ai_orchestrator.py, storage.py, owner_panel.py, Telegram handlers, память, мир, инициативные циклы, архивы и диагностику. Это не отдельный чат с другой личностью.
 
-## Возможности
-- Русскоязычный диалог.
-- Детерминированное офлайн-ядро core_engine.py для распознаваемых намерений.
-- Необязательная локальная модель через Ollama (например, Qwen 2.5 3B) и/или OpenRouter для сложных вопросов. Ключ OpenRouter вводится в приложении и хранится только в памяти процесса.
-- Персона и голос загружаются из bot/SKAZ_PERSONA.md и bot/SKAZ_VOICE.md.
-- Поиск по Markdown-книгам lore; найденные фрагменты передаются облачной модели.
-- Просмотр таблиц и последних Telegram-сообщений общей SQLite-базы (только чтение).
-- Локальная история настольного диалога.
+## Запуск
+1. Останови службу Сказа на Android. Один Telegram Bot Token нельзя одновременно обслуживать двумя polling-процессами.
+2. Установи Ollama (необязательно) и загрузи модель: ollama pull qwen2.5:3b.
+3. Открой Skaz.exe, введи Telegram Bot Token и при необходимости OpenRouter API Key / GitHub token.
+4. Сохрани настройки, подтверди, что Android runtime остановлен, и нажми запуск.
+5. Сказ продолжит отвечать людям в Telegram через тот же бот-аккаунт; Windows-пульт управляет тем же runtime.
+
+## Секреты
+Секреты защищаются Windows DPAPI и доступны текущей учётной записи Windows на этом компьютере. Они не вшиваются в EXE, не отправляются в репозиторий и не записываются в журнал. Android Keystore и GitHub Actions Secrets не позволяют автоматически извлечь ключи; токены нужно один раз ввести в Windows-пульт. Пустое поле при сохранении удаляет соответствующий секрет.
+
+## ИИ
+OpenRouter — основной облачный провайдер, если включён. Ollama — локальный fallback (например Qwen 2.5 3B). core_engine.py — автономное ядро. Если OpenRouter отключён, работает локальный путь и автономное ядро. Модель Android LiteRT-LM не переносится в Windows; на ПК используется Ollama.
 
 ## Данные
-По умолчанию база и настройки лежат в %LOCALAPPDATA%\Skaz. Для локальной модели установи Ollama, скачай модель командой ollama pull qwen2.5:3b и включи её в настройках. По умолчанию база ПК отдельная. Чтобы использовать ту же SQLite-базу, что и Telegram-хост, установи SKAZ_DATA_DIR до запуска в каталог с group_chronicle.db (или запусти exe из окружения с этой переменной). Для удалённого Telegram-хоста/Android одной общей SQLite недостаточно — потребуется отдельная защищённая синхронизация. Не запускай два процесса на одной базе во время миграций.
+По умолчанию данные Windows находятся в %LOCALAPPDATA%\Skaz. При включённом GitHub sync существующий runtime отправляет архивы и диагностику в приватный репозиторий. Архивы сжаты gzip, но не зашифрованы — ограничь доступ к репозиторию. Локальная SQLite-база Windows отдельная от Android; двустороннее слияние SQLite между устройствами пока не реализовано.
 
-## Сборка вручную (Windows PowerShell)
-Из корня репозитория:
-- py -3.11 -m venv .venv
-- .\.venv\Scripts\Activate.ps1
-- python -m pip install -r requirements.txt pyinstaller
-- pyinstaller --noconfirm --clean --onefile --windowed --name Skaz desktop/skaz_desktop.py --add-data "bot;bot" --add-data "lore;lore"
-
-Результат: dist\Skaz.exe. Tkinter входит в стандартный CPython для Windows. Исполняемый файл не содержит Telegram Bot Token, OpenRouter key или базу данных.
+## Сборка
+Windows workflow создаёт Skaz.exe и zip-артефакт с ресурсами. Сборка выполняется в GitHub Actions на Windows runner.
