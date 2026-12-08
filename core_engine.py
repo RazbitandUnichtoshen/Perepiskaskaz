@@ -270,13 +270,39 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
                       can_handle_offline=not contextual,
                       reason="advice_needs_recent_context" if contextual else "explicit_advice_request")
         return result
-    if re.search(r"^(?:а почему|почему так|и что дальше|а дальше|а как же|то есть|но ведь)\b", lower):
-        result.update(intent="follow_up", act="continue_topic", confidence=0.76,
+    # Short conditional follow-ups often make no sense without the previous turn.
+    # Route them before the generic question detector so the director preserves the thread.
+    if re.search(
+        r"^(?:а почему|почему так|и что дальше|а дальше|а как же|но ведь|"
+        r"а если|а что если|а что насч[её]т|а насч[её]т|в таком случае|"
+        r"и тогда|а потом|что будет если|допустим|предположим)\b",
+        lower,
+    ):
+        result.update(intent="follow_up", act="continue_topic", confidence=0.82,
                       strategy="contextual_ai", reason="depends_on_previous_turn")
         return result
-    if re.search(r"^(?:нет,|не так|я имел в виду|я имела в виду|поправка|ошибка:) ", lower):
-        result.update(intent="correction", act="repair", confidence=0.82,
+
+    if re.search(
+        r"^(?:нет[, ]|не так[, ]|я имел в виду|я имела в виду|"
+        r"я не это имел в виду|я не это имела в виду|"
+        r"ты меня не так понял|ты меня не так поняла|"
+        r"неправильно понял|неправильно поняла|поправка[: ,]|ошибка[: ,]|"
+        r"я говорил не о|я говорила не о)",
+        lower,
+    ):
+        result.update(intent="correction", act="repair", confidence=0.86,
                       strategy="contextual_ai", reason="requires_contextual_repair")
+        return result
+
+    if re.search(
+        r"^(?:не понял|не поняла|объясни(?: проще| подробнее)?|"
+        r"поясни(?: пожалуйста)?|можешь пояснить|можешь объяснить|"
+        r"что значит|переформулируй|я не уловил|я не уловила)\b",
+        lower,
+    ):
+        result.update(intent="clarification", act="clarify", confidence=0.88,
+                      mood="thoughtful", strategy="contextual_ai",
+                      reason="needs_contextual_explanation")
         return result
     if re.search(r"[?？]$", text) or re.search(r"\b(?:почему|зачем|как|что|где|когда|кто|можешь|поможешь)\b", lower):
         result.update(intent="question", act="answer", confidence=0.78,
