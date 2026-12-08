@@ -1692,10 +1692,25 @@ def get_skaz_npc_relationships():
 
 
 def get_skaz_npc_history(npc_id, limit=10):
+    npc_id = str(npc_id)
+    limit = max(1, min(int(limit), 50))
     with connect() as c:
-        rows=c.execute("SELECT day_index,npc_id,npc_name,location,scene,created_at FROM skaz_npc_encounters WHERE npc_id=? ORDER BY day_index DESC LIMIT ?",
-            (str(npc_id),max(1,min(int(limit),50)))).fetchall()
-    return [dict(row) for row in reversed(rows)]
+        _ensure_skaz_creative_story_tables(c)
+        ordinary = c.execute(
+            "SELECT day_index,npc_id,npc_name,location,scene,created_at "
+            "FROM skaz_npc_encounters WHERE npc_id=?",
+            (npc_id,),
+        ).fetchall()
+        creative = c.execute(
+            "SELECT day_index,npc_id,npc_name,location,summary AS scene,created_at,"
+            "story_id,scene_id FROM skaz_creative_story_npc_effects WHERE npc_id=?",
+            (npc_id,),
+        ).fetchall()
+    combined = [dict(row) for row in ordinary] + [
+        {**dict(row), "source": "creative_story"} for row in creative
+    ]
+    combined.sort(key=lambda row: (int(row["day_index"]), str(row.get("created_at") or "")))
+    return combined[-limit:]
 
 def create_skaz_npc_promise(event_id, promise_text, created_at):
     """Accept a request explicitly and record the promise once."""
