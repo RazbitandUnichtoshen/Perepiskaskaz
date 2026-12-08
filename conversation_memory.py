@@ -1,0 +1,119 @@
+"""Structured, evidence-linked continuity memory for Skaz conversations."""
+import re
+
+CATEGORIES = {
+    "open_threads": {"open", "resolved", "tentative"},
+    "commitments": {"open", "completed", "cancelled", "tentative"},
+    "unresolved_questions": {"open", "answered", "tentative"},
+    "preferences": {"confirmed", "tentative", "superseded"},
+    "corrections": {"confirmed", "tentative"},
+}
+
+
+def empty_continuity():
+    return {key: [] for key in CATEGORIES}
+
+
+def parse_continuity(value, valid_evidence_ids):
+    """Accept only bounded, typed memory entries tied to messages in this batch."""
+    if not isinstance(value, dict):
+        return empty_continuity()
+    valid = {str(item) for item in valid_evidence_ids}
+    result = empty_continuity()
+    for category, statuses in CATEGORIES.items():
+        items = value.get(category, [])
+        if not isinstance(items, list):
+            continue
+        for item in items[:30]:
+            if not isinstance(item, dict):
+                continue
+            text = re.sub(r"\\s+", " ", str(item.get("text", ""))).strip()[:500]
+            if not text:
+                continue
+            evidence = item.get("evidence_ids", [])
+            if not isinstance(evidence, list):
+                continue
+            evidence = list(dict.fromkeys(str(x) for x in evidence if str(x) in valid))[:12]
+            if not evidence:
+                continue
+            status = item.get("status", "tentative")
+            if status not in statuses:
+                status = "tentative"
+            result[category].append({
+                "text": text,
+                "status": status,
+                "evidence_ids": evidence,
+            })
+    return result
+
+
+def merge_continuity(previous, incoming, per_category_limit=80):
+    """Preserve old threads; only explicit new evidence may change their state."""
+    previous = previous if isinstance(previous, dict) else {}
+    incoming = incoming if isinstance(incoming, dict) else {}
+    merged = {}
+    for category, statuses in CATEGORIES.items():
+        by_key = {}
+        order = []
+        for source in (previous.get(category, []), incoming.get(category, [])):
+            if not isinstance(source, list):
+                continue
+            for item in source:
+                if not isinstance(item, dict):
+                    continue
+                text = re.sub(r"\\s+", " ", str(item.get("text", ""))).strip()[:500]
+                if not text:
+                    continue
+                key = text.casefold()
+                status = item.get("status", "tentative")
+                if status not in statuses:
+                    status = "tentative"
+                evidence = item.get("evidence_ids", [])
+                if not isinstance(evidence, list):
+                    evidence = []
+                if key not in by_key:
+                    by_key[key] = {"text": text, "status": status, "evidence_ids": []}
+                    order.append(key)
+                target = by_key[key]
+                if status in statuses:
+                    target["status"] = status
+                for evidence_id in evidence:
+                    evidence_id = str(evidence_id)
+                    if evidence_id not in target["evidence_ids"] and len(target["evidence_ids"]) < 20:
+                        target["evidence_ids"].append(evidence_id)
+        merged[category] = [by_key[key] for key in order[-per_category_limit:]]
+    return merged
+
+
+def relevant_continuity(memory, query, limit=8):
+    """Return relevant open loops and durable preferences for a private-chat prompt."""
+    memory = memory if isinstance(memory, dict) else {}
+    tokens = set(re.findall(r"[a-zа-яё0-9]{3,}", str(query).casefold()))
+    ranked = []
+    for category, statuses in CATEGORIES.items():
+        items = memory.get(category, [])
+        if not isinstance(items, list):
+            continue
+        for item in items:
+            if not isinstance(item, dict) or item.get("status") not in statuses:
+                continue
+            if category == "open_threads" and item.get("status") == "resolved":
+                continue
+            if category == "commitments" and item.get("status") in {"completed", "cancelled"}:
+                continue
+            if category == "unresolved_questions" and item.get("status") == "answered":
+                continue
+            text = str(item.get("text", "")).strip()
+            if not text:
+                continue
+            overlap = len(tokens & set(re.findall(r"[a-zа-яё0-9]{3,}", text.casefold())))
+            priority = 2 if category in {"commitments", "open_threads", "unresolved_questions"} else 1
+            if overlap:
+                ranked.append((overlap * 3 + priority, category, text))
+    ranked.sort(key=lambda row: (-row[0], row[1], row[2]))
+    return [f"[{category}] {text}" for _, category, text in ranked[:max(1, min(int(limit), 12))]
+
+
+def format_continuity(memory, query, limit=8):
+    lines = relevant_continuity(memory, query, limit)
+    return "\\n".join(lines) if lines else "Подходящих незавершённых тем или устойчивых предпочтений пока нет."
