@@ -145,3 +145,10 @@ def test_local_qwen_prompt_keeps_mental_health_safety_rules():
     assert "не ставь диагноз" in prompt
     assert "не романтизируй кризис" in prompt
     assert "не сохраняй психиатрические" in prompt
+
+
+def test_personal_memory_excludes_mental_health_crisis_details():
+    import inspect
+    source = inspect.getsource(bot.update_person_profile).casefold()
+    assert "не сохраняй в private_context сведения о психическом здоровье" in source
+    assert "суицидальных мыслях" in source
