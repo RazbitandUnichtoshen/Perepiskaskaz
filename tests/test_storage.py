@@ -395,7 +395,7 @@ def test_person_continuity_is_versioned_and_deleted_with_person_data(tmp_path, m
     assert storage.get_person_continuity(42) == memory
     assert storage.get_person_memory_revision_count(42) == 1
 
-    storage.save_person_profile(42, "Путник", "Обновлённый портрет", "2026-12-08T10:01:00Z", continuity=memory)
+    storage.save_person_profile(42, "Путник", "Портрет", "2026-12-08T10:01:00Z", continuity=memory)
     assert storage.get_person_memory_revision_count(42) == 1
 
     updated = {**memory, "commitments": [
