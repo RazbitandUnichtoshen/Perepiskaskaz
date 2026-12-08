@@ -251,8 +251,8 @@
 - [x] Добавлен regression-тест сохранения личной continuity, групповой памяти, источников/evidence и архивного throttle после закрытия соединения и повторной инициализации БД.
 - [x] Добавлена проверка повторного init_db() и PRAGMA integrity_check.
 - [x] Добавлен тест миграции старой person_profiles без потери существующего профиля.
-- [ ] Получить подтверждённый CI для коммитов ed0a04d1 и 96201b33; не запускать Actions вручную и не повторять push ради CI.
-- [ ] После зелёной проверки расширить миграционные тесты на оставшиеся legacy-таблицы и отдельно спроектировать диагностику повреждённой SQLite без автоматического destructive repair.
+- [x] Validate #1244 (run 48070136043): **316 passed, 3 subtests passed**. Включает закрытие SQLite-соединений после commit/rollback и миграции legacy memory_consents, NPC relationships/events, diary и artifact consultations без потери данных.
+- [x] Расширены миграционные fixtures для всех оставшихся ALTER TABLE в init_db(); проверены defaults, сохранность записей и повторная инициализация. Диагностика повреждённой SQLite остаётся read-only, без автоматического destructive repair.
 - [ ] Отдельно проверить восстановление на Android runtime; Python-тесты этого не подтверждают.
 
 
