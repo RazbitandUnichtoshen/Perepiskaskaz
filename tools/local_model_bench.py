@@ -95,6 +95,7 @@ def run_benchmark(model, base_url, scenarios_path=SCENARIOS):
     for scenario in scenarios:
         history = []
         turn_rows = []
+        previous_answer = None
         for turn in scenario.get("turns", []):
             user_text = str(turn["message"])
             prompt = "\n".join(history[-8:] + ["Собеседник: " + user_text, "Сказ:"])
@@ -108,11 +109,14 @@ def run_benchmark(model, base_url, scenarios_path=SCENARIOS):
             rules = dict(turn.get("quality", {}))
             rules.update({k: turn[k] for k in ("expected_any", "forbidden") if k in turn})
             issues = _judge(answer, rules)
+            if turn.get("must_differ_from_previous") and answer.strip() == str(previous_answer or "").strip():
+                issues.append("identical_repeat")
             turn_rows.append({
                 "user": user_text, "skaz": answer, "elapsed_ms": elapsed_ms,
                 "passed": not issues, "issues": issues,
             })
             history.extend(["Собеседник: " + user_text, "Сказ: " + answer])
+            previous_answer = answer
         rows.append({
             "id": scenario["id"], "passed": all(item["passed"] for item in turn_rows),
             "turns": turn_rows,
@@ -123,6 +127,10 @@ def run_benchmark(model, base_url, scenarios_path=SCENARIOS):
         " ".join(re.findall(r"[а-яёa-z0-9]+", answer.casefold())[:4])
         for answer in answers
     }
+    repeat_turns = [
+        turn for row in rows for turn in row["turns"]
+        if turn.get("must_differ_from_previous")
+    ]
     report = {
         "mode": "real_local_ollama_inference",
         "model": model, "base_url": base_url, "installed_models": models,
@@ -133,6 +141,8 @@ def run_benchmark(model, base_url, scenarios_path=SCENARIOS):
         "passed_scenarios": sum(1 for row in rows if row["passed"]),
         "failed_scenarios": [row for row in rows if not row["passed"]],
         "unique_opening_phrases": len(first_phrases),
+        "repeat_stress_turns": len(repeat_turns),
+        "repeat_stress_identical_answers": sum(1 for turn in repeat_turns if "identical_repeat" in turn["issues"]),
         "answer_count": len(answers),
         "diagnostics": diagnostics,
         "results": rows,
