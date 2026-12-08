@@ -133,7 +133,7 @@ def test_event_draft_creates_persistent_calendar_entry_and_invitation(tmp_path, 
 
     app = FakeApp()
     now = datetime.now(timezone.utc)
-    event_at = (now + timedelta(hours=4)).isoformat()
+    event_at = (now + timedelta(days=3)).isoformat()
     request = {
         "type": "draft",
         "owner_id": "900",
@@ -161,6 +161,9 @@ def test_event_draft_creates_persistent_calendar_entry_and_invitation(tmp_path, 
     assert events[0]["event_id"] == "event-event-1"
     assert events[0]["event_location"] == "Соляной ряд"
     assert events[0]["status"] == "invitation_sent"
+    assert events[0]["world_day_index"] >= 2
+    # Creating a future event must not advance Skaz's current travel/location state.
+    assert storage.get_skaz_world_state()["location_day"] == 0
 
 
 def test_scheduled_owner_message_waits_then_delivers_once(tmp_path, monkeypatch):
