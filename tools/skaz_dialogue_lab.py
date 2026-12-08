@@ -285,8 +285,12 @@ def run_suite(path=SCENARIOS_PATH):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Optional JSON report destination")
+    parser.add_argument(
+        "--scenarios", type=Path, default=SCENARIOS_PATH,
+        help="Scenario JSON file (defaults to the repository suite)",
+    )
     args = parser.parse_args()
-    report = run_suite()
+    report = run_suite(args.scenarios)
     rendered = json.dumps(report, ensure_ascii=False, indent=2)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
