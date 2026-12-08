@@ -35,6 +35,10 @@ public class OwnerPanelActivity extends Activity {
     private ArrayAdapter<Recipient> recipientAdapter;
     private RadioGroup actionGroup;
     private EditText intentionField;
+    private EditText eventAtField;
+    private EditText eventLocationField;
+    private EditText deliverAtField;
+    private TextView calendarView;
     private TextView statusView;
     private TextView previewView;
     private TextView historyView;
@@ -129,6 +133,16 @@ public class OwnerPanelActivity extends Activity {
         intentionField.setBackgroundTintList(ColorStateList.valueOf(0xFF8995A3));
         root.addView(intentionField, matchWrap());
 
+        section(root, "ДАТА И МЕСТО СОБЫТИЯ (ТОЛЬКО ДЛЯ СЮЖЕТНОГО СОБЫТИЯ)");
+        eventAtField = editField("2026-12-10T18:30:00+02:00");
+        root.addView(eventAtField, matchWrap());
+        eventLocationField = editField("Например: таверна «Пинта», Кагалот");
+        root.addView(eventLocationField, matchWrap());
+
+        section(root, "ОТЛОЖЕННАЯ ОТПРАВКА (НЕОБЯЗАТЕЛЬНО)");
+        deliverAtField = editField("Оставь пустым для немедленной отправки; иначе ISO 8601 с часовым поясом");
+        root.addView(deliverAtField, matchWrap());
+
         draftButton = button("СОСТАВИТЬ ЧЕРНОВИК", v -> requestDraft());
         draftButton.setEnabled(false);
         root.addView(draftButton, buttonParams());
@@ -147,6 +161,12 @@ public class OwnerPanelActivity extends Activity {
         cancelButton = button("ОТМЕНИТЬ ЧЕРНОВИК", v -> cancelDraft());
         cancelButton.setEnabled(false);
         root.addView(cancelButton, buttonParams());
+
+        section(root, "КАЛЕНДАРЬ СОБЫТИЙ");
+        calendarView = text("Запланированных событий пока нет.", 0xFF9BA7B4, 12);
+        calendarView.setPadding(dp(12), dp(10), dp(12), dp(10));
+        calendarView.setBackgroundColor(0xFF1A2029);
+        root.addView(calendarView, matchWrap());
 
         section(root, "ПОСЛЕДНИЕ ДЕЙСТВИЯ");
         historyView = text("История появится после первого действия.", 0xFF9BA7B4, 12);
@@ -206,6 +226,9 @@ public class OwnerPanelActivity extends Activity {
             request.put("target_chat_id", recipient.chatId);
             request.put("action_type", selectedActionType());
             request.put("intention", intention);
+            request.put("event_at", eventAtField.getText().toString().trim());
+            request.put("event_location", eventLocationField.getText().toString().trim());
+            request.put("deliver_at", deliverAtField.getText().toString().trim());
             enqueue(request);
             currentDraftId = "";
             renderedDraftId = "";
@@ -287,12 +310,41 @@ public class OwnerPanelActivity extends Activity {
             updateRecipients(recipients == null ? new JSONArray() : recipients);
             JSONArray actions = data.optJSONArray("actions");
             updateActions(actions == null ? new JSONArray() : actions);
+            JSONArray events = data.optJSONArray("events");
+            updateCalendar(events == null ? new JSONArray() : events);
             JSONObject result = data.optJSONObject("last_result");
             String message = result == null ? "" : result.optString("message", "");
             if (!message.isEmpty()) statusView.setText(message);
             else statusView.setText("Связь с ядром есть. Доступных личных собеседников: " + recipientItems.size() + ".");
         } catch (Exception error) {
             statusView.setText("Не удалось прочитать состояние панели. Ядро ещё запускается.");
+        }
+    }
+
+    private void updateCalendar(JSONArray events) {
+        if (events.length() == 0) {
+            calendarView.setText("Запланированных событий пока нет.");
+            return;
+        }
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < events.length(); i++) {
+            JSONObject event = events.optJSONObject(i);
+            if (event == null) continue;
+            text.append(event.optString("title", "Событие")).append("\n")
+                .append(event.optString("event_at", "")).append(" · ")
+                .append(event.optString("event_location", "")).append("\n")
+                .append("Статус: ").append(eventStatusLabel(event.optString("status", "")))
+                .append("\n\n");
+        }
+        calendarView.setText(text.toString().trim());
+    }
+
+    private String eventStatusLabel(String status) {
+        switch (status) {
+            case "planned": return "запланировано";
+            case "invitation_sent": return "приглашение отправлено";
+            case "due": return "дата наступила; встреча не подтверждена";
+            default: return status;
         }
     }
 
@@ -377,6 +429,7 @@ public class OwnerPanelActivity extends Activity {
             case "generating": return "Черновик готовится";
             case "draft_ready": return "Ожидает подтверждения";
             case "sending": return "Отправляется";
+            case "scheduled": return "Ожидает назначенного времени";
             case "sent": return "Отправлено";
             case "cancelled": return "Отменено";
             case "failed": return "Ошибка";
@@ -388,6 +441,18 @@ public class OwnerPanelActivity extends Activity {
         TextView label = text(value, 0xFFD8C7A1, 12);
         label.setPadding(0, dp(17), 0, dp(6));
         root.addView(label, matchWrap());
+    }
+
+    private EditText editField(String hint) {
+        EditText field = new EditText(this);
+        field.setTextColor(0xFFF0E6D2);
+        field.setHintTextColor(0xFF8995A3);
+        field.setHint(hint);
+        field.setTextSize(13);
+        field.setSingleLine(true);
+        field.setPadding(dp(12), dp(9), dp(12), dp(9));
+        field.setBackgroundTintList(ColorStateList.valueOf(0xFF8995A3));
+        return field;
     }
 
     private TextView text(String value, int color, int size) {
