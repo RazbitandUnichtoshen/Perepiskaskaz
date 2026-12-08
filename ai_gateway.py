@@ -26,6 +26,7 @@ async def ask_openrouter_locked(
     build_content,
     has_unexpected_script,
     safe_provider_code,
+    daily_quota_error=RuntimeError,
     http_client=aiohttp,
 ):
     """Call OpenRouter with account-wide quota detection and bounded retries.
@@ -256,7 +257,7 @@ async def ask_openrouter_locked(
     diagnostic("openrouter_all_models_failed", elapsed_ms=elapsed, fallback_count=len(models))
     if free_model_quota.is_blocked() and not any(not is_free_model(item) for item in models):
         reset_at = free_model_quota.reset_at_iso()
-        raise RuntimeError(
+        raise daily_quota_error(
             "Дневной лимит бесплатных моделей OpenRouter исчерпан; обновление ожидается " + str(reset_at)
         )
     raise RuntimeError(
