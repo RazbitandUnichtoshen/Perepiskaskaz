@@ -956,7 +956,7 @@ async def sync_chat_archive(chat_id, user_id):
     diary = get_chat_diary(chat_id, limit=100000)
     transcript = [
         {"role": "user", "speaker": row.get("display_name", "Собеседник"),
-         "time": row.get("created_at"), "source_id": row.get("id"), "text": row.get("message", "")}
+         "time": row.get("created_at"), "source_id": f"db:{row.get('id')}", "text": row.get("message", "")}
         for row in rows
     ]
     transcript.extend(
