@@ -53,6 +53,7 @@ class DialogueHarness:
         self.prompts = []
         self.sent = []
         self.creative_events = []
+        self.world_day = 1
         self.turn_number = 0
         self._stack = None
 
@@ -74,7 +75,7 @@ class DialogueHarness:
             "is_superadmin_user": lambda *a, **k: False,
             "get_preferred_name": lambda *a, **k: "Тестовый собеседник",
             "search_messages": lambda *a, **k: [],
-            "advance_living_world": _world_state,
+            "advance_living_world": self._advance_living_world,
             "format_world_context": lambda *a, **k: "Изолированное тестовое состояние мира.",
             "format_interworld_context": lambda *a, **k: "",
             "format_adventure_context": lambda *a, **k: "",
@@ -112,6 +113,12 @@ class DialogueHarness:
             self._stack.close()
         return False
 
+    def _advance_living_world(self):
+        state = _world_state()
+        state["snapshot"]["day_index"] = self.world_day
+        self.world_day += 1
+        return state
+
     def _get_recent_messages(self, chat_id, limit=100):
         return list(self.messages[-limit:])
 
@@ -135,6 +142,8 @@ class DialogueHarness:
         next_scene = "first_meeting"
         if self.creative_events:
             last = self.creative_events[-1]
+            if day_index is not None and int(day_index) <= int(last["day_index"]):
+                return "", set()
             next_scene = last["choice"].get("next_scene_id")
         if not next_scene:
             return "", set()
@@ -155,7 +164,7 @@ class DialogueHarness:
         return context, {(story["story_id"], scene["scene_id"])}
 
     def _record_creative_life_event(self, event, day_index, created_at):
-        self.creative_events.append(event)
+        self.creative_events.append({**event, "day_index": int(day_index)})
         return {
             "created": True,
             "story_id": event["story"]["story_id"],
