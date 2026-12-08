@@ -1312,7 +1312,15 @@ async def respond(update,context):
                 )
     except Exception as error:
         log.exception("AI reply failed; using ordinary bot mode")
-        record_diagnostic("ai_reply_fallback",exception_type=type(error).__name__,stage="response_generation")
+        failed_decision = locals().get("dialogue_decision") or {}
+        record_diagnostic(
+            "ai_reply_fallback",
+            exception_type=type(error).__name__,
+            stage="response_generation",
+            intent=failed_decision.get("intent"),
+            strategy=failed_decision.get("strategy"),
+            provider="openrouter_then_local_qwen" if OPENROUTER_ENABLED else "local_qwen",
+        )
         if isinstance(error, OpenRouterDailyFreeLimit):
             write_runtime_status("Telegram работает. Дневной лимит бесплатных моделей исчерпан; ожидание обновления квоты.")
         else:
