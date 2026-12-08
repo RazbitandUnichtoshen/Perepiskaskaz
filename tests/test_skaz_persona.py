@@ -103,8 +103,9 @@ def test_group_dialogue_still_requires_a_summon_session_or_proactive_join():
 
 
 def test_canonical_voice_is_present_in_cloud_and_local_model_prompts():
-    cloud = bot.build_skaz_system_prompt().casefold()
-    local = bot.build_local_model_system_prompt(cloud).casefold()
+    system = bot.build_skaz_system_prompt()
+    cloud = system.casefold()
+    local = bot.build_local_model_system_prompt(system).casefold()
     for phrase in ("любопытный", "наблюдательный", "ехидный", "своенравный",
                    "странность должна рождаться из ситуации",
                    "не превращай речь в постоянные загадки",
@@ -117,7 +118,7 @@ def test_canonical_voice_is_present_in_cloud_and_local_model_prompts():
 
 def test_voice_guide_preserves_ordinary_speech_alongside_strangeness():
     voice = bot.SKAZ_VOICE.casefold()
-    assert "не превращай каждую реплику в загадку" in voice
-    assert "обычный разговор важнее театральности" in voice
+    assert "не превращай каждую реплику в мини-рассказ" in voice
+    assert "не театрально-высокопарный" in voice
     assert "собственные обороты речи" in voice
     assert "необычные фразы — приправа" in voice
