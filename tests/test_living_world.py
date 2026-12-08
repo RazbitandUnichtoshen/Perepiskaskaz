@@ -1246,3 +1246,23 @@ def test_choices_and_npc_promises_append_durable_consequences_to_life_ledger(tmp
     assert any(item["kind"] == "npc_promise_kept" and "Принести крепкую нить" in item["summary"] for item in entries)
     assert len([item for item in entries if item["kind"] == "life_choice"]) == 1
     assert len([item for item in entries if item["kind"] == "npc_promise_kept"]) == 1
+
+
+
+def test_favors_and_debts_are_written_to_life_ledger_with_their_state_changes(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import (
+        save_skaz_life_ledger, record_skaz_npc_encounter, record_skaz_npc_favor,
+        create_skaz_npc_debt, settle_skaz_npc_debt, get_skaz_life_ledger,
+    )
+    save_skaz_life_ledger(6, [{"kind": "daily", "summary": "День у мастерской."}], "day-6")
+    record_skaz_npc_encounter(6, "rem", "Рем", "Нижний край", "Познакомились", "day-6")
+    record_skaz_npc_favor("rem", "helped", "Починил переплёт", "favor-time")
+    debt = create_skaz_npc_debt("rem", "skaz", "Вернуть одолженную книгу", "debt-time")
+    assert settle_skaz_npc_debt(debt["id"], "debt-paid") is True
+    assert settle_skaz_npc_debt(debt["id"], "duplicate") is False
+
+    entries = get_skaz_life_ledger(day_index=6, limit=10)[-1]["entries"]
+    assert any(item["kind"] == "npc_favor_helped" and "Починил переплёт" in item["summary"] for item in entries)
+    assert any(item["kind"] == "npc_debt_opened" and "Вернуть одолженную книгу" in item["summary"] for item in entries)
+    assert any(item["kind"] == "npc_debt_settled" and "вернул" in item["summary"] for item in entries)
