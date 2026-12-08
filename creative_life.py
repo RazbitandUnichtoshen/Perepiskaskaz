@@ -246,7 +246,9 @@ def record_creative_life_event(event, day_index, created_at):
         for item in story.get("participants", [])
         if isinstance(item, dict) and item.get("id")
     }
-    raw_participants = scene.get("participants")
+    raw_participants = choice.get("participants")
+    if raw_participants is None:
+        raw_participants = scene.get("participants")
     if raw_participants is None:
         raw_participants = list(known.values())
     effects = choice.get("relationship_effects")
