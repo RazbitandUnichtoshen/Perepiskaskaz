@@ -1010,16 +1010,6 @@ async def start(update,context):
             save_skaz_diary(update.effective_chat.id,greeting,datetime.now(timezone.utc).isoformat(),user_id=user.id)
         schedule_chat_archive_sync(update.effective_chat.id, user.id)
  
-async def privacy_cmd(update, context):
-    await update.effective_message.reply_text(
-        "Я автоматически запоминаю новые сообщения в личных чатах и группах, где нахожусь. "
-        "По Telegram ID узнаю собеседников между личкой и общими беседами, но в группе "
-        "использую только уместный общий контекст и не раскрываю чужие личные разговоры. "
-        "Переписка и мои ответы сохраняются в закрытом архиве проекта; отдельные необходимые "
-        "фрагменты могут передаваться внешней ИИ-службе OpenRouter для ответов и анализа. "
-        "Не отправляй сюда пароли, ключи, коды и другие секреты: обычные сообщения сохраняются."
-    )
-
 
 async def quiet_cmd(update, context):
     if not update.effective_chat or update.effective_chat.type != "private":
