@@ -340,3 +340,11 @@ def test_runtime_metadata_is_not_dumped_into_literary_prompt_context():
     assert "SKAZ_LIFE_STORY" not in context
     assert "relationship_effect" not in context
     assert "Левен" in context
+
+def test_unstarted_story_cannot_jump_to_a_later_scene_by_keyword(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    context, offered = creative_life.build_creative_life_context(
+        "В общей кладовой лежат образцы красок", day_index=60
+    )
+    assert context == ""
+    assert offered == set()
