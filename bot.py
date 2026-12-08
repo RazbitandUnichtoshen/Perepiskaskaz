@@ -1243,7 +1243,7 @@ async def respond(update,context):
         if (not artifact_consultation or artifact_consultation.get("status") != "advice_received") and dialogue_decision["can_handle_offline"]:
             core_answer = core_respond(
                 content, context=context_text, has_image=bool(image_bytes),
-                life_state=life_state_for_core,
+                life_state=life_state_for_core, variant_seed=str(chat_id),
             )
         if core_answer:
             answer = core_answer
