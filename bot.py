@@ -1538,7 +1538,9 @@ async def respond(update,context):
         # The deterministic core handles only narrow, high-confidence turns.
         # With OpenRouter disabled, leave the turn to local Qwen3 so the
         # device-only test switch actually tests the local model.
-        if OPENROUTER_ENABLED and dialogue_decision["can_handle_offline"]:
+        if dialogue_decision["can_handle_offline"] and (
+            OPENROUTER_ENABLED or dialogue_decision["intent"] == "crisis_support"
+        ):
             core_answer = core_respond(
                 content, context=context_text, has_image=bool(image_bytes),
                 life_state=life_state_for_core,
