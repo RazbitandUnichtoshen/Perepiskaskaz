@@ -31,6 +31,21 @@
       "name": "Мартен"
     }
   ],
+  "offscreen_events": [
+    {
+      "event_id": "olven_finds_smudged_register_note",
+      "after_scene_id": "three_theories",
+      "after_choice_ids": [
+        "ask_olven_for_records"
+      ],
+      "delay_days": 1,
+      "participants": [
+        "olven"
+      ],
+      "summary": "Пока Сказа не было рядом, Олвен выделил время на старые записи и нашёл выцветшую пометку о ящике для образцов красок. Чернила расплылись, поэтому он не стал делать окончательный вывод и решил сверить её с Мартеном.",
+      "reveal_in_scene": "marten_confession"
+    }
+  ],
   "scenes": [
     {
       "scene_id": "key_on_board",
