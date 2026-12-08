@@ -8,8 +8,22 @@ DB = Path(os.getenv("SKAZ_DATA_DIR", str(Path(__file__).parent))) / "group_chron
 BUSY_TIMEOUT_MS = 30_000
 
 
+class _ClosingConnection(sqlite3.Connection):
+    """Preserve sqlite3 transaction semantics while always releasing the handle."""
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        try:
+            return super().__exit__(exc_type, exc_value, traceback)
+        finally:
+            self.close()
+
+
 def connect():
-    c = sqlite3.connect(DB, timeout=BUSY_TIMEOUT_MS / 1000)
+    c = sqlite3.connect(
+        DB,
+        timeout=BUSY_TIMEOUT_MS / 1000,
+        factory=_ClosingConnection,
+    )
     c.row_factory = sqlite3.Row
     c.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
     # WAL + FULL makes every committed transaction durable across process/OS crashes.
