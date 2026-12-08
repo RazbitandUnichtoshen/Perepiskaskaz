@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
         addButton(root, "СКАЧАТЬ ЛОКАЛЬНУЮ МОДЕЛЬ (~328 МБ)", v -> downloadLocalModel());
         addButton(root, "ОСТАНОВИТЬ СКАЗА И ПРОВЕРИТЬ QWEN3", v -> runQwenDiagnostic());
         TextView githubHelp = new TextView(this);
-        githubHelp.setText("Нужен Fine-grained token только для Perepiskaskaz с разрешением Contents: Read and write. В закрытый репозиторий отправляются сжатые архивы переписки и отдельный журнал технических событий. Журнал не содержит текста сообщений и ключей; архив переписки содержит сообщения и ответы Сказа. Токен хранится на телефоне в зашифрованном хранилище Android.");
+        githubHelp.setText("Нужен Fine-grained token только для Perepiskaskaz с разрешением Contents: Read and write. В приватный репозиторий отправляются gzip-сжатые, но НЕ зашифрованные архивы переписки: текст сообщений и ответы Сказа. Предыдущие версии архивов остаются в Git history; доступ к репозиторию ограничь доверенными людьми. Имена файлов используют SHA-256 digest чата, это не анонимизация. Отдельный журнал диагностики не содержит текстов сообщений и ключей. Сам токен хранится на телефоне в зашифрованном Android Keystore.");
         githubHelp.setTextColor(0xFF9BA7B4); githubHelp.setTextSize(12);
         root.addView(githubHelp, matchWrap());
         addButton(root, "СОХРАНИТЬ ТОКЕНЫ И НАСТРОЙКИ", v -> saveCredentials());
