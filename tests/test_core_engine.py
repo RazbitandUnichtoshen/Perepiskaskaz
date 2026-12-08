@@ -319,6 +319,7 @@ class TranscriptRegressionTests(unittest.TestCase):
         self.assertIn("конкретный план", answer)
 
     def test_escape_to_fantasy_after_distress_does_not_trigger_lore_dump(self):
+        from core_engine import analyze_message
         context = (
             "Собеседник: Вчера были очень депрессивные мысли.\\n"
             "Собеседник: Я напился.\\n"
@@ -332,6 +333,7 @@ class TranscriptRegressionTests(unittest.TestCase):
         self.assertNotIn("амулет", answer.lower())
 
     def test_followup_advice_after_distress_does_not_ask_for_context_again(self):
+        from core_engine import analyze_message
         context = (
             "Собеседник: Вчера были очень депрессивные мысли.\\n"
             "Собеседник: Я напился.\\n"
