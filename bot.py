@@ -1889,6 +1889,9 @@ async def update_person_profile(user_id):
     except (TypeError, ValueError):
         log.warning("Person memory returned invalid JSON for user %s", user_id)
         return False
+    if not isinstance(parsed, dict):
+        log.warning("Person memory returned a non-object JSON value for user %s", user_id)
+        return False
     private_context = str(parsed.get("private_context", "")).strip()[:6000] or previous
     group_context = str(parsed.get("group_context", "")).strip()[:3000] or previous_group
     valid_ids = [f"db:{row.get('id')}" for row in rows if row.get("id") is not None] + [f"reply:{row.get('id')}" for row in addressed_replies if row.get("id") is not None]
