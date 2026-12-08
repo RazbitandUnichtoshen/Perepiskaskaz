@@ -1040,8 +1040,10 @@ def test_npc_goals_reveal_after_attended_meetings_but_not_missed_ones(tmp_path, 
     record_skaz_npc_encounter(
         1, "rem", "Рем", "Нижний край", "Познакомились", "day-1"
     )
+    # Encounters are unique per world day, so seed the second relationship
+    # on the preceding day rather than trying to create two chance encounters.
     record_skaz_npc_encounter(
-        1, "tirsa", "Тирса", "Соляной ряд", "Познакомились", "day-1"
+        0, "tirsa", "Тирса", "Соляной ряд", "Познакомились", "day-0"
     )
 
     # Both residents make independent progress while Skaz is elsewhere.
