@@ -115,6 +115,7 @@ def run_suite(path=CASES_PATH, chains_path=CHAINS_PATH):
         "passed": sum(1 for item in results if item["passed"]),
         "failed": [item for item in results if not item["passed"]],
         "results": results,
+        "director_checked": sum(1 for item in results if item.get("director_checked")),
         "chains": {
             "total": len(chain_results),
             "turns": sum(item["steps"] for item in chain_results),
