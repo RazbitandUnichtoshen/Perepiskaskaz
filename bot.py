@@ -1533,6 +1533,13 @@ async def respond(update,context):
                 strategy=dialogue_decision["strategy"],
             )
         else:
+            prompt += (
+                "\\n\\nВНУТРЕННИЙ ПЛАН ДИАЛОГА (не показывай собеседнику):\\n"
+                f"Распознанный ход: {dialogue_decision['intent']}; действие: {dialogue_decision['act']}; "
+                f"тон: {dialogue_decision['mood']}; причина передачи ИИ: {dialogue_decision['reason']}.\\n"
+                "Сначала ответь на текущую реплику и продолжи предыдущую тему, если она есть. "
+                "Не выдумывай контекст, не задавай вопрос автоматически и не повторяй уже сказанное."
+            )
             answer=await ask_ai(system_prompt,prompt,images=image_bytes or None)
             record_canon_stories_from_reply(answer,int(world_snapshot_now["day_index"]),datetime.now(timezone.utc).isoformat())
         if not preferred_name and re.search(r"(?iu)как (?:тебя зовут|мне к тебе обращаться|мне тебя называть)", answer):
