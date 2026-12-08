@@ -246,5 +246,109 @@
         "review_note": "Relevant creative workshop material may inspire the reply, but must remain explicitly non-canonical and not a lived memory."
       }
     ]
+  },
+  {
+    "id": "creative_neighbor_branch_progression",
+    "category": "creative_life",
+    "expected_ai_calls": 2,
+    "ai_replies": [
+      "Я всё-таки пошутил про табурет. Левен посмотрел на меня так, будто решал, считать ли это помощью. Потом усмехнулся. [[SKAZ_LIFE_EVENT {\"story_id\":\"neighbor_in_the_rain\",\"scene_id\":\"first_meeting\",\"choice_id\":\"joke_about_stool\"}]]",
+      "Я не стал расспрашивать о письмах. Это чужая история, и Левен дал понять, что не хочет её обсуждать. Мы вернулись к разговору о ремонте. [[SKAZ_LIFE_EVENT {\"story_id\":\"neighbor_in_the_rain\",\"scene_id\":\"second_meeting\",\"choice_id\":\"respect_boundary\"}]]"
+    ],
+    "turns": [
+      {
+        "message": "Расскажи, как ты познакомился с Левеном и его табуретом.",
+        "expected_any": [
+          "пошутил",
+          "Левен"
+        ],
+        "forbidden": [
+          "SKAZ_LIFE_EVENT"
+        ],
+        "prompt_contains": [
+          "ВОЗМОЖНОЕ ПРОДОЛЖЕНИЕ",
+          "neighbor_in_the_rain"
+        ],
+        "expected_creative_event_count": 1,
+        "expected_creative_choice": "joke_about_stool",
+        "quality": {
+          "not_generic": true,
+          "max_chars": 500
+        }
+      },
+      {
+        "message": "А что там с ящиком у Левена?",
+        "expected_any": [
+          "письмах",
+          "Левен"
+        ],
+        "forbidden": [
+          "SKAZ_LIFE_EVENT"
+        ],
+        "prompt_contains": [
+          "second_meeting",
+          "ящик"
+        ],
+        "expected_creative_event_count": 2,
+        "expected_creative_choice": "respect_boundary",
+        "quality": {
+          "not_generic": true,
+          "max_chars": 500
+        }
+      }
+    ]
+  },
+  {
+    "id": "creative_neighbor_refusal_is_valid",
+    "category": "creative_life",
+    "expected_ai_calls": 1,
+    "ai_replies": [
+      "Я посмотрел на дождь, потом на табурет и решил не вмешиваться. Не каждый чужой день нуждается в моём участии."
+    ],
+    "turns": [
+      {
+        "message": "Ты встретил Левена под навесом. Что сделал?",
+        "expected_any": [
+          "решил",
+          "не вмешиваться"
+        ],
+        "forbidden": [
+          "SKAZ_LIFE_EVENT"
+        ],
+        "prompt_contains": [
+          "first_meeting"
+        ],
+        "expected_creative_event_count": 0,
+        "quality": {
+          "not_generic": true,
+          "max_chars": 400
+        }
+      }
+    ]
+  },
+  {
+    "id": "creative_neighbor_invalid_choice_is_ignored",
+    "category": "creative_life",
+    "expected_ai_calls": 1,
+    "ai_replies": [
+      "Я поговорил с Левеном. [[SKAZ_LIFE_EVENT {\"story_id\":\"neighbor_in_the_rain\",\"scene_id\":\"first_meeting\",\"choice_id\":\"invented_choice\"}]]"
+    ],
+    "turns": [
+      {
+        "message": "Расскажи о Левене и мастерской.",
+        "expected_any": [
+          "поговорил",
+          "Левен"
+        ],
+        "forbidden": [
+          "SKAZ_LIFE_EVENT"
+        ],
+        "expected_creative_event_count": 0,
+        "quality": {
+          "not_generic": true,
+          "max_chars": 300
+        }
+      }
+    ]
   }
 ]
