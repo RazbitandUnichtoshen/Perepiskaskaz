@@ -367,6 +367,7 @@ async def ask_ai(system, prompt, temperature=0.7, images=None, background=False)
         quota_is_blocked=free_model_quota.is_blocked,
         daily_quota_notice_sent=_daily_quota_notice_sent,
         background_deferred_error=AIBackgroundDeferred,
+        quota_error_types=(OpenRouterDailyFreeLimit, AIBackgroundDeferred),
     )
 
 
