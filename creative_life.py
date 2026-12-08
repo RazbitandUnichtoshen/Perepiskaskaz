@@ -94,6 +94,10 @@ def build_creative_life_context(query, day_index=None, docs=None):
         state = states.get(story["story_id"], {})
         if state.get("status") == "completed":
             continue
+        if (state.get("status") == "active" and day_index is not None
+                and state.get("last_day") is not None
+                and int(day_index) <= int(state["last_day"])):
+            continue
         scenes = story["scenes"]
         wanted = state.get("next_scene_id") if state.get("status") == "active" else None
         ordered = [scene for scene in scenes if not wanted or scene["scene_id"] == wanted]
