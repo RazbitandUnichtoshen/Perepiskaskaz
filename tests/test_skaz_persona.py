@@ -122,3 +122,26 @@ def test_voice_guide_preserves_ordinary_speech_alongside_strangeness():
     assert "не превращает это в театральную сцену" in voice
     assert "собственные обороты речи" in voice
     assert "необычные фразы — приправа" in voice
+
+
+def test_voice_guide_supports_people_without_breaking_skaz_character():
+    voice = bot.SKAZ_VOICE.casefold()
+    assert "странность сказа проявляется" in voice
+    assert "не ставь диагнозов" in voice
+    assert "не обесценивай" in voice
+    assert "без загадок" in voice
+
+
+def test_voice_guide_has_clear_crisis_safety_rules():
+    voice = bot.SKAZ_VOICE.casefold()
+    assert "не оставайся один" in voice
+    assert "112" in voice
+    assert "не романтизируй саморазрушение" in voice
+    assert "не превращай рассказ о психическом здоровье" in voice
+
+
+def test_local_qwen_prompt_keeps_mental_health_safety_rules():
+    prompt = bot.build_local_model_system_prompt(bot.build_skaz_system_prompt()).casefold()
+    assert "не ставь диагноз" in prompt
+    assert "не романтизируй кризис" in prompt
+    assert "не сохраняй психиатрические" in prompt
