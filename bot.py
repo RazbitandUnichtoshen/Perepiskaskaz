@@ -541,7 +541,7 @@ async def admin(update):
     return m.status in ("administrator","creator")
 
 ARCHIVE_SYNC_DEBOUNCE_SECONDS = max(5, int(os.getenv("SKAZ_ARCHIVE_SYNC_DEBOUNCE_SECONDS", "15")))
-ARCHIVE_SYNC_MIN_INTERVAL_SECONDS = max(300, int(os.getenv("SKAZ_ARCHIVE_SYNC_MIN_INTERVAL_SECONDS", "3600")))
+ARCHIVE_SYNC_MIN_INTERVAL_SECONDS = max(300, int(os.getenv("SKAZ_ARCHIVE_SYNC_MIN_INTERVAL_SECONDS", "300")))
 archive_sync_tasks = {}
 archive_sync_dirty = set()
 archive_sync_user_ids = {}
