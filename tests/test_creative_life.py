@@ -421,20 +421,18 @@ def test_offscreen_npc_event_advances_after_authored_delay_without_becoming_skaz
 def test_offscreen_event_is_only_offered_for_its_authored_reveal_scene(tmp_path, monkeypatch):
     _start_olven_record_branch(tmp_path, monkeypatch)
     creative_life.advance_creative_life_offscreen(11, "2026-12-10T12:00:00+00:00")
-    story = next(
-        item for item in creative_life.load_creative_life_stories()
-        if item["story_id"] == "key_that_changed_hands"
+    unrelated, unrelated_offered = creative_life.build_creative_life_context(
+        "Поговорим о погоде", day_index=12
     )
-    scene = next(item for item in story["scenes"] if item["scene_id"] == "marten_confession")
-    choice = next(item for item in scene["choices"] if item["choice_id"] == "let_marten_explain")
-    creative_life.record_creative_life_event(
-        {"story": story, "scene": scene, "choice": choice, "summary": choice["outcome"]},
-        12, "2026-12-11T12:00:00+00:00",
+    assert unrelated == ""
+    assert unrelated_offered == set()
+    context, offered = creative_life.build_creative_life_context(
+        "Мартен и старые записи", day_index=12
     )
-    # The beat was only revealed for marten_confession, not an unrelated scene.
-    assert storage.get_skaz_creative_world_events(
-        story_id="key_that_changed_hands", reveal_scene_id="box_in_storehouse"
-    ) == []
+    event_ids = creative_life.offered_offscreen_event_ids_for_scenes(offered)
+    assert ("key_that_changed_hands", "marten_confession") in offered
+    assert ("key_that_changed_hands", "olven_finds_smudged_register_note") in event_ids
+    assert "Олвен" in context
 
 
 def test_skaz_can_learn_offscreen_event_only_through_offered_scene_marker(tmp_path, monkeypatch):
