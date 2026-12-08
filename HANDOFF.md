@@ -270,3 +270,13 @@
 - Validate #1155 (run 48064725595) — success: 298 passed, 3 subtests passed. Проверены restart/reopen persistence, повторная инициализация, integrity_check и additive migration person_profiles.
 - Добавлен следующий regression-тест старой таблицы messages: сохранение существующей записи и миграция person_analysed. Коммит a0ce1eeae39ca4654875a92ab6379687bb2eb637. Его результат ожидает штатного CI.
 - Не запускать workflow вручную; использовать только естественный push-triggered run, если он появится.
+
+
+## Панель владельца — исходники первого слоя, 2026-12-08
+- Правильный репозиторий: RazbitandUnichtoshen/Perepiskaskaz, ветка main.
+- Добавлен OwnerPanelActivity.java и вход в него с главного экрана; активность закрыта в Manifest.
+- Добавлен owner_panel.py: app-private JSON IPC, список доступных личных контактов, проверка закреплённого owner ID, генерация черновика через общий ask_ai, подтверждение/отмена, журнал статусов, защита от повторной отправки.
+- bot.py запускает фоновый обработчик панели; Gradle включает новый Python-модуль в APK.
+- Добавлен tests/test_owner_panel.py для адресатов, owner gate, черновика и idempotent delivery.
+- Первый слой ещё не собран в APK и не проверен на Android. Не запускать сборку APK без отдельной просьбы владельца.
+- Следующие этапы: реальные world-state events и планирование сообщений. Не утверждать, что они уже работают.
