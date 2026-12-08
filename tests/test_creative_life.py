@@ -286,3 +286,12 @@ def test_cross_npc_scene_applies_different_relationship_effects_atomically(tmp_p
         history = storage.get_skaz_npc_history(npc_id)
         assert len(history) == 1
         assert history[0]["source"] == "creative_story"
+
+def test_autonomous_initiative_can_offer_a_new_scene_without_user_keyword(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    context, offered = creative_life.build_creative_life_context(
+        "Как дела?", day_index=5, allow_new=True
+    )
+    assert offered == {("neighbor_in_the_rain", "first_meeting")}
+    assert "Сосед по дождю" in context
+    assert "ещё не прожита" in context
