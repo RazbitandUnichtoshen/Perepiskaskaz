@@ -15,10 +15,10 @@ from storage import (
 )
 
 _STORY_BLOCK = re.compile(
-    r"<!--\\s*SKAZ_LIFE_STORY\\s*(\\{.*?\\})\\s*SKAZ_LIFE_STORY\\s*-->",
+    r"<!--\s*SKAZ_LIFE_STORY\s*(\{.*?\})\s*SKAZ_LIFE_STORY\s*-->",
     re.DOTALL,
 )
-_EVENT_MARKER = re.compile(r"\\[\\[SKAZ_LIFE_EVENT\\s+(\\{.*?\\})\\s*\\]\\]", re.DOTALL)
+_EVENT_MARKER = re.compile(r"\[\[SKAZ_LIFE_EVENT\s+(\{.*?\})\s*\]\]", re.DOTALL)
 _GENERIC_LIFE_QUESTIONS = (
     "как дела", "как ты", "чем занимаешься", "что делаешь",
     "что нового", "как поживаешь", "как прошёл день", "как прошел день",
@@ -129,7 +129,7 @@ def build_creative_life_context(query, day_index=None, docs=None):
         "Не добавляй метку за одно упоминание истории, гипотетический ответ или "
         "обсуждение вариантов."
     )
-    return "\\n".join(lines), {story["story_id"]}
+    return "\n".join(lines), {story["story_id"]}
 
 
 def extract_creative_life_event(answer, offered_story_ids=None):
@@ -139,7 +139,7 @@ def extract_creative_life_event(answer, offered_story_ids=None):
     matches = list(_EVENT_MARKER.finditer(text))
     if not matches:
         # Never leak malformed/internal marker fragments to Telegram.
-        cleaned = re.sub(r"\\[\\[SKAZ_LIFE_EVENT.*?$", "", text, flags=re.DOTALL).rstrip()
+        cleaned = re.sub(r"\[\[SKAZ_LIFE_EVENT.*?$", "", text, flags=re.DOTALL).rstrip()
         return cleaned, None
     match = matches[-1]
     cleaned = (text[:match.start()] + text[match.end():]).rstrip()
