@@ -681,3 +681,9 @@
 - Serialized meeting creation and promise completion before reading pending/open state. This prevents competing callbacks from applying divergent outcomes or duplicating relationship consequences.
 - Added a lifecycle regression covering first encounter, accepted meeting, promise kept, conflicting duplicate outcome, repeated daily processing, and database reinitialization. CI result must be recorded only after the normal push workflow completes.
 - No Android APK, device runtime, Telegram live host, or physical SQLite file was touched.
+
+
+## NPC consequence atomicity — CI result (2026-12-08)
+- Validate #1279 (`48073719656`) — success. Python compile step and SQLite storage test step completed successfully.
+- The new regression covers the encounter → meeting → promise-kept chain, repeated processing, conflicting duplicate outcome, persisted trust/deed counts, life-ledger entries and repeated database initialization.
+- No Android APK, physical device, Telegram live host, or physical power-loss behavior was tested.

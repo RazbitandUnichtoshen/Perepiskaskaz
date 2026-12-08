@@ -237,3 +237,7 @@ Android runtime path binding and post-initialization read-only database health c
 
 ### NPC consequence integrity — 2026-12-08
 NPC meeting completion previously allowed a losing concurrent worker to append a deed and change trust after its conditional meeting-status update affected zero rows. The transition now acquires a SQLite write lock before reading, and side effects require the winning update. Meeting acceptance and promise resolution are also serialized before reading state. A restart/replay regression covers meeting and promise consequences; CI status is recorded in HANDOFF after the normal workflow completes.
+
+
+### NPC consequence integrity — CI verified
+Validate #1279 (`48073719656`) passed on 2026-12-08, including Python compilation and the SQLite storage test step. The restart/replay regression now covers one meeting and one kept promise without duplicate trust/deed/ledger effects. Android and Telegram live runtime remain unverified.

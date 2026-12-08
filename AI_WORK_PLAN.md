@@ -319,4 +319,4 @@
 - [x] Inspect meeting and promise transitions for duplicate side effects under concurrent background ticks/callbacks.
 - [x] Serialize meeting acceptance/completion and promise resolution before reading pending/open rows; gate meeting deeds/trust/ledger updates on the winning conditional update.
 - [x] Add a persistence/replay test for encounter → meeting → promise → trust changes.
-- [ ] Await normal CI and record exact pass/fail counts; do not infer Android or Telegram runtime behavior from unit tests.
+- [x] Validate #1279 (run 48073719656) — success; compileall and SQLite storage test step passed. Do not infer Android or Telegram runtime behavior from unit tests.

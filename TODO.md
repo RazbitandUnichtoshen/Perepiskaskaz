@@ -326,4 +326,4 @@
 ## NPC consequence idempotency — 2026-12-08
 - [x] Add transactional guards for NPC meeting acceptance/completion and promise resolution; side effects are gated on the winning state transition.
 - [x] Add restart/replay regression for encounter → meeting → promise → relationship trust/deed/ledger counts.
-- [ ] Record the normal CI result after the commit is validated; Android runtime remains a separate owner-controlled check.
+- [x] Validate #1279 (run 48073719656) — success; Python compile and SQLite storage test step passed. Android runtime remains a separate owner-controlled check.
