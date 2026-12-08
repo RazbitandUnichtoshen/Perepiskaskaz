@@ -177,3 +177,12 @@ class DialogueDirectorTests(unittest.TestCase):
         decision = analyze_message("Да, именно.")
         self.assertEqual(decision["intent"], "agreement")
         self.assertFalse(decision["can_handle_offline"])
+
+
+    def test_identity_reply_keeps_skaz_distinct_from_book_characters(self):
+        answer = respond("Кто ты?")
+        self.assertIn("Сказ", answer)
+        self.assertIn("Кагалот", answer)
+        self.assertIn("шесть лап", answer)
+        self.assertIn("два хвоста", answer)
+        self.assertNotIn("Китан", answer)
