@@ -94,3 +94,11 @@ Android runtime startup now records a read-only SQLite health snapshot after sch
 - Android Kotlin compile check #21 (run 48067541309) — success; Kotlin/Java compile tasks passed. No APK packaging or device installation was performed.
 - Validate #1195 initially failed because two test lines were concatenated during file editing; fixed in c18d9f7 and the full Validate #1205 run passed. No workflow rerun or manual dispatch was used.
 - Runtime startup now checks SQLite after init_db() using read-only quick_check/integrity_check and logs only operational metadata. Actual physical Android restart/database persistence remains unverified.
+
+
+### Панель владельца — календарь и планировщик
+- Validate #1206 (run 48067916523): success, 310 passed, 3 subtests.
+- Android Kotlin compile check #24 (run 48067916494): success; Kotlin/Java sources compile, APK packaging intentionally not run.
+- Date/time picker sends the device-local offset; event and scheduled-delivery timestamps are shown in the device timezone while backend stores UTC.
+- Persistent events enter the daily world ledger when their world day arrives, with no automatic claim that a real meeting occurred. Scheduled deliveries are cancelled if the recipient becomes unavailable or the event time has passed.
+- APK and physical-device/Telegram delivery checks remain outstanding.
