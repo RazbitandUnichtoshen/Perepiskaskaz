@@ -19,7 +19,7 @@ class OfflineCoreTests(unittest.TestCase):
 
     def test_greeting_avoids_immediate_repeat_in_same_conversation(self):
         first = respond("Привет!", variant_seed="same-chat")
-        context = f"Собеседник: Привет!\\nСказ: {first}"
+        context = "\\n".join(("Собеседник: Привет!", f"Сказ: {first}"))
         second = respond("Привет!", context=context, variant_seed="same-chat")
         self.assertNotEqual(first, second)
 
