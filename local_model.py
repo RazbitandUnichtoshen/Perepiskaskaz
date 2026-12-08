@@ -207,7 +207,7 @@ async def local_model_response_async(system, prompt, *, response_fn, diagnostic)
     try:
         return await asyncio.wait_for(
             asyncio.to_thread(response_fn, system, prompt),
-            timeout=18,
+            timeout=45 if os.getenv("SKAZ_LOCAL_PROVIDER", "").strip().lower() == "ollama" else 18,
         )
     except asyncio.TimeoutError:
         # wait_for cancels the coroutine, not the worker/native inference.
