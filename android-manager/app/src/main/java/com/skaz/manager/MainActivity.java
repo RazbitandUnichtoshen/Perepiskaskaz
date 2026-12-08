@@ -144,6 +144,8 @@ public class MainActivity extends Activity {
         addButton(root, "УДАЛИТЬ СОХРАНЁННЫЕ ТОКЕНЫ", v -> clearCredentials());
 
         section(root, "УПРАВЛЕНИЕ СКАЗОМ");
+        addButton(root, "ОТКРЫТЬ ПАНЕЛЬ ВЛАДЕЛЬЦА", v ->
+                startActivity(new Intent(this, OwnerPanelActivity.class)));
         addButton(root, "СКАЧАТЬ ПОСЛЕДНЮЮ ВЕРСИЮ СКАЗА", v -> runManager("update"));
         addButton(root, "ЗАПУСТИТЬ СКАЗА", v -> runManager("start"));
         addButton(root, "ОСТАНОВИТЬ", v -> runManager("stop"));
