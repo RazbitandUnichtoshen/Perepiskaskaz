@@ -362,3 +362,19 @@ def test_autonomous_new_story_opportunities_rotate_by_world_day(tmp_path, monkey
     )
     assert len(day_five) == 1 and len(day_six) == 1
     assert day_five != day_six
+
+def test_walking_away_without_contact_does_not_create_false_acquaintance(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    story = next(
+        item for item in creative_life.load_creative_life_stories()
+        if item["story_id"] == "neighbor_in_the_rain"
+    )
+    scene = story["scenes"][0]
+    choice = next(item for item in scene["choices"] if item["choice_id"] == "wait_quietly")
+    result = creative_life.record_creative_life_event(
+        {"story": story, "scene": scene, "choice": choice, "summary": choice["outcome"]},
+        70, "2026-12-09T00:00:00+00:00",
+    )
+    assert result["created"] is True
+    assert storage.get_skaz_npc_relationships() == []
+    assert storage.get_skaz_creative_story_states()[0]["status"] == "completed"
