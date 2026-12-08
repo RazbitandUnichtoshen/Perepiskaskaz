@@ -115,3 +115,50 @@ def test_fallback_formats_skaz_location_in_correct_russian_case():
     assert answer is not None
     assert "на чердаке старого дома" in answer.lower()
     assert "в чердак" not in answer.lower()
+
+
+class DialogueDirectorTests(unittest.TestCase):
+    def test_exact_greeting_is_high_confidence_offline(self):
+        from core_engine import analyze_message
+        decision = analyze_message("Привет!")
+        self.assertEqual(decision["intent"], "greeting")
+        self.assertTrue(decision["can_handle_offline"])
+        self.assertGreaterEqual(decision["confidence"], 0.95)
+
+    def test_unknown_fact_question_is_delegated_to_ai(self):
+        from core_engine import analyze_message
+        decision = analyze_message("Кто такой Китан и что с ним случилось?")
+        self.assertEqual(decision["intent"], "question")
+        self.assertFalse(decision["can_handle_offline"])
+        self.assertEqual(decision["strategy"], "knowledge_or_memory_ai")
+
+    def test_follow_up_is_kept_with_ai_for_context(self):
+        from core_engine import analyze_message
+        decision = analyze_message("А почему так?")
+        self.assertEqual(decision["intent"], "follow_up")
+        self.assertFalse(decision["can_handle_offline"])
+
+    def test_image_always_requires_multimodal_ai(self):
+        from core_engine import analyze_message
+        decision = analyze_message("Что здесь?", has_image=True)
+        self.assertEqual(decision["strategy"], "multimodal_ai")
+        self.assertFalse(decision["can_handle_offline"])
+
+    def test_local_world_question_can_be_answered_offline_only_with_state(self):
+        from core_engine import analyze_message
+        without_state = analyze_message("Чем занимаешься?")
+        with_state = analyze_message("Чем занимаешься?", life_state={"location": "у моста"})
+        self.assertFalse(without_state["can_handle_offline"])
+        self.assertTrue(with_state["can_handle_offline"])
+
+    def test_explicit_advice_request_is_classified_separately(self):
+        from core_engine import analyze_message
+        decision = analyze_message("Посоветуй, что делать после ссоры")
+        self.assertEqual(decision["intent"], "advice")
+        self.assertTrue(decision["can_handle_offline"])
+
+    def test_agreement_is_not_mistaken_for_a_new_question(self):
+        from core_engine import analyze_message
+        decision = analyze_message("Да, именно.")
+        self.assertEqual(decision["intent"], "agreement")
+        self.assertEqual(decision["act"], "acknowledge")
