@@ -291,3 +291,11 @@
 - Validate #1224 failed one new subprocess test because its child process resolved `SKAZ_DATA_DIR/group_chronicle.db` while the parent fixture inspected a different filename. The fixture was corrected to point both processes at the exact same app-data database path.
 - Validate #1228 exercised the corrected subprocess tests successfully, but the overall suite had one unrelated failure in the newly added owner-panel late-event test: it assumed the target event would be the first calendar row. The assertion now locates the event by its stable `action_id` before checking `expired`.
 - This test-only correction is awaiting the next normal push CI. No Actions rerun or manual dispatch was used.
+
+
+### 2026-12-08 — SQLite connection lifecycle and legacy migration verification
+- [x] Test connection cleanup on successful commit and rollback; preserve transaction semantics while closing every handle.
+- [x] Cover every current additive migration in `storage.init_db()` with representative legacy rows and default values.
+- [x] Validate #1244 (`48070136043`) — success: 316 passed, 3 subtests; Python compileall passed.
+- [ ] Physical Android restart/reopen check remains a manual owner-controlled step; no APK packaging or live service restart was performed.
+- [ ] Next code-quality package: extend the deterministic dialogue evaluation set and add explicit long-term continuity/restart cases, without using raw private transcript text.
