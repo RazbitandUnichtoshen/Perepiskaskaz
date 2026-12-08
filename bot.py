@@ -79,7 +79,13 @@ def _compact_markdown_sections(text, preferred_titles, per_section_chars, fallba
         if current_title in wanted:
             body = "\n".join(current_lines).strip()
             if body:
-                selected.append(f"## {current_title}\n{body[:per_section_chars]}")
+                if len(body) > per_section_chars:
+                    marker = "\n[… ]\n"
+                    available = per_section_chars - len(marker)
+                    head_chars = (available * 2) // 3
+                    tail_chars = available - head_chars
+                    body = body[:head_chars] + marker + body[-tail_chars:]
+                selected.append(f"## {current_title}\n{body}")
 
     for line in source.splitlines():
         if line.startswith("#"):
@@ -127,7 +133,7 @@ def build_local_model_system_prompt(system):
                 "Чего он хочет",
                 "Единая память о знакомых в разных беседах",
             ),
-            per_section_chars=280,
+            per_section_chars=230,
             fallback_chars=900,
         )
         voice_excerpt = _compact_markdown_sections(
@@ -145,7 +151,7 @@ def build_local_model_system_prompt(system):
                 "Защита от речевых повторов",
                 "Последняя проверка перед отправкой",
             ),
-            per_section_chars=250,
+            per_section_chars=210,
             fallback_chars=1900,
         )
     else:
