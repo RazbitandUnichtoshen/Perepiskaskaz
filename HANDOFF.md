@@ -365,3 +365,10 @@
 - Validate #1279 (`48073719656`) — success. Python compile step and SQLite storage test step completed successfully.
 - The new regression covers the encounter → meeting → promise-kept chain, repeated processing, conflicting duplicate outcome, persisted trust/deed counts, life-ledger entries and repeated database initialization.
 - No Android APK, physical device, Telegram live host, or physical power-loss behavior was tested.
+
+
+## Контрольная точка — 2026-12-08
+- HEAD: 86f6975. Диспетчер согласован с уже существующим ответом core_engine на «Как дела?»: offline только при наличии подтверждённого world state; без него — передача ИИ.
+- Добавлены тесты с состоянием мира и без него. Validate #1283 (run 48074498008) — success, полный pytest и compileall прошли.
+- TODO.md очищен от устаревших повторяющихся пунктов и содержит 18 активных задач. Реестр функций остаётся в FEATURE_REGISTRY.md.
+- Следующий технический шаг: завершить аудит пересечений bot.py/core_engine.py и объединять только реальные дубли с тестами. Физический Android и живой Telegram не трогались.

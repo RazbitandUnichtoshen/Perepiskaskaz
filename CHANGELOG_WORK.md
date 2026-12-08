@@ -687,3 +687,10 @@
 - Validate #1279 (`48073719656`) — success. Python compile step and SQLite storage test step completed successfully.
 - The new regression covers the encounter → meeting → promise-kept chain, repeated processing, conflicting duplicate outcome, persisted trust/deed counts, life-ledger entries and repeated database initialization.
 - No Android APK, physical device, Telegram live host, or physical power-loss behavior was tested.
+
+
+## 2026-12-08 — согласование диспетчера и офлайн-ядра
+- В core_engine.py диспетчер теперь распознаёт вопрос «Как дела?» как офлайн-ответ только при наличии состояния живого мира; ответ использует сохранённое занятие/погоду, а не придумывает их.
+- Без данных мира вопрос остаётся у ИИ. Добавлены оба регрессионных сценария в tests/test_core_engine.py.
+- Первый CI-прогон выявил ошибку экранирования regex; она исправлена отдельным коммитом до успешной проверки.
+- Validate #1283 (run 48074498008) — success: compileall и полный pytest завершились успешно.
