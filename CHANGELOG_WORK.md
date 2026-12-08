@@ -628,3 +628,9 @@
 - Android Kotlin compile check #21 (run 48067541309) — success; Kotlin/Java compile tasks passed. No APK packaging or device installation was performed.
 - Validate #1195 initially failed because two test lines were concatenated during file editing; fixed in c18d9f7 and the full Validate #1205 run passed. No workflow rerun or manual dispatch was used.
 - Runtime startup now checks SQLite after init_db() using read-only quick_check/integrity_check and logs only operational metadata. Actual physical Android restart/database persistence remains unverified.
+
+
+### Проверка календаря и последнего Android UI, 2026-12-08
+- Validate #1206 (run 48067916523) — success: 310 passed, 3 subtests; Python compileall passed.
+- Android Kotlin compile check #24 (run 48067916494) — success after adding local-time display for calendar and queued messages.
+- The first Validate attempt exposed an existing concatenated test method in tests/test_diagnostics.py; fixed in c18d9f77, then the natural push-triggered Validate passed. No manual dispatch was used.
