@@ -10,8 +10,8 @@ def test_private_archive_is_rendered_as_readable_transcript(tmp_path):
     archive = tmp_path / "conversations" / "v2" / ("private_" + "a" * 64 + ".jsonl.gz")
     archive.parent.mkdir(parents=True)
     with gzip.open(archive, "wt", encoding="utf-8") as handle:
-        handle.write(json.dumps({"time": "2026-12-08T10:00:00Z", "role": "Путник", "text": "Привет"}) + "\\n")
-        handle.write(json.dumps({"time": "2026-12-08T10:00:01Z", "role": "Сказ", "text": "Здравствуй"}) + "\\n")
+        handle.write(json.dumps({"time": "2026-12-08T10:00:00Z", "role": "Путник", "text": "Привет"}) + "\n")
+        handle.write(json.dumps({"time": "2026-12-08T10:00:01Z", "role": "Сказ", "text": "Здравствуй"}) + "\n")
     records = load_archive(archive)
     transcript = render_transcript(records)
     assert "Путник" in transcript and "Сказ" in transcript
