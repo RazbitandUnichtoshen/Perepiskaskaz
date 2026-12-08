@@ -194,25 +194,44 @@ def local_model_response(system, prompt, *, available, call_lock, diagnostic, ha
         )
         return value[:7000]
     except Exception as error:
-        # The Kotlin bridge closes its Engine on generation errors and cannot
-        # recover without reinitialization. Disable it until the next app start.
-        os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
-        diagnostic("local_model_generation_failed", exception_type=type(error).__name__, disabled_until_restart=True)
+        # LiteRT-LM may leave its native Engine unusable after an inference error.
+        # Ollama is an external service: a transient timeout/server restart must
+        # not permanently disable local inference for the rest of the process.
+        is_ollama = os.getenv("SKAZ_LOCAL_PROVIDER", "").strip().lower() == "ollama"
+        if not is_ollama:
+            os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
+        diagnostic(
+            "local_model_generation_failed",
+            backend="ollama" if is_ollama else "litert",
+            exception_type=type(error).__name__,
+            retryable=is_ollama,
+            disabled_until_restart=not is_ollama,
+        )
         return ""
     finally:
         call_lock.release()
 
 
 async def local_model_response_async(system, prompt, *, response_fn, diagnostic):
+    is_ollama = os.getenv("SKAZ_LOCAL_PROVIDER", "").strip().lower() == "ollama"
+    timeout_seconds = max(30, int(os.getenv("SKAZ_OLLAMA_TIMEOUT_SECONDS", "90"))) if is_ollama else 18
     try:
         return await asyncio.wait_for(
             asyncio.to_thread(response_fn, system, prompt),
-            timeout=45 if os.getenv("SKAZ_LOCAL_PROVIDER", "").strip().lower() == "ollama" else 18,
+            timeout=timeout_seconds,
         )
     except asyncio.TimeoutError:
         # wait_for cancels the coroutine, not the worker/native inference.
-        # Disable new calls for this process; the worker's lock remains held until it exits.
-        os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
-        diagnostic("local_model_timeout", timeout_seconds=18, disabled_until_restart=True)
+        # The worker's lock remains held until it exits, preventing overlapping calls.
+        # Ollama can recover after a cold start; LiteRT's Engine requires app restart.
+        if not is_ollama:
+            os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
+        diagnostic(
+            "local_model_timeout",
+            backend="ollama" if is_ollama else "litert",
+            timeout_seconds=timeout_seconds,
+            retryable=is_ollama,
+            disabled_until_restart=not is_ollama,
+        )
         return ""
  
