@@ -92,7 +92,7 @@ class DiagnosticLogTests(unittest.TestCase):
     def test_conversation_snapshot_keeps_source_ids_for_memory_audit(self):
         snapshot = diagnostics.build_conversation_snapshot([
             {"role": "user", "speaker": "Путник", "time": "2026-12-08T10:00:00Z",
-             "source_id": "321", "text": "Вернёмся к настройке памяти позже."},
+             "source_id": "db:321", "text": "Вернёмся к настройке памяти позже."},
             {"role": "assistant", "time": "2026-12-08T10:04:00Z",
              "source_id": "reply:88", "text": "Я обещаю вернуться к этому вопросу."},
             {"role": "memory", "speaker": "СТРУКТУРИРОВАННАЯ ПАМЯТЬ",
