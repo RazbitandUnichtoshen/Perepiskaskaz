@@ -129,22 +129,28 @@ def build_creative_life_context(query, day_index=None, docs=None):
         "Не добавляй метку за одно упоминание истории, гипотетический ответ или "
         "обсуждение вариантов."
     )
-    return "\n".join(lines), {story["story_id"]}
+    return "\n".join(lines), {(story["story_id"], scene["scene_id"])}
 
 
-def extract_creative_life_event(answer, offered_story_ids=None):
-    """Remove internal markers and return only a validated offered choice."""
+def extract_creative_life_event(answer, offered_scene_ids=None):
+    """Remove internal markers and accept one choice only for the exact offered scene."""
     text = str(answer or "")
-    offered = set(offered_story_ids or ())
+    offered = {
+        (str(item[0]), str(item[1]))
+        for item in (offered_scene_ids or ())
+        if isinstance(item, (tuple, list)) and len(item) == 2
+    }
     matches = list(_EVENT_MARKER.finditer(text))
     if not matches:
         # Never leak malformed/internal marker fragments to Telegram.
-        cleaned = re.sub(r"\[\[SKAZ_LIFE_EVENT.*?$", "", text, flags=re.DOTALL).rstrip()
+        cleaned = re.sub(r"\\[\\[SKAZ_LIFE_EVENT.*?$", "", text, flags=re.DOTALL).rstrip()
         return cleaned, None
-    match = matches[-1]
-    cleaned = (text[:match.start()] + text[match.end():]).rstrip()
+    cleaned = _EVENT_MARKER.sub("", text).rstrip()
+    # Multiple claims in one response are ambiguous; strip them all and persist none.
+    if len(matches) != 1:
+        return cleaned, None
     try:
-        payload = json.loads(match.group(1))
+        payload = json.loads(matches[0].group(1))
     except (TypeError, ValueError):
         return cleaned, None
     if not isinstance(payload, dict):
@@ -152,7 +158,7 @@ def extract_creative_life_event(answer, offered_story_ids=None):
     story_id = str(payload.get("story_id") or "")
     scene_id = str(payload.get("scene_id") or "")
     choice_id = str(payload.get("choice_id") or "")
-    if not story_id or story_id not in offered:
+    if (story_id, scene_id) not in offered:
         return cleaned, None
     for story in load_creative_life_stories():
         if story["story_id"] != story_id:
