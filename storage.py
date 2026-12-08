@@ -324,15 +324,24 @@ def get_person_memory_revisions(user, limit=30):
     return result
 
 
-def mark_person_messages_analysed(user):
+def mark_person_messages_analysed(user, message_ids=None):
+    """Mark only the batch actually summarized; None retains the legacy all-pending behavior."""
     with connect() as c:
-        c.execute(
+        query = (
             "UPDATE messages SET person_analysed=1 WHERE user_id=? AND EXISTS ("
             "SELECT 1 FROM memory_consents mc WHERE mc.chat_id=messages.chat_id "
             "AND mc.user_id=messages.user_id AND mc.enabled=1 "
-            "AND messages.created_at>=mc.updated_at)",
-            (int(user),),
+            "AND messages.created_at>=mc.updated_at)"
         )
+        args = [int(user)]
+        if message_ids is not None:
+            ids = list(dict.fromkeys(int(value) for value in message_ids))
+            if not ids:
+                return 0
+            query += " AND id IN (" + ",".join("?" for _ in ids) + ")"
+            args.extend(ids)
+        cursor = c.execute(query, args)
+        return cursor.rowcount
 
 
 def forget_person_data(user):
