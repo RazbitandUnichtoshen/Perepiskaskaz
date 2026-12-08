@@ -912,3 +912,65 @@ def test_legacy_world_schema_migrations_preserve_rows_and_additive_defaults(tmp_
         assert connection.execute(
             "SELECT body FROM skaz_npc_events WHERE npc_id='innkeeper' AND day_index=8"
         ).fetchone()[0] == "Нужен новый гвоздь"
+
+
+
+def test_person_continuity_and_revision_history_survive_process_restart(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "group_chronicle.db")
+    storage.init_db()
+    user_id = 909
+    first = {
+        "open_threads": [
+            {"text": "Проверить долговременную память после перезапуска",
+             "status": "open", "evidence_ids": ["db:101", "reply:202"]}
+        ],
+        "commitments": [
+            {"text": "Сохранить обещание и вернуться к нему",
+             "status": "open", "evidence_ids": ["db:103"]}
+        ],
+        "unresolved_questions": [], "preferences": [], "corrections": [],
+        "important_context": [],
+    }
+    storage.save_person_profile(
+        user_id, "Путник", "Личный портрет", "2026-12-08T10:00:00Z",
+        group_profile="Безопасный общий портрет", continuity=first,
+    )
+    second = {
+        **first,
+        "open_threads": first["open_threads"] + [
+            {"text": "Проверить восстановление истории изменений",
+             "status": "open", "evidence_ids": ["db:104"]}
+        ],
+    }
+    storage.save_person_profile(
+        user_id, "Путник", "Обновлённый личный портрет", "2026-12-08T11:00:00Z",
+        group_profile="Обновлённый общий портрет", continuity=second,
+    )
+    assert storage.get_person_memory_revision_count(user_id) == 2
+
+    # A fresh interpreter opens the same data directory, simulating a bot restart.
+    env = dict(os.environ)
+    env["SKAZ_DATA_DIR"] = str(tmp_path)
+    root = str(Path(__file__).resolve().parents[1])
+    env["PYTHONPATH"] = root + os.pathsep + env.get("PYTHONPATH", "")
+    script = (
+        "import json, storage; "
+        "storage.init_db(); "
+        "print(json.dumps({"
+        "'profile': storage.get_person_profile(909), "
+        "'group_profile': storage.get_person_profile(909, for_group=True), "
+        "'continuity': storage.get_person_continuity(909), "
+        "'revision_count': storage.get_person_memory_revision_count(909), "
+        "'revisions': storage.get_person_memory_revisions(909)"
+        "}, ensure_ascii=False))"
+    )
+    recovered = __import__("json").loads(subprocess.check_output(
+        [sys.executable, "-c", script], env=env, text=True
+    ))
+
+    assert recovered["profile"] == "Обновлённый личный портрет"
+    assert recovered["group_profile"] == "Обновлённый общий портрет"
+    assert recovered["continuity"] == second
+    assert recovered["revision_count"] == 2
+    assert len(recovered["revisions"]) == 2
+    assert recovered["revisions"][-1]["memory"]["continuity"] == second
