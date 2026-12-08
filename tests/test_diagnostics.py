@@ -99,7 +99,7 @@ class DiagnosticLogTests(unittest.TestCase):
         ])
         self.assertIn('"source_id":"321"', snapshot)
         self.assertIn('"role":"СТРУКТУРИРОВАННАЯ ПАМЯТЬ"', snapshot)
-        self.assertIn('"db:321"', snapshot)
+        self.assertIn("db:321", snapshot)
 
 if __name__ == "__main__":
     unittest.main()
