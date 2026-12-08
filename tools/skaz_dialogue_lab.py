@@ -152,7 +152,7 @@ class DialogueHarness:
             + ". Выбери сам, участвовать ли; можешь отказаться или уйти. "
             "Если сцена реально произошла, добавь служебную метку в конце ответа."
         )
-        return context, {story["story_id"]}
+        return context, {(story["story_id"], scene["scene_id"])}
 
     def _record_creative_life_event(self, event, day_index, created_at):
         self.creative_events.append(event)
