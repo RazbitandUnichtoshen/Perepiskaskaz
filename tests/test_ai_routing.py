@@ -567,3 +567,40 @@ def test_local_model_system_prompt_supports_custom_system_text():
 
     assert "CUSTOM_VOICE_RULES" in compact
     assert "Ты — Telegram-Сказ" in compact
+
+
+def test_local_model_prompt_selects_late_persona_and_voice_sections():
+    from bot import build_local_model_system_prompt
+
+    persona = (
+        "# Персона Сказа\n"
+        "## Кто такой Сказ\nСамостоятельный чёрный кот.\n"
+        "## Неважный длинный раздел\n" + ("FILLER_PERSONA " * 300) + "\n"
+        "## Единая память о знакомых в разных беседах\n"
+        "Личное из ЛС не раскрывать в группе.\n"
+    )
+    voice = (
+        "# Голос Сказа\n"
+        "## Главный принцип\nРазговаривай естественно.\n"
+        "## Чистота русского языка\nГовори по-русски без случайных английских слов.\n"
+        "## Последняя проверка перед отправкой\n"
+        "Проверь падежи, прямой ответ и повторы.\n"
+        + ("FILLER_VOICE " * 300)
+    )
+    system = (
+        "LORE " * 300
+        + "ОТДЕЛЬНАЯ ПЕРСОНА И ЛИЧНАЯ ЛЕТОПИСЬ TELEGRAM-СКАЗА:\n"
+        + persona
+        + "\nРУКОВОДСТВО ПО ЖИВОЙ РЕЧИ И ПОСТРОЕНИЮ ФРАЗ:\n"
+        + voice
+    )
+
+    compact = build_local_model_system_prompt(system)
+
+    assert "Самостоятельный чёрный кот" in compact
+    assert "Личное из ЛС не раскрывать в группе" in compact
+    assert "Чистота русского языка" in compact
+    assert "Проверь падежи, прямой ответ и повторы" in compact
+    assert "FILLER_PERSONA" not in compact
+    assert "FILLER_VOICE" not in compact
+    assert len(compact) < 8000
