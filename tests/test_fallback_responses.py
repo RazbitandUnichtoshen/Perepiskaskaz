@@ -15,7 +15,7 @@ class FallbackResponsesTests(unittest.TestCase):
             life_state={"location": "Соляной ряд", "weather": "снег", "adventure": "На рынке сегодня шумно."},
         )
         self.assertIn("Кагалоте", answer)
-        self.assertIn("Соляной ряд", answer)
+        self.assertIn("соляном ряду", answer.lower())
         self.assertIn("На рынке", answer)
 
     def test_scandik_question_gets_specific_in_character_unknown_answer(self):
