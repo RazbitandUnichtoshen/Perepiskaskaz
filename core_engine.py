@@ -227,27 +227,27 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
                           reason="narrow_exact_social_turn")
             return result
 
-    if re.search(r"(?<!\\w)(?:почему|что за) долго (?:отвечаешь|молчишь)|задержк[аи] (?:связи|ответа)", lower):
+    if re.search(r"(?<!\w)(?:почему|что за) долго (?:отвечаешь|молчишь)|задержк[аи] (?:связи|ответа)", lower):
         result.update(intent="delay_question", act="explain", confidence=0.96,
                       mood="neutral", strategy="offline", can_handle_offline=True,
                       reason="known_in_character_explanation")
         return result
-    if re.search(r"\\b(?:кто ты|ты кто|расскажи о себе|что ты такое)\\b", lower):
+    if re.search(r"\b(?:кто ты|ты кто|расскажи о себе|что ты такое)\b", lower):
         result.update(intent="identity", act="introduce", confidence=0.97,
                       mood="playful", strategy="offline", can_handle_offline=True,
                       reason="stable_self_description")
         return result
-    if re.search(r"\\b(?:чем занимаешься|что делаешь|что поделываешь|как проводишь время)\\b", lower) and life_state:
+    if re.search(r"\b(?:чем занимаешься|что делаешь|что поделываешь|как проводишь время)\b", lower) and life_state:
         result.update(intent="activity", act="share", confidence=0.94,
                       mood="curious", strategy="offline", can_handle_offline=True,
                       reason="grounded_current_world_state")
         return result
-    if re.search(r"\\b(?:как дела|как ты|как поживаешь|как сам)\\b", lower) and life_state:
+    if re.search(r"\b(?:как дела|как ты|как поживаешь|как сам)\b", lower) and life_state:
         result.update(intent="wellbeing", act="share", confidence=0.91,
                       mood="friendly", strategy="offline", can_handle_offline=True,
                       reason="grounded_current_world_state")
         return result
-    if re.search(r"\\b(?:мне (?:страшно|тревожно|одиноко)|я (?:устал|устала|измотан|измотана|переживаю|боюсь)|тяжело на душе)\\b", lower):
+    if re.search(r"\b(?:мне (?:страшно|тревожно|одиноко)|я (?:устал|устала|измотан|измотана|переживаю|боюсь)|тяжело на душе)\b", lower):
         result.update(intent="emotional_support", act="support", confidence=0.88,
                       mood="concerned", strategy="offline", can_handle_offline=True,
                       reason="clear_support_signal")
@@ -257,7 +257,7 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
                       mood="thoughtful", strategy="offline", can_handle_offline=True,
                       reason="explicit_advice_request")
         return result
-    if re.search(r"^(?:а почему|почему так|и что дальше|а дальше|а как же|то есть|но ведь)\\b", lower):
+    if re.search(r"^(?:а почему|почему так|и что дальше|а дальше|а как же|то есть|но ведь)\b", lower):
         result.update(intent="follow_up", act="continue_topic", confidence=0.76,
                       strategy="contextual_ai", reason="depends_on_previous_turn")
         return result
@@ -265,11 +265,11 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
         result.update(intent="correction", act="repair", confidence=0.82,
                       strategy="contextual_ai", reason="requires_contextual_repair")
         return result
-    if re.search(r"[?？]$", text) or re.search(r"\\b(?:почему|зачем|как|что|где|когда|кто|можешь|поможешь)\\b", lower):
+    if re.search(r"[?？]$", text) or re.search(r"\b(?:почему|зачем|как|что|где|когда|кто|можешь|поможешь)\b", lower):
         result.update(intent="question", act="answer", confidence=0.78,
                       strategy="knowledge_or_memory_ai", reason="requires_answer_or_retrieval")
         return result
-    if re.search(r"\\b(?:ахаха|хаха|лол|))))|😂|🤣", lower):
+    if re.search(r"\b(?:ахаха|хаха|лол)\b|😂|🤣", lower):
         result.update(intent="humor", act="banter", confidence=0.68,
                       mood="playful", strategy="contextual_ai", reason="humor_needs_context")
         return result
