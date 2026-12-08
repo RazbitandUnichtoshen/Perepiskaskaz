@@ -37,11 +37,47 @@ _SUPPORT_SIGNAL_RE = re.compile(
     r"на пределе|на грани|в отчаянии)|"
     r"меня\s+(?:накрывает|трясе?т|давит)|"
     r"паническ|паника|тревог[а-яё]*|депрессивн|подавлен|"
+    r"не нравится (?:моя )?жизнь|хочу другую жизнь|хотел(?:а)? бы другую жизнь|устал(?:а)? от жизни|"
     r"нет сил|ничего не радует|не могу успокоиться|"
     r"не знаю, как дальше|не с кем поговорить|"
     r"хочется исчезнуть|хочу пропасть|всё бессмысленно)",
     re.IGNORECASE,
 )
+
+_DEPRESSION_SIGNAL_RE = re.compile(
+    r"депрессивн(?:ые|ых|ыми|ая|ое|ый)?\s+мысл|"
+    r"не нравится (?:моя )?жизнь|хочу другую жизнь|хотел(?:а)? бы другую жизнь|устал(?:а)? от жизни",
+    re.IGNORECASE,
+)
+_DISTRESS_HISTORY_RE = re.compile(
+    r"депрессивн|подавлен|не нравится (?:моя )?жизнь|не хочу жить|"
+    r"не вижу смысла жить|всё бессмысленно|хочу другую жизнь|тяжело жить",
+    re.IGNORECASE,
+)
+_DISTRESS_FOLLOWUP_RE = re.compile(
+    r"напил(?:ся|ась)|выпил(?:а)?|опьян|не нравится (?:моя )?жизнь|"
+    r"хочу другую жизнь|хотел(?:а)? бы (?:другую жизнь|в\s+\S+)|"
+    r"что мне делать|что делать|как дальше",
+    re.IGNORECASE,
+)
+
+
+def _ongoing_distress_reply(message: str, context: str = "") -> str:
+    combined = (str(message or "") + " " + str(context or "")[-1800:]).casefold()
+    alcohol = bool(re.search(r"напил(?:ся|ась)|выпил(?:а)?|опьян", combined))
+    if alcohol:
+        return (
+            "Я услышал тебя. Сейчас не нужно решать всю жизнь целиком — сначала важно, чтобы ты был в безопасности. "
+            "Если ты ещё пьян, не оставайся один: позови человека, которому доверяешь, и не садись за руль. "
+            "Я не буду превращать Кагалот в ответ на настоящую боль. Скажи прямо: сейчас есть мысли причинить себе вред "
+            "или не жить, либо конкретный план?"
+        )
+    return (
+        "Я слышу, что тебе не нравится то, как сейчас складывается жизнь, и хочется оказаться где-то совсем в другом месте. "
+        "Не стану обесценивать это и не буду прятать разговор за историями о Кагалоте. "
+        "Но сначала хочу понять, насколько тебе сейчас опасно: есть ли мысли причинить себе вред или не жить, "
+        "либо конкретный план?"
+    )
 
 
 def _support_risk_level(text: str) -> str:
@@ -140,6 +176,15 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
     risk = _support_risk_level(lower)
     if risk != "none":
         return _crisis_reply(risk)
+    recent_context = str(context or "")[-1800:]
+    if _DISTRESS_HISTORY_RE.search(recent_context) and _DISTRESS_FOLLOWUP_RE.search(lower):
+        return _ongoing_distress_reply(text, recent_context)
+    if _DEPRESSION_SIGNAL_RE.search(lower):
+        return (
+            "Я не стану отмахиваться от таких мыслей. Не нужно сейчас разом исправлять всю жизнь. "
+            "Я побуду с тобой в этом разговоре, но сначала спрошу прямо, без загадок: "
+            "доходило ли до мыслей не жить или причинить себе вред?"
+        )
     if has_image:
         return None
 
@@ -211,10 +256,9 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
 
     if _SUPPORT_SIGNAL_RE.search(lower):
         return (
-            "Понимаю. Я не стану отмахиваться и чинить тебя парой бодрых слов. Похоже, сейчас правда тяжело. "
-            "Давай не будем решать всю жизнь за один вечер: выбери одну вещь, которая поможет пережить ближайшие десять минут, "
-            "и, если можешь, можно написать кому-нибудь надёжному, что тебе нужна поддержка. "
-            "Я могу выслушать без осуждения. Что сейчас давит сильнее всего?"
+            "Я услышал тебя. Не буду говорить «соберись» или делать вид, будто это мелочь. "
+            "Давай сначала найдём опору на ближайшее время: если можешь, напиши человеку, которому доверяешь, "
+            "что тебе сейчас нужна поддержка. Я могу выслушать без осуждения. Что сейчас поможет тебе не оставаться с этим одному?"
         )
 
     asks_advice = bool(re.search(
@@ -288,6 +332,17 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
         result.update(intent="crisis_support", act="protect", confidence=0.99,
                       mood="serious", strategy="offline", can_handle_offline=True,
                       reason="immediate_safety_support" if risk == "immediate" else "suicidal_ideation_support")
+        return result
+    recent_context = str(context or "")[-1800:]
+    if _DISTRESS_HISTORY_RE.search(recent_context) and _DISTRESS_FOLLOWUP_RE.search(lower):
+        result.update(intent="emotional_support", act="protect", confidence=0.96,
+                      mood="serious", strategy="offline", can_handle_offline=True,
+                      reason="ongoing_distress_safety_check")
+        return result
+    if _DEPRESSION_SIGNAL_RE.search(lower):
+        result.update(intent="emotional_support", act="support", confidence=0.95,
+                      mood="serious", strategy="offline", can_handle_offline=True,
+                      reason="depression_support_safety_check")
         return result
     if has_image:
         result.update(intent="image", act="analyze", confidence=1.0,
