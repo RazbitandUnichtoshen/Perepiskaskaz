@@ -1066,3 +1066,35 @@ def test_npc_meeting_and_promise_consequences_are_idempotent_after_reopen(tmp_pa
     entries = __import__("json").loads(ledger_entries["entries_json"])
     assert len(entries) == 2
     assert {item["kind"] for item in entries} == {"npc_meeting_met", "npc_promise_kept"}
+
+
+
+def test_telegram_message_receipts_make_replayed_updates_idempotent(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "telegram_receipts.db")
+    storage.init_db()
+
+    assert storage.save_message(-100700, 42, "Путник", "Привет", 9001, "2026-12-08T10:00:00Z") is True
+    assert storage.save_message(-100700, 42, "Путник", "Привет", 9001, "2026-12-08T10:00:01Z") is False
+    assert storage.save_message(-100701, 42, "Путник", "Привет", 9001, "2026-12-08T10:00:02Z") is True
+
+    with storage.connect() as connection:
+        rows = connection.execute(
+            "SELECT chat_id,telegram_message_id,message FROM messages ORDER BY id"
+        ).fetchall()
+    assert [(row["chat_id"], row["telegram_message_id"], row["message"]) for row in rows] == [
+        (-100700, 9001, "Привет"),
+        (-100701, 9001, "Привет"),
+    ]
+
+
+def test_imported_telegram_message_also_blocks_later_live_replay(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "import_receipt.db")
+    storage.init_db()
+    imported = [{
+        "telegram_message_id": 9010, "user_id": 42, "display_name": "Путник",
+        "message": "Старая реплика", "created_at": "2025-01-01T10:00:00Z",
+    }]
+    assert storage.import_messages(-100702, imported) == 1
+    assert storage.save_message(
+        -100702, 42, "Путник", "Старая реплика", 9010, "2025-01-01T10:00:00Z"
+    ) is False
