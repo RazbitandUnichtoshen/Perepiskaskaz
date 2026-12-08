@@ -346,3 +346,9 @@
 - Добавлен regression-тест: первый выбор фиксируется, повторный противоположный выбор отклоняется, после чтения из базы сохраняются исходный ключ, последствие, проект и timestamp.
 - Существующие daily adventures, NPC encounters/events и shop purchase уже используют уникальные ключи/транзакции для защиты от повторов; этот пакет закрывает найденную гонку именно в переходе life choice.
 - Проверка относится к SQLite-коду и автоматическому CI. Поведение на Android-устройстве и восстановление после физического отключения питания не подтверждались.
+
+## Personal memory durability checkpoint — 2026-12-08
+- Analysis now marks only IDs from the batch it actually summarized. Older pending messages cannot be silently consumed when more than 100 accumulate; new arrivals during analysis also remain pending.
+- Subprocess restart test verifies private profile, group-safe profile, structured continuity and revision snapshots after a fresh interpreter opens the same SQLite directory.
+- Malformed model/persisted status values no longer crash memory processing or retrieval.
+- Validate #1264 (`48071998571`) — success: **320 passed, 3 subtests passed**; compileall passed. No APK or live bot restart.
