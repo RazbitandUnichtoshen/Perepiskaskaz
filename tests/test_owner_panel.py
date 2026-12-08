@@ -14,17 +14,28 @@ def test_private_recipient_list_excludes_owner_groups_and_quiet_contacts(tmp_pat
     setup_database(tmp_path, monkeypatch)
     storage.register_private_contact(101, "2026-12-08T10:00:00Z")
     storage.register_private_contact(202, "2026-12-08T11:00:00Z")
+    storage.register_private_contact(900, "2026-12-08T09:00:00Z")
     storage.set_private_contact_enabled(202, False)
     storage.save_person_profile(101, "Лис", "Личный портрет", "2026-12-08T12:00:00Z")
 
     recipients = owner_panel._list_private_recipients(900)
 
-    assert recipients == [{
-        "chat_id": 101,
-        "name": "Лис",
-        "last_seen": "2026-12-08T10:00:00Z",
-        "private_chat_open": True,
-    }]
+    assert recipients == [
+        {
+            "chat_id": 101,
+            "name": "Лис",
+            "last_seen": "2026-12-08T10:00:00Z",
+            "private_chat_open": True,
+            "is_owner": False,
+        },
+        {
+            "chat_id": 900,
+            "name": "Деменция (вы)",
+            "last_seen": "2026-12-08T09:00:00Z",
+            "private_chat_open": True,
+            "is_owner": True,
+        },
+    ]
 
 
 def test_owner_panel_draft_requires_pinned_owner_and_known_private_chat(tmp_path, monkeypatch):
