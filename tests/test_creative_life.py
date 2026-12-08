@@ -77,6 +77,19 @@ def test_event_marker_is_removed_and_only_offered_valid_choice_is_accepted():
     assert event is None
 
 
+def test_multiple_internal_markers_are_removed_but_never_committed():
+    marker = (
+        '[[SKAZ_LIFE_EVENT {"story_id":"neighbor_in_the_rain",'
+        '"scene_id":"first_meeting","choice_id":"joke_about_stool"}]]'
+    )
+    answer, event = creative_life.extract_creative_life_event(
+        "Ответ. " + marker + " " + marker,
+        {("neighbor_in_the_rain", "first_meeting")},
+    )
+    assert answer == "Ответ."
+    assert event is None
+
+
 def test_invalid_scene_or_choice_never_becomes_a_lived_event():
     marker = (
         '[[SKAZ_LIFE_EVENT {"story_id":"neighbor_in_the_rain",'
