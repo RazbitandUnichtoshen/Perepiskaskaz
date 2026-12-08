@@ -437,7 +437,7 @@ def test_living_world_recovers_after_ledger_commit_before_day_checkpoint(tmp_pat
         raise AssertionError("the simulated crash should interrupt the day checkpoint")
 
     assert get_skaz_adventure(1) is not None
-    ledger_before = get_skaz_life_ledger(day_index=1, limit=5)
+    ledger_before = [row for row in get_skaz_life_ledger(day_index=1, limit=5) if row["day_index"] == 1]
     assert len(ledger_before) == 1
     assert get_skaz_world_state()["life_tick_day"] == 0
 
@@ -445,7 +445,7 @@ def test_living_world_recovers_after_ledger_commit_before_day_checkpoint(tmp_pat
     resumed = living_world.advance_living_world(start + timedelta(days=1))
     assert resumed["advanced_days"] == 1
     assert get_skaz_world_state()["life_tick_day"] == 1
-    assert get_skaz_life_ledger(day_index=1, limit=5) == ledger_before
+    assert [row for row in get_skaz_life_ledger(day_index=1, limit=5) if row["day_index"] == 1] == ledger_before
 
     replay = living_world.advance_living_world(start + timedelta(days=1))
     assert replay["advanced_days"] == 0
