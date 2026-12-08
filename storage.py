@@ -6,6 +6,7 @@ from pathlib import Path
 
 DB = Path(os.getenv("SKAZ_DATA_DIR", str(Path(__file__).parent))) / "group_chronicle.db"
 BUSY_TIMEOUT_MS = 30_000
+_MESSAGE_FTS5_AVAILABLE = False
 
 
 class _ClosingConnection(sqlite3.Connection):
@@ -152,6 +153,45 @@ def init_db():
                                     ("action_applied_day", "INTEGER")):
             if column not in artifact_columns:
                 c.execute(f"ALTER TABLE skaz_artifact_consultations ADD COLUMN {column} {declaration}")
+        # FTS5 is optional: some Android/Termux SQLite builds omit the extension.
+        # Keep the existing Python search as a fully supported fallback.
+        global _MESSAGE_FTS5_AVAILABLE
+        try:
+            c.execute(
+                "CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING "
+                "fts5(message, content='messages', content_rowid='id', tokenize='unicode61')"
+            )
+            c.executescript("""
+                CREATE TRIGGER IF NOT EXISTS messages_fts_ai AFTER INSERT ON messages BEGIN
+                    INSERT INTO messages_fts(rowid,message) VALUES(new.id,new.message);
+                END;
+                CREATE TRIGGER IF NOT EXISTS messages_fts_ad AFTER DELETE ON messages BEGIN
+                    INSERT INTO messages_fts(messages_fts,rowid,message)
+                    VALUES('delete',old.id,old.message);
+                END;
+                CREATE TRIGGER IF NOT EXISTS messages_fts_au AFTER UPDATE OF message ON messages BEGIN
+                    INSERT INTO messages_fts(messages_fts,rowid,message)
+                    VALUES('delete',old.id,old.message);
+                    INSERT INTO messages_fts(rowid,message) VALUES(new.id,new.message);
+                END;
+            """)
+            c.execute(
+                "CREATE TABLE IF NOT EXISTS message_search_meta("
+                "key TEXT PRIMARY KEY,value TEXT NOT NULL)"
+            )
+            ready = c.execute(
+                "SELECT value FROM message_search_meta WHERE key='fts5_ready'"
+            ).fetchone()
+            if not ready or ready["value"] != "1":
+                # A crash during first-time setup leaves no ready marker, so the
+                # next startup safely rebuilds the external-content index.
+                c.execute("INSERT INTO messages_fts(messages_fts) VALUES('rebuild')")
+                c.execute(
+                    "INSERT OR REPLACE INTO message_search_meta(key,value) VALUES('fts5_ready','1')"
+                )
+            _MESSAGE_FTS5_AVAILABLE = True
+        except sqlite3.OperationalError:
+            _MESSAGE_FTS5_AVAILABLE = False
     # Group history may contain sensitive volunteered details. On POSIX hosts
     # (including Termux), keep the SQLite database readable only by its owner.
     if os.name == "posix":
@@ -601,26 +641,45 @@ def _search_tokens(value):
 
 
 def search_messages(chat, query, limit=8):
-    """Retrieve locally matching messages without sending the archive to an AI API."""
+    """Search opted-in local messages with FTS5, falling back without native extensions."""
     terms = _search_tokens(query)
     if not terms:
         return []
-    ranked = []
+    bounded_limit = max(1, min(int(limit), 20))
     with connect() as c:
+        if _MESSAGE_FTS5_AVAILABLE:
+            # Prefix matching keeps Russian suffix normalization useful without a stemmer.
+            match_query = " OR ".join(f'"{term}"*' for term in terms)
+            try:
+                rows = c.execute(
+                    "SELECT m.* FROM messages_fts "
+                    "JOIN messages m ON m.id=messages_fts.rowid "
+                    "WHERE messages_fts MATCH ? AND m.chat_id=? AND EXISTS ("
+                    "SELECT 1 FROM memory_consents mc WHERE mc.chat_id=m.chat_id "
+                    "AND mc.user_id=m.user_id AND mc.enabled=1 "
+                    "AND m.created_at>=mc.updated_at) "
+                    "ORDER BY bm25(messages_fts),m.id DESC LIMIT ?",
+                    (match_query, int(chat), bounded_limit),
+                ).fetchall()
+                return [dict(row) for row in rows]
+            except sqlite3.OperationalError:
+                # A partially upgraded/unsupported SQLite build must never break replies.
+                pass
+        ranked = []
         cursor = c.execute(
             "SELECT * FROM messages WHERE chat_id=? AND EXISTS ("
             "SELECT 1 FROM memory_consents mc WHERE mc.chat_id=messages.chat_id "
             "AND mc.user_id=messages.user_id AND mc.enabled=1 "
             "AND messages.created_at>=mc.updated_at) ORDER BY id DESC",
-            (chat,),
+            (int(chat),),
         )
         for row in cursor:
             message = row["message"].casefold()
             score = sum(message.count(term) for term in terms)
             if score:
                 ranked.append((score, row["id"], dict(row)))
-    ranked.sort(key=lambda item: (-item[0], -item[1]))
-    return [item[2] for item in ranked[:max(1, min(int(limit), 20))]]
+        ranked.sort(key=lambda item: (-item[0], -item[1]))
+        return [item[2] for item in ranked[:bounded_limit]]
 
 
 def get_group_memory(chat):

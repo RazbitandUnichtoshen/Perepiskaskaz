@@ -1098,3 +1098,48 @@ def test_imported_telegram_message_also_blocks_later_live_replay(tmp_path, monke
     assert storage.save_message(
         -100702, 42, "Путник", "Старая реплика", 9010, "2025-01-01T10:00:00Z"
     ) is False
+
+
+def test_message_search_uses_optional_fts5_and_preserves_consent_and_delete_rules(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "message_search.db")
+    storage.init_db()
+    chat_id = -100880
+    opted_in = 880
+    pre_consent_user = 881
+    storage.set_memory_consent(chat_id, opted_in, True, "2026-12-08T09:00:00Z")
+    storage.set_memory_consent(chat_id, pre_consent_user, True, "2026-12-08T11:00:00Z")
+    storage.save_message(
+        chat_id, opted_in, "Путник", "Я видел Сквозника возле старого амулета",
+        88001, "2026-12-08T10:00:00Z",
+    )
+    storage.save_message(
+        chat_id, pre_consent_user, "Другой", "Сквозник спрятал амулет",
+        88002, "2026-12-08T10:01:00Z",
+    )
+
+    found = storage.search_messages(chat_id, "сквозника амулет", limit=8)
+    assert [row["telegram_message_id"] for row in found] == [88001]
+
+    # The lexical fallback remains available for Android SQLite builds without FTS5.
+    enabled = storage._MESSAGE_FTS5_AVAILABLE
+    try:
+        storage._MESSAGE_FTS5_AVAILABLE = False
+        fallback = storage.search_messages(chat_id, "сквозника амулет", limit=8)
+        assert [row["telegram_message_id"] for row in fallback] == [88001]
+    finally:
+        storage._MESSAGE_FTS5_AVAILABLE = enabled
+
+    if enabled:
+        with storage.connect() as connection:
+            connection.execute(
+                "UPDATE messages SET message=? WHERE telegram_message_id=?",
+                ("Я нашёл старую рукопись", 88001),
+            )
+        assert storage.search_messages(chat_id, "сквозник амулет") == []
+        assert [row["telegram_message_id"] for row in storage.search_messages(chat_id, "рукопись")] == [88001]
+
+    # Forgetting a participant removes source rows; the FTS delete trigger must follow.
+    assert storage.forget_user_data(chat_id, opted_in) == 1
+    assert storage.search_messages(chat_id, "рукопись" if enabled else "сквозник") == []
+    with storage.connect() as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
