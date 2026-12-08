@@ -1010,3 +1010,59 @@ def test_npc_context_lists_each_open_obligation_only_once(tmp_path, monkeypatch)
     assert context.count(debt["description"]) == 1
     assert context.count("Незакрытое обещание Сказа") == 1
     assert context.count("Незакрытый долг:") == 1
+
+
+def test_scheduled_meeting_outcomes_are_goal_discovery_sources():
+    from living_world import _npc_goal_encounters
+
+    chance = {"npc_id": "rem", "scene": "поговорили"}
+    outcomes = [
+        {"npc_id": "tirsa", "status": "met"},
+        {"npc_id": "vel", "status": "missed"},
+    ]
+
+    assert _npc_goal_encounters({
+        "encounter": chance,
+        "meeting_outcomes": outcomes,
+    }) == [chance, outcomes[0]]
+    assert _npc_goal_encounters({
+        "encounter": None,
+        "meeting_outcomes": [outcomes[1]],
+    }) == []
+
+
+def test_npc_goals_reveal_after_attended_meetings_but_not_missed_ones(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    import npc_goals
+    from storage import record_skaz_npc_encounter
+
+    monkeypatch.setattr(npc_goals, "_roll", lambda npc_id, day, label, size=100: 0)
+    record_skaz_npc_encounter(
+        1, "rem", "Рем", "Нижний край", "Познакомились", "day-1"
+    )
+    record_skaz_npc_encounter(
+        1, "tirsa", "Тирса", "Соляной ряд", "Познакомились", "day-1"
+    )
+
+    # Both residents make independent progress while Skaz is elsewhere.
+    npc_goals.advance_npc_goals(2, {"kind": "ordinary"}, None, "day-2")
+    npc_goals.advance_npc_goals(
+        3, {"kind": "ordinary"},
+        [{"npc_id": "rem", "status": "missed"}], "day-3"
+    )
+    assert npc_goals.get_known_npc_goals() == []
+
+    # An attended scheduled meeting is as valid a source as a chance encounter.
+    npc_goals.advance_npc_goals(
+        4, {"kind": "ordinary"},
+        [
+            {"npc_id": "rem", "status": "met"},
+            {"npc_id": "tirsa", "status": "met"},
+        ],
+        "day-4",
+    )
+    known = npc_goals.get_known_npc_goals()
+    assert {row["npc_id"] for row in known} == {"rem", "tirsa"}
+    assert all(row["status"] == "active" for row in known)
+    assert all(row["progress"] == 3 for row in known)
+    assert all(row["discovered_day"] == 4 for row in known)
