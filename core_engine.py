@@ -113,7 +113,7 @@ def _recent_skaz_replies(context: str):
 
 
 def _choose_variant(options, *, context="", seed=""):
-    """Choose a stable phrasing while avoiding recent Skaz openings and replies."""
+    """Choose a stable per-chat phrasing while avoiding recent Skaz replies."""
     recent = _recent_skaz_replies(context)
     def normalize(value):
         return " ".join(re.findall(r"[а-яёa-z0-9]+", str(value or "").casefold()))
