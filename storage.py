@@ -80,6 +80,20 @@ def init_db():
             UNIQUE(story_id,scene_id,day_index)
         );
         CREATE INDEX IF NOT EXISTS idx_skaz_creative_events_day ON skaz_creative_story_events(day_index,id);
+        CREATE TABLE IF NOT EXISTS skaz_creative_story_npc_effects(
+            story_id TEXT NOT NULL,
+            scene_id TEXT NOT NULL,
+            day_index INTEGER NOT NULL,
+            npc_id TEXT NOT NULL,
+            npc_name TEXT NOT NULL,
+            location TEXT NOT NULL,
+            summary TEXT NOT NULL,
+            relationship_effect_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY(story_id,scene_id,day_index,npc_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_skaz_creative_npc_history
+        ON skaz_creative_story_npc_effects(npc_id,day_index);
         CREATE TABLE IF NOT EXISTS skaz_life_choices(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             day_index INTEGER NOT NULL UNIQUE,
@@ -892,6 +906,20 @@ def _ensure_skaz_creative_story_tables(connection):
         );
         CREATE INDEX IF NOT EXISTS idx_skaz_creative_events_day
         ON skaz_creative_story_events(day_index,id);
+        CREATE TABLE IF NOT EXISTS skaz_creative_story_npc_effects(
+            story_id TEXT NOT NULL,
+            scene_id TEXT NOT NULL,
+            day_index INTEGER NOT NULL,
+            npc_id TEXT NOT NULL,
+            npc_name TEXT NOT NULL,
+            location TEXT NOT NULL,
+            summary TEXT NOT NULL,
+            relationship_effect_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY(story_id,scene_id,day_index,npc_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_skaz_creative_npc_history
+        ON skaz_creative_story_npc_effects(npc_id,day_index);
     """)
 
 
