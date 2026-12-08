@@ -111,7 +111,7 @@ def test_canonical_voice_is_present_in_cloud_and_local_model_prompts():
                    "его странность — в наблюдательности",
                    "книжный канон", "не является частью книжного канона"):
         assert phrase in cloud
-    for phrase in ("странноватым", "сухой иронии", "не будь безликим помощником",
+    for phrase in ("странноватым", "сухая шутка", "не будь безликим помощником",
                    "не выдумывай факты", "книжный канон"):
         assert phrase in local
 
