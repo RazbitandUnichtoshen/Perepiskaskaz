@@ -1995,7 +1995,7 @@ async def private_initiative_loop(app):
                 )
                 answer=await ask_ai(build_skaz_system_prompt(),prompt,background=True)
                 answer, pending_creative_life_event = extract_creative_life_event(
-                    answer, offered_creative_scene_ids
+                    answer, offered_creative_scene_ids, offered_creative_offscreen_ids
                 )
                 answer=answer.strip()
                 if not answer:
