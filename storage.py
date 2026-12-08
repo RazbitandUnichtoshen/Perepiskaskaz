@@ -206,12 +206,31 @@ def count_person_unanalysed(user):
 
 def save_person_profile(user, display_name, profile, updated_at, group_profile="", continuity=None):
     encoded = json.dumps(continuity, ensure_ascii=False, sort_keys=True) if continuity is not None else None
+    revision = json.dumps({
+        "private_context": str(profile)[:8000],
+        "group_context": str(group_profile)[:4000],
+        "continuity": continuity,
+    }, ensure_ascii=False, sort_keys=True) if continuity is not None else None
     with connect() as c:
         existing = c.execute(
-            "SELECT continuity_json FROM person_profiles WHERE user_id=?", (int(user),)
+            "SELECT profile,group_profile,continuity_json FROM person_profiles WHERE user_id=?", (int(user),)
         ).fetchone()
-        previous = existing["continuity_json"] if existing else "{}"
-        if encoded is not None and previous != encoded:
+        previous = "{}"
+        if existing:
+            try:
+                previous_continuity = json.loads(existing["continuity_json"] or "{}")
+            except (TypeError, ValueError):
+                previous_continuity = {}
+            previous = json.dumps({
+                "private_context": existing["profile"],
+                "group_context": existing["group_profile"],
+                "continuity": previous_continuity,
+            }, ensure_ascii=False, sort_keys=True)
+        if revision is not None and previous != revision:
+            c.execute(
+                "INSERT INTO person_memory_revisions(user_id,memory_json,created_at) VALUES(?,?,?)",
+                (int(user), revision, str(updated_at)),
+            )
             c.execute(
                 "INSERT INTO person_memory_revisions(user_id,memory_json,created_at) VALUES(?,?,?)",
                 (int(user), encoded, str(updated_at)),
