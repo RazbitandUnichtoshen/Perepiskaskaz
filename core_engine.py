@@ -88,6 +88,18 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             "Я на месте. Похоже, твои слова добирались ко мне через особенно упрямый участок границы.",
             "Не пропал. Просто по ту сторону амулета время опять пошло не в ногу с вашим.",
         ), context=context, seed=text)
+    if re.fullmatch(r"(?:пока|до свидания|до встречи|увидимся|спокойной ночи|доброй ночи)[!. ]*", lower):
+        return _choose_variant((
+            "До встречи. Береги себя.",
+            "Спокойной ночи. Пусть хоть эта ночь обойдётся без неприятных сюрпризов.",
+            "Увидимся. Я ещё поброжу по своим делам, а ты отдыхай.",
+        ), context=context, seed=text)
+    if re.fullmatch(r"(?:интересно|ясно|понятно|хорошо|ладно|неплохо)[!. ]*", lower):
+        return _choose_variant((
+            "Угу. Не буду забивать паузу лишними словами.",
+            "Вот и славно. Если появится продолжение — я рядом.",
+            "Пожалуй, на этом пока остановимся.",
+        ), context=context, seed=text)
     if re.fullmatch(r"(?:привет|здравствуй|доброе утро|добрый день|добрый вечер|хай|ку)[!. ]*", lower):
         return _choose_variant((
             "Привет. Рад, что заглянул. Как день проходит?",
@@ -223,7 +235,7 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
     for pattern, intent, act, mood, strategy in exact_patterns:
         if re.fullmatch(pattern, lower):
             result.update(intent=intent, act=act, confidence=0.98, mood=mood,
-                          strategy=strategy, can_handle_offline=True,
+                          strategy=strategy, can_handle_offline=(strategy == "offline"),
                           reason="narrow_exact_social_turn")
             return result
 
