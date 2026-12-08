@@ -231,10 +231,6 @@ def save_person_profile(user, display_name, profile, updated_at, group_profile="
                 "INSERT INTO person_memory_revisions(user_id,memory_json,created_at) VALUES(?,?,?)",
                 (int(user), revision, str(updated_at)),
             )
-            c.execute(
-                "INSERT INTO person_memory_revisions(user_id,memory_json,created_at) VALUES(?,?,?)",
-                (int(user), encoded, str(updated_at)),
-            )
         c.execute(
             "INSERT INTO person_profiles(user_id,display_name,profile,group_profile,updated_at,continuity_json) "
             "VALUES(?,?,?,?,?,COALESCE(?, '{}')) "
