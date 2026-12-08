@@ -705,15 +705,14 @@ def test_canon_history_recording_is_shared_by_offline_and_ai_reply_paths():
             for statement in node.body
         )
     )
-    delivery_loops = [
+    delivery_calls = [
         node for statement in response_try.body for node in ast.walk(statement)
-        if isinstance(node, ast.For)
-        and isinstance(node.iter, ast.Call)
-        and isinstance(node.iter.func, ast.Name)
-        and node.iter.func.id == "split_telegram_message"
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "send_reply_parts"
     ]
-    assert len(delivery_loops) == 1
-    assert call_statement.lineno < delivery_loops[0].lineno
+    assert len(delivery_calls) == 1
+    assert call_statement.lineno < delivery_calls[0].lineno
 
 
 def test_book_lore_retrieval_returns_matching_source_passages(monkeypatch):
