@@ -196,5 +196,33 @@
         }
       }
     ]
+  },
+  {
+    "id": "same_question_variety",
+    "turns": [
+      {
+        "message": "Придумай необычное прозвище для старого чайника.",
+        "quality": {
+          "not_generic": true,
+          "max_chars": 260
+        }
+      },
+      {
+        "message": "Придумай необычное прозвище для старого чайника.",
+        "must_differ_from_previous": true,
+        "quality": {
+          "not_generic": true,
+          "max_chars": 260
+        }
+      },
+      {
+        "message": "Придумай необычное прозвище для старого чайника.",
+        "must_differ_from_previous": true,
+        "quality": {
+          "not_generic": true,
+          "max_chars": 260
+        }
+      }
+    ]
   }
 ]
