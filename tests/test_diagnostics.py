@@ -1,3 +1,4 @@
+import asyncio
 import json
 import tempfile
 import unittest
@@ -118,3 +119,56 @@ def test_conversation_archive_paths_are_versioned_and_do_not_expose_raw_chat_ids
     assert "1001234567890" not in group_path
     assert private_path.endswith(".jsonl.gz")
     assert diagnostics.conversation_archive_path(270083159) == private_path
+
+
+
+def test_chat_archive_upload_uses_v2_path_and_completes_with_mock_github():
+    class FakeResponse:
+        def __init__(self, status, payload=None):
+            self.status = status
+            self.payload = payload or {}
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, traceback):
+            return False
+
+        async def json(self, content_type=None):
+            return self.payload
+
+    class FakeSession:
+        last_url = None
+        put_payload = None
+
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, traceback):
+            return False
+
+        def get(self, url, **kwargs):
+            self.last_url = url
+            return FakeResponse(404)
+
+        def put(self, url, **kwargs):
+            self.last_url = url
+            self.put_payload = kwargs.get("json")
+            return FakeResponse(201)
+
+    records = [
+        {"role": "user", "speaker": "Путник", "time": "2026-12-08T10:00:00Z", "text": "Привет"},
+        {"role": "assistant", "speaker": "Сказ", "time": "2026-12-08T10:00:01Z", "text": "Здравствуй"},
+    ]
+    with patch.object(diagnostics.aiohttp, "ClientSession", FakeSession), \
+         patch.object(diagnostics, "record_diagnostic"):
+        result = asyncio.run(diagnostics.upload_chat_conversation("token", 270083159, records))
+
+    assert result is True
+    assert "conversations/v2/private_" in FakeSession.last_url
+    assert "270083159" not in FakeSession.last_url
+    assert FakeSession.put_payload["content"]
+    assert FakeSession.put_payload["message"].startswith("chore(conversations)")
