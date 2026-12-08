@@ -246,3 +246,39 @@ def test_unstarted_story_does_not_interrupt_ordinary_small_talk(tmp_path, monkey
     context, offered = creative_life.build_creative_life_context("Как дела?")
     assert context == ""
     assert offered == set()
+
+def test_cross_npc_scene_applies_different_relationship_effects_atomically(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    story = {
+        "story_id": "shared_key_chain",
+        "location": "доска объявлений",
+        "participants": [
+            {"id": "kel", "name": "Кел"},
+            {"id": "vesta", "name": "Веста"},
+            {"id": "rada", "name": "Рада"},
+        ],
+    }
+    scene = {
+        "scene_id": "key_on_board",
+        "participants": ["kel", "vesta", "rada"],
+    }
+    choice = {
+        "choice_id": "ask_before_taking",
+        "outcome": "Сказ спросил разрешения и не стал забирать ключ без согласия.",
+        "relationship_effects": {
+            "kel": {"trust_delta": 1},
+            "vesta": {"trust_delta": 2},
+            "rada": {"trust_delta": 0},
+        },
+        "next_scene_id": "three_theories",
+    }
+    result = creative_life.record_creative_life_event(
+        {"story": story, "scene": scene, "choice": choice, "summary": choice["outcome"]},
+        40, "2026-12-09T00:00:00+00:00",
+    )
+    assert result["created"] is True
+    relations = {item["npc_id"]: item for item in storage.get_skaz_npc_relationships()}
+    assert relations["kel"]["trust"] == 1
+    assert relations["vesta"]["trust"] == 2
+    assert relations["rada"]["trust"] == 0
+    assert all(relations[npc]["encounters"] == 1 for npc in ("kel", "vesta", "rada"))
