@@ -49,6 +49,8 @@ public class BotRuntimeService extends Service {
             String openRouter = CredentialStore.get(this, "openrouter_key");
             String model = CredentialStore.get(this, "openrouter_model");
             String githubToken = CredentialStore.get(this, "github_diagnostics_token");
+            boolean openRouterEnabled = getSharedPreferences("skaz_runtime", MODE_PRIVATE)
+                    .getBoolean("openrouter_enabled", true);
             if (telegram == null || telegram.trim().isEmpty()) {
                 setStatus("Не задан Telegram Bot Token. Открой настройки приложения.");
                 stopSelf();
@@ -60,9 +62,11 @@ public class BotRuntimeService extends Service {
             copyAssetTree("lore", lore);
 
             if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
-            setStatus(openRouter == null || openRouter.trim().isEmpty()
-                    ? "Python загружен. Запускаю Сказа без внешнего ИИ…"
-                    : "Python загружен. Сказ подключается к Telegram…");
+            setStatus(!openRouterEnabled
+                    ? "Python загружен. Режим локальной Qwen3 — OpenRouter отключён."
+                    : (openRouter == null || openRouter.trim().isEmpty()
+                        ? "Python загружен. Запускаю Сказа без внешнего ИИ…"
+                        : "Python загружен. Сказ подключается к Telegram…"));
             String localModelPath = "";
             try {
                 if (LocalModelManager.isReady(this)) {
@@ -74,7 +78,7 @@ public class BotRuntimeService extends Service {
             Python.getInstance().getModule("android_entry").callAttr(
                     "run_bot", telegram, openRouter,
                     model == null ? "openrouter/free" : model,
-                    root.getAbsolutePath(), lore.getAbsolutePath(), githubToken, localModelPath);
+                    root.getAbsolutePath(), lore.getAbsolutePath(), githubToken, localModelPath, openRouterEnabled);
             setStatus("Сказ остановлен.");
             stopSelf();
         } catch (PyException e) {
