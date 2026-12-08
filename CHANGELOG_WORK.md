@@ -711,3 +711,11 @@
 - Добавлены прямые тесты gateway на успешный ответ и немедленную остановку после 401/403; существующие тесты bot-level monkeypatch остаются актуальными.
 - Новый runtime-модуль включён в compileall workflow. CI для этого пакета ещё не запускался.
 - Не запускались живой Telegram-хост, Android inference и сборка APK.
+
+
+## 2026-12-08 — выделены очередь ИИ и локальная модель
+- Создан `ai_orchestrator.py`: единая политика приоритета пользовательских ответов, отложенных фоновых задач, ожидания очереди и fallback на локальную модель. Зависимости и тип исключения defer передаются адаптером из `bot.py`.
+- Создан `local_model.py`: сборка компактного persona prompt и вызов Android LiteRT-LM вынесены из Telegram-оркестратора. Диагностика, проверка доступности, блокировка native inference и вызов локального backend подключаются через callbacks.
+- `bot.py` сохраняет прежние `ask_ai()`, `_local_model_response()`, `_local_model_response_async()` и `build_local_model_system_prompt()` как совместимые точки входа для существующих вызовов и тестов.
+- Добавлены unit-тесты `tests/test_ai_orchestrator.py`; существующие тесты bot-level monkeypatch проверяют совместимость локального bridge и очереди.
+- В compileall добавлены оба новых runtime-модуля. Android inference и живой Telegram не запускались.

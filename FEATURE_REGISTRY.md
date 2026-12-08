@@ -12,7 +12,7 @@
 | Память здоровья | Прямо сообщённые сведения разрешены только в личной памяти; запрет переноса в группы — `conversation_memory.py`, `bot.py` |
 | История и ответы Сказа | Сохранение сообщений, поиск и связь прежних ответов с человеком — `storage.py`, `bot.py` |
 | Персона и голос | Канон личности, естественная русская речь, поддержка без роли психолога — `bot/SKAZ_PERSONA.md`, `bot/SKAZ_VOICE.md` |
-| Облачный ИИ и fallback | OpenRouter HTTP-транспорт/retry/failover — `ai_gateway.py`; очередь, локальная Qwen3 и маршрутизация — `bot.py`; лимиты — `openrouter_policy.py`; классификация и автономные ответы — `core_engine.py`; резерв после сбоя провайдера — `fallback_responses.py` |
+| Облачный ИИ и fallback | OpenRouter HTTP-транспорт/retry/failover — `ai_gateway.py`; приоритет очереди и локальный fallback — `ai_orchestrator.py`; Android LiteRT-LM и compact prompt — `local_model.py`; Telegram-контекст и интеграция — `bot.py`; лимиты — `openrouter_policy.py`; классификация и автономные ответы — `core_engine.py`; резерв после сбоя провайдера — `fallback_responses.py` |
 | Android runtime | Встроенная Python-среда, foreground service, локальная модель и управление — `android-manager/` |
 | Офлайн-ядро | Узкие ответы и приоритетная кризисная маршрутизация — `core_engine.py` |
 | Мир Сказа | Календарь, погода, путешествия, NPC, отношения, встречи, долги и обещания — `world.py`, `npc_life.py`, `living_world.py` и смежные модули |
