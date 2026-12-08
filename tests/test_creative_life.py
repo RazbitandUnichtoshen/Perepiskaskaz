@@ -333,6 +333,9 @@ def test_key_chain_from_creative_folder_runs_as_multi_npc_story(tmp_path, monkey
         storage.get_skaz_npc_history(npc_id)[0]["source"] == "creative_story"
         for npc_id in ("kel", "vesta", "rada")
     )
+    from npc_life import daily_npc_life
+    daily = daily_npc_life({"day_index": 51, "location": "Соляной ряд"})
+    assert isinstance(daily["relationships"], list)
 
 def test_runtime_metadata_is_not_dumped_into_literary_prompt_context():
     from creative_context import relevant_creative
