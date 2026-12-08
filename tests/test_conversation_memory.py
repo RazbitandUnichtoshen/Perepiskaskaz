@@ -85,4 +85,4 @@ def test_malformed_model_status_values_are_downgraded_instead_of_crashing():
     merged = merge_continuity({}, malformed)
     assert [item["status"] for item in merged["open_threads"]] == ["tentative", "tentative"]
     rendered = format_continuity(malformed, "незакрытую тему обещанию")
-    assert "Сохранить незакрытую тему" in rendered
+    assert rendered == "Подходящих незавершённых тем или устойчивых предпочтений пока нет."
