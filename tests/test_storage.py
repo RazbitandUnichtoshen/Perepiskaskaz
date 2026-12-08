@@ -793,3 +793,94 @@ def test_connection_context_manager_commits_and_closes_successfully(tmp_path, mo
     with storage.connect() as reopened:
         row = reopened.execute("SELECT value FROM committed").fetchone()
         assert row["value"] == "saved"
+
+
+
+def test_legacy_world_schema_migrations_preserve_rows_and_additive_defaults(tmp_path, monkeypatch):
+    """Upgrade older world tables in place without dropping historical records."""
+    monkeypatch.setattr(storage, "DB", tmp_path / "legacy_world.db")
+    with storage.connect() as connection:
+        connection.execute(
+            "CREATE TABLE memory_consents("
+            "chat_id INTEGER NOT NULL,user_id INTEGER NOT NULL,"
+            "enabled INTEGER NOT NULL DEFAULT 0,updated_at TEXT NOT NULL,"
+            "PRIMARY KEY(chat_id,user_id))"
+        )
+        connection.execute(
+            "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at) "
+            "VALUES(-100700,700,0,'2026-01-01T00:00:00Z')"
+        )
+        connection.execute(
+            "CREATE TABLE skaz_npc_relationships("
+            "npc_id TEXT PRIMARY KEY,npc_name TEXT NOT NULL,encounters INTEGER NOT NULL,"
+            "first_day INTEGER NOT NULL,last_day INTEGER NOT NULL,last_location TEXT NOT NULL,bond TEXT NOT NULL)"
+        )
+        connection.execute(
+            "INSERT INTO skaz_npc_relationships VALUES('innkeeper','Хозяин трактира',3,1,8,'Таверна','знакомый')"
+        )
+        connection.execute(
+            "CREATE TABLE skaz_npc_events("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT,npc_id TEXT NOT NULL,npc_name TEXT NOT NULL,"
+            "day_index INTEGER NOT NULL,event_type TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,"
+            "status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL,UNIQUE(npc_id,day_index))"
+        )
+        connection.execute(
+            "INSERT INTO skaz_npc_events(npc_id,npc_name,day_index,event_type,title,body,created_at) "
+            "VALUES('innkeeper','Хозяин трактира',8,'rumour','Сломанная вывеска','Нужен новый гвоздь','2026-01-08')"
+        )
+        connection.execute(
+            "CREATE TABLE skaz_diary("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,reply TEXT NOT NULL,created_at TEXT NOT NULL)"
+        )
+        connection.execute(
+            "INSERT INTO skaz_diary(chat_id,reply,created_at) VALUES(-100700,'Старое обещание','2026-01-08')"
+        )
+        connection.execute(
+            "CREATE TABLE skaz_artifact_consultations("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,user_id INTEGER NOT NULL,"
+            "artifact_id TEXT NOT NULL,prompt_message_id INTEGER NOT NULL,advice TEXT,decision_reply TEXT,"
+            "outcome_reply TEXT,status TEXT NOT NULL DEFAULT 'awaiting_advice',"
+            "created_at TEXT NOT NULL,updated_at TEXT NOT NULL,decision_day INTEGER,followup_day INTEGER,"
+            "UNIQUE(chat_id,prompt_message_id))"
+        )
+        connection.execute(
+            "INSERT INTO skaz_artifact_consultations(chat_id,user_id,artifact_id,prompt_message_id,"
+            "advice,status,created_at,updated_at,decision_day,followup_day) "
+            "VALUES(-100700,700,'amulet-fragment',701,'Проверь край','considered',"
+            "'2026-01-01','2026-01-02',4,7)"
+        )
+
+    storage.init_db()
+
+    with storage.connect() as connection:
+        consent = connection.execute(
+            "SELECT enabled,explicit FROM memory_consents WHERE chat_id=-100700 AND user_id=700"
+        ).fetchone()
+        relationship = connection.execute(
+            "SELECT npc_name,encounters,trust FROM skaz_npc_relationships WHERE npc_id='innkeeper'"
+        ).fetchone()
+        event = connection.execute(
+            "SELECT title,body,location FROM skaz_npc_events WHERE npc_id='innkeeper' AND day_index=8"
+        ).fetchone()
+        diary = connection.execute(
+            "SELECT reply,user_id FROM skaz_diary WHERE chat_id=-100700"
+        ).fetchone()
+        consultation = connection.execute(
+            "SELECT advice,status,decision_type,action_key,world_outcome,action_applied_day "
+            "FROM skaz_artifact_consultations WHERE artifact_id='amulet-fragment'"
+        ).fetchone()
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+
+    assert tuple(consent) == (1, 0)
+    assert tuple(relationship) == ("Хозяин трактира", 3, 0)
+    assert tuple(event) == ("Сломанная вывеска", "Нужен новый гвоздь", "")
+    assert tuple(diary) == ("Старое обещание", None)
+    assert tuple(consultation) == ("Проверь край", "considered", "undetermined", "observe", "", None)
+
+    # Repeated initialization must remain safe and preserve migrated values.
+    storage.init_db()
+    with storage.connect() as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute(
+            "SELECT body FROM skaz_npc_events WHERE npc_id='innkeeper' AND day_index=8"
+        ).fetchone()[0] == "Нужен новый гвоздь"
