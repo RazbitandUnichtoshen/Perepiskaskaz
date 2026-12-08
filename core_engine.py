@@ -216,7 +216,8 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
         weather = str(life_state.get("weather") or "").strip()
         if weather:
             location = str(life_state.get("location") or "").strip()
-            where = f"{_location_phrase(location).capitalize()} " if location else "В Кагалоте "
+            where = _location_phrase(location) if location else "в Кагалоте"
+            where = where[0].upper() + where[1:] + " "
             return f"{where}сейчас {weather.lower()}. А у вас там как?"
     if re.search(r"\b(?:что нового в кагалоте|как там кагалот|что происходит в кагалоте|какие новости в кагалоте)\b", lower) and life_state:
         location = str(life_state.get("location") or "").strip()
@@ -226,7 +227,7 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
                    f"Погода у нас {weather.lower()}." if weather else ""]
         details = [part for part in details if part]
         if details:
-            return "В Кагалоте без больших новостей, но у меня сейчас так: " + " ".join(details)
+            return "В Кагалоте больших новостей пока нет. " + " ".join(details)
         return "Пока свежих вестей нет. Не стану выдавать старый слух за сегодняшнюю новость."
     if re.search(r"\b(?:чем занимаешься|что делаешь|что поделываешь|как проводишь время)\b", lower) and life_state:
         location = str(life_state.get("location") or "").strip()
