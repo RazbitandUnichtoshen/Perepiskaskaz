@@ -248,4 +248,4 @@
 - Облачный memory extractor и локальная Qwen3 используют согласованную политику; добавлены контрактные тесты.
 - Актуальное решение по архиву: gzip plaintext snapshots в приватном GitHub, без шифрования. README, Android README, протокол хранителя и `docs/CONVERSATION_MEMORY_AND_ARCHIVE.md` синхронизированы.
 - `FEATURE_REGISTRY.md` — единый список реализованного, частично проверенного и пока не реализованного. Перед новой разработкой сверяться с ним.
-- На момент записи workflow runs для PR-коммита ещё не появились. Живой Telegram-хост не обновлялся; APK не собирался.
+- Validate #1125 (run 48061871391) — success: 295 passed, 3 subtests passed. Живой Telegram-хост не обновлялся; APK не собирался.
