@@ -1116,6 +1116,9 @@ def advance_skaz_npc_meetings(day_index, location, created_at):
                     "npc_name":meeting["npc_name"],"location":meeting["location"],"status":status,
                     "description":description,
                 })
+                _append_skaz_life_ledger_entry(
+                    c, day, "npc_meeting_" + status, description, created_at
+                )
             else:
                 c.execute(
                     "UPDATE skaz_npc_meetings SET last_checked_day=? WHERE id=? AND status='waiting'",
@@ -1318,6 +1321,12 @@ def resolve_skaz_life_choice(choice_id, option_key, resolved_at):
             "resolved_at": str(resolved_at),
             "selected_option": selected,
         })
+        _append_skaz_life_ledger_entry(
+            c, choice["day_index"], "life_choice",
+            f"Сказ вместе с собеседником выбрал: {selected['label']}. "
+            f"Последствие: {selected['consequence']}",
+            resolved_at,
+        )
         return choice
 
 
@@ -1375,6 +1384,10 @@ def resolve_skaz_npc_promise(promise_id, outcome, created_at):
         action = "сдержал обещание" if outcome == "kept" else "не выполнил обещание"
         description = f"Сказ {action} для {row['npc_name']}: «{row['promise_text']}»."
         c.execute("INSERT INTO skaz_npc_deeds(npc_id,npc_name,deed_type,description,trust_delta,created_at) VALUES(?,?,?,?,?,?)", (row["npc_id"],row["npc_name"],outcome,description,delta,str(created_at)))
+        _append_skaz_life_ledger_entry(
+            c, _latest_skaz_life_day(c), "npc_promise_" + outcome,
+            description, created_at,
+        )
     return True
 
 def record_skaz_npc_favor(npc_id, deed_type, description, created_at):
