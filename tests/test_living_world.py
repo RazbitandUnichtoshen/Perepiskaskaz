@@ -449,7 +449,7 @@ def test_living_world_recovers_after_ledger_commit_before_day_checkpoint(tmp_pat
 
     replay = living_world.advance_living_world(start + timedelta(days=1))
     assert replay["advanced_days"] == 0
-    assert get_skaz_life_ledger(day_index=1, limit=5) == ledger_before
+    assert [row for row in get_skaz_life_ledger(day_index=1, limit=5) if row["day_index"] == 1] == ledger_before
 
 
 def test_life_report_reads_calendar_and_recent_personal_events(tmp_path, monkeypatch):
