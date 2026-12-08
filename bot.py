@@ -16,7 +16,7 @@ from interworld_research import (format_interworld_context, format_interworld_no
 from shop import is_shop_intent, process_purchase, format_shop_context, record_shop_visit
 from npc_life import format_npc_context, format_acquaintances, format_npc_profile, format_npc_meetings, accept_npc_meeting, decline_npc_meeting, NPCS
 from canon_history import record_canon_stories_from_reply
-from diagnostics import record_diagnostic, upload_diagnostics
+from diagnostics import record_diagnostic, upload_diagnostics, upload_chat_conversation
 from openrouter_policy import FreeModelQuota, is_daily_free_limit, is_free_model
 from core_engine import analyze_message, respond as core_respond
 from conversation_memory import parse_continuity, merge_continuity, format_continuity
@@ -945,17 +945,60 @@ async def admin(update):
     m=await update.effective_chat.get_member(update.effective_user.id)
     return m.status in ("administrator","creator")
 
-async def sync_chat_archive(chat_id, user_id):
-    """Conversation transcript uploads are disabled; SQLite remains local and authoritative."""
-    return False
-
-
+ARCHIVE_SYNC_DEBOUNCE_SECONDS = max(5, int(os.getenv("SKAZ_ARCHIVE_SYNC_DEBOUNCE_SECONDS", "15")))
+ARCHIVE_SYNC_MIN_INTERVAL_SECONDS = max(300, int(os.getenv("SKAZ_ARCHIVE_SYNC_MIN_INTERVAL_SECONDS", "3600")))
 archive_sync_tasks = {}
+archive_sync_dirty = set()
+archive_sync_user_ids = {}
+archive_sync_last_upload = {}
+
+
+async def sync_chat_archive(chat_id, user_id=None):
+    """Upload a gzip-compressed (not encrypted) transcript to the private repository."""
+    token = os.getenv("SKAZ_GITHUB_TOKEN", "").strip()
+    if not token:
+        return False
+    records = get_chat_archive_records(chat_id)
+    if not records:
+        return False
+    return await upload_chat_conversation(token, chat_id, records)
+
+
+async def _run_chat_archive_sync(chat_id):
+    try:
+        while chat_id in archive_sync_dirty:
+            await asyncio.sleep(ARCHIVE_SYNC_DEBOUNCE_SECONDS)
+            archive_sync_dirty.discard(chat_id)
+            last_upload = archive_sync_last_upload.get(chat_id, 0.0)
+            wait = ARCHIVE_SYNC_MIN_INTERVAL_SECONDS - (time.monotonic() - last_upload)
+            if wait > 0:
+                await asyncio.sleep(wait)
+            try:
+                uploaded = await sync_chat_archive(chat_id, archive_sync_user_ids.get(chat_id))
+                if uploaded:
+                    archive_sync_last_upload[chat_id] = time.monotonic()
+            except Exception:
+                log.exception("Conversation archive sync failed for chat %s", chat_id)
+                record_diagnostic("conversation_upload_failed", stage="worker")
+    finally:
+        archive_sync_tasks.pop(chat_id, None)
+        if chat_id in archive_sync_dirty:
+            schedule_chat_archive_sync(chat_id, archive_sync_user_ids.get(chat_id))
 
 
 def schedule_chat_archive_sync(chat_id, user_id):
-    """Compatibility no-op: never upload private or group conversation text to GitHub."""
-    return False
+    """Debounce uploads; each chat gets its own archive and its own sync worker."""
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    chat_id = int(chat_id)
+    archive_sync_user_ids[chat_id] = int(user_id) if user_id is not None else None
+    archive_sync_dirty.add(chat_id)
+    task = archive_sync_tasks.get(chat_id)
+    if task is None or task.done():
+        archive_sync_tasks[chat_id] = loop.create_task(_run_chat_archive_sync(chat_id))
+    return True
 
 def _artifact_question_candidate(text):
     """Link a reply only when Skaz explicitly names a found artifact in a question."""
