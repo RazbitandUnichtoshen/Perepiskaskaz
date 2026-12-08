@@ -119,7 +119,8 @@ def relevant_creative(query, docs=None, limit=DEFAULT_LIMIT):
     for word in query_tokens:
         qcounts[word] = qcounts.get(word, 0) + 1
     phrase = re.sub(r"\s+", " ", str(query).lower()).strip()
-    exact_terms = {word for word in query_tokens if len(word) >= 5}
+    generic_terms = {"сказ", "расска", "истор", "приключ", "день", "новост", "говор", "знат"}
+    exact_terms = {word for word in query_tokens if len(word) >= 5 and word not in generic_terms}
     ranked = []
     for name, heading, body, counts, length, words, heading_words, searchable in rows:
         score = 0.0
@@ -137,7 +138,7 @@ def relevant_creative(query, docs=None, limit=DEFAULT_LIMIT):
         score += 2.0 * len(set(query_tokens) & heading_words)
         if len(phrase) >= 8 and phrase in searchable:
             score += 4.0
-        if score > 0:
+        if score >= 1.2:
             ranked.append((score, name, heading, body))
     ranked.sort(key=lambda item: (-item[0], item[1], item[2]))
 
