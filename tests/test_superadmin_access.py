@@ -119,3 +119,30 @@ def test_ordinary_group_members_cannot_use_private_proactive_controls(monkeypatc
     else:
         raise AssertionError("group members must not control private proactive settings")
     assert called == []
+
+
+
+def test_ordinary_participants_can_request_privacy_notice_in_private_and_group(monkeypatch):
+    import asyncio
+    from telegram.ext import ApplicationHandlerStop
+
+    called = []
+
+    async def fake_privacy(update, context):
+        called.append(update.effective_chat.type)
+
+    monkeypatch.setattr(bot, "ensure_memory_default", lambda *args: None)
+    monkeypatch.setattr(bot, "message_content", lambda message: "")
+    monkeypatch.setattr(bot, "is_superadmin_user", lambda user: False)
+    monkeypatch.setattr(bot, "privacy_cmd", fake_privacy)
+
+    for chat_type in ("private", "group"):
+        update = _command_update("/privacy", chat_type=chat_type, user_id=321)
+        try:
+            asyncio.run(bot.owner_only_commands(update, SimpleNamespace()))
+        except ApplicationHandlerStop:
+            pass
+        else:
+            raise AssertionError("privacy notice must stop before owner command handlers")
+
+    assert called == ["private", "group"]
