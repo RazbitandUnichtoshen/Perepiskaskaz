@@ -23,6 +23,8 @@ load_dotenv()
 TOKEN=os.getenv("TELEGRAM_BOT_TOKEN","").strip()
 API_KEY=os.getenv("OPENROUTER_API_KEY","").strip()
 MODEL=os.getenv("OPENROUTER_MODEL","openrouter/free").strip()
+# Explicit device setting: when false, no OpenRouter request is ever attempted.
+OPENROUTER_ENABLED=os.getenv("SKAZ_OPENROUTER_ENABLED","1").strip().lower() not in {"0","false","no","off"}
 FALLBACK_MODELS=[
     item.strip() for item in os.getenv(
         "OPENROUTER_FALLBACK_MODELS",
@@ -474,6 +476,18 @@ def has_unexpected_script(text):
 
 async def ask_ai(system, prompt, temperature=0.7, images=None, background=False):
     """Serialize AI calls; never let background memory work crowd out replies."""
+    if not OPENROUTER_ENABLED:
+        record_diagnostic("openrouter_disabled", stage="local_only")
+        if background:
+            raise AIBackgroundDeferred("Фоновый ИИ-анализ отключён в режиме локального тестирования")
+        if images:
+            raise RuntimeError("В режиме без OpenRouter локальная Qwen3 не умеет анализировать изображения.")
+        local_answer = await _local_model_response_async(system, prompt)
+        if local_answer:
+            record_diagnostic("local_model_direct", reason="openrouter_disabled")
+            return local_answer
+        record_diagnostic("local_only_unavailable", local_model_enabled=os.getenv("SKAZ_LOCAL_LLM_AVAILABLE") == "1")
+        raise RuntimeError("OpenRouter отключён, а локальная Qwen3 недоступна. Проверь загрузку модели и перезапусти Сказа.")
     if not free_model_quota.is_blocked():
         _daily_quota_notice_sent.clear()
     if background and _AI_REQUEST_LOCK.locked():
