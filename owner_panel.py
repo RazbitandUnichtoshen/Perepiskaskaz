@@ -285,10 +285,12 @@ async def _handle_request(request, app, owner_id, build_system_prompt, ask_ai, s
             from world import world_snapshot
             from storage import get_skaz_world_state
             event_time = datetime.fromisoformat(row["event_at"]).astimezone(timezone.utc)
-            # Ensure the current world anchor exists, but never call world_snapshot()
-            # with a future event timestamp: that function also advances persistent travel.
-            world_snapshot()
+            # Read the existing anchor without touching travel. Initialize it only
+            # for a fresh database; world_snapshot() also updates the current route.
             world_state = get_skaz_world_state() or {}
+            if not world_state.get("anchor_utc"):
+                world_snapshot()
+                world_state = get_skaz_world_state() or {}
             anchor = datetime.fromisoformat(world_state["anchor_utc"])
             if anchor.tzinfo is None:
                 anchor = anchor.replace(tzinfo=timezone.utc)
