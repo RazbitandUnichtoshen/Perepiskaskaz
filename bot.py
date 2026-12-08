@@ -1932,6 +1932,9 @@ async def private_initiative_loop(app):
                 life_ledger_context=living_state.get("life_ledger_context", "")
                 project_context=format_projects_context(living_state.get("projects"), living_state.get("project_log"))
                 interworld_context=living_state.get("interworld_context") or format_interworld_context()
+                creative_life_context, offered_creative_scene_ids = build_creative_life_context(
+                    "Как дела?", int(snapshot["day_index"]), allow_new=True
+                )
                 diary=get_skaz_diary(contact["chat_id"],limit=12)
                 diary_text="\n".join(
                     f"[{x.get('created_at') or 'дата неизвестна'}] Сказ: {x.get('reply','')[:500]}"
@@ -1978,14 +1981,32 @@ async def private_initiative_loop(app):
                     f"ТВОЯ ПОВСЕДНЕВНАЯ ЖИЗНЬ СЕГОДНЯ:\n{adventure_context}\n\n"
                     f"ТВОИ ЗНАКОМЫЕ И ИХ ДЕЛА:\n{npc_context}\n\n"
                     f"ПРЕДЫДУЩИЕ ДНИ МОЕЙ ЖИЗНИ:\n{life_ledger_context}\n\n"
+                    f"ВОЗМОЖНАЯ СЦЕНА ИЗ МОЕЙ ЛИЧНОЙ ЖИЗНИ:\n{creative_life_context}\n\n"
                     f"ТВОИ ДОЛГИЕ ДЕЛА И ПОСЛЕДНИЕ ПОДВИЖКИ:\n{project_context}\n\n{interworld_context}"
                 )
                 answer=await ask_ai(build_skaz_system_prompt(),prompt,background=True)
+                answer, pending_creative_life_event = extract_creative_life_event(
+                    answer, offered_creative_scene_ids
+                )
                 answer=answer.strip()
                 if not answer:
                     continue
                 for part in split_telegram_message(answer):
                     await app.bot.send_message(chat_id=contact["chat_id"],text=part)
+                if pending_creative_life_event:
+                    try:
+                        saved_story_event = record_creative_life_event(
+                            pending_creative_life_event, int(snapshot["day_index"]), now.isoformat()
+                        )
+                        if saved_story_event and saved_story_event.get("created"):
+                            record_diagnostic(
+                                "creative_life_event_recorded", component="creative_life",
+                                operation="commit_proactive_choice", status="lived",
+                                story_id=saved_story_event["story_id"],
+                                scene_id=saved_story_event["scene_id"],
+                            )
+                    except Exception:
+                        log.exception("Creative life event persistence failed after proactive delivery")
                 created=now.isoformat()
                 mark_private_proactive_sent(contact["chat_id"],created)
                 save_skaz_diary(contact["chat_id"],answer,created,user_id=contact["chat_id"])
