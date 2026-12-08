@@ -141,9 +141,15 @@ def build_creative_life_context(query, day_index=None, docs=None, allow_new=Fals
                 break
     if not candidates:
         return "", set()
-    # Prefer an already active thread over starting a new one.
+    # Prefer an active thread; rotate new opportunities across world days.
     candidates.sort(key=lambda item: (not item[2], item[0]["story_id"]))
-    story, scene, active = candidates[0]
+    active_candidates = [item for item in candidates if item[2]]
+    if active_candidates:
+        story, scene, active = active_candidates[0]
+    elif allow_new and day_index is not None and candidates:
+        story, scene, active = candidates[int(day_index) % len(candidates)]
+    else:
+        story, scene, active = candidates[0]
     lines = [
         "ВОЗМОЖНОЕ ПРОДОЛЖЕНИЕ ТВОЕЙ ЛИЧНОЙ ЖИЗНИ (не книжный канон):",
         f"История: {story.get('title', story['story_id'])} [{story['story_id']}]",
