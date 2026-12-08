@@ -1,0 +1,33 @@
+name: Review private Skaz conversation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "conversations/v2/private_7ad5b2ee07b59a8cadb4e749a21d53c90b7d32eeb8062be78aa49b94814e3da6.jsonl.gz"
+
+permissions:
+  contents: read
+
+jobs:
+  export-private-review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate and render the owner's private archive
+        run: |
+          python -m py_compile tools/export_private_conversation.py
+          python tools/export_private_conversation.py \
+            --archive conversations/v2/private_7ad5b2ee07b59a8cadb4e749a21d53c90b7d32eeb8062be78aa49b94814e3da6.jsonl.gz \
+            --output review/private-conversation.md
+      - name: Upload short-lived private review artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: skaz-private-conversation-review
+          path: review/private-conversation.md
+          if-no-files-found: error
+          retention-days: 1
