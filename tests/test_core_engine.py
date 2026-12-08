@@ -346,3 +346,36 @@ class TranscriptRegressionTests(unittest.TestCase):
         answer = respond("Что мне делать?", context=context)
         self.assertIn("не оставайся один", answer)
         self.assertNotIn("не хватает самой ситуации", answer.lower())
+
+
+def test_casual_weather_question_uses_grounded_kagalot_world_state():
+    from core_engine import analyze_message
+    state = {
+        "location": "Соляной ряд",
+        "weather": "мелкий дождь",
+        "adventure": "Проверяю следы старого посыльного.",
+    }
+    decision = analyze_message("Как погода?", life_state=state)
+    assert decision["intent"] == "weather"
+    assert decision["can_handle_offline"] is True
+    answer = respond("Как погода?", life_state=state)
+    assert "На Соляном ряду" in answer
+    assert "мелкий дождь" in answer
+    assert "А у вас там как?" in answer
+
+
+def test_kagalot_small_talk_reports_only_grounded_local_state():
+    from core_engine import analyze_message
+    state = {
+        "location": "Соляной ряд",
+        "weather": "мелкий дождь",
+        "adventure": "Проверяю следы старого посыльного.",
+    }
+    decision = analyze_message("Что нового в Кагалоте?", life_state=state)
+    assert decision["intent"] == "local_news"
+    assert decision["can_handle_offline"] is True
+    answer = respond("Что нового в Кагалоте?", life_state=state)
+    assert "без больших новостей" in answer
+    assert "Соляном ряду" in answer
+    assert "следы старого посыльного" in answer
+    assert "мелкий дождь" in answer
