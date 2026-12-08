@@ -6,6 +6,7 @@ import android.app.TimePickerDialog;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ArrayAdapter;
@@ -53,6 +54,10 @@ public class OwnerPanelActivity extends Activity {
     private Button cancelButton;
     private String currentDraftId = "";
     private String renderedDraftId = "";
+    private String lastLoggedStateTimestamp = "";
+    private String lastLoggedStateError = "";
+    private boolean stateMissingLogged;
+    private long lastStateDiagnosticAt;
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
             readState();
@@ -253,9 +258,11 @@ public class OwnerPanelActivity extends Activity {
             cancelButton.setEnabled(false);
             previewView.setText("Сказ обдумывает поручение и подбирает слова…");
             statusView.setText("Запрос передан Сказу. Жду черновик.");
+            recordPanelEvent("request_queued", selectedActionType(), "ok", "", recipientItems.size(), -1);
             draftButton.setEnabled(false);
             handler.postDelayed(() -> draftButton.setEnabled(true), 5000);
         } catch (Exception error) {
+            recordPanelEvent("request_enqueue_failed", "draft", "error", error.getClass().getSimpleName(), -1, -1);
             statusView.setText("Не удалось передать поручение: " + error.getClass().getSimpleName());
         }
     }
@@ -309,11 +316,17 @@ public class OwnerPanelActivity extends Activity {
     }
 
     private void readState() {
+        long readStarted = System.currentTimeMillis();
         File state = new File(getFilesDir(), "skaz/owner_panel/state.json");
         if (!state.isFile()) {
+            if (!stateMissingLogged) {
+                recordPanelEvent("state_missing", "read_state", "waiting", "", -1, -1);
+                stateMissingLogged = true;
+            }
             statusView.setText("Панель ждёт запущенное ядро Сказа. Вернись на главный экран и запусти его.");
             return;
         }
+        stateMissingLogged = false;
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (FileInputStream input = new FileInputStream(state)) {
@@ -323,6 +336,21 @@ public class OwnerPanelActivity extends Activity {
             }
             String raw = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
             JSONObject data = new JSONObject(raw);
+            String stateTimestamp = data.optString("updated_at", "");
+            long stateAgeSeconds = stateAgeSeconds(stateTimestamp);
+            if (stateAgeSeconds > 20) {
+                statusView.setText("Нет свежего сигнала от ядра панели: состояние устарело на " + stateAgeSeconds + " сек.");
+                if (!stateTimestamp.equals(lastLoggedStateTimestamp) || System.currentTimeMillis() - lastStateDiagnosticAt > 60000) {
+                    recordPanelEvent("state_stale", "read_state", "warning", "", -1, stateAgeSeconds * 1000);
+                    lastStateDiagnosticAt = System.currentTimeMillis();
+                }
+            } else if (!stateTimestamp.equals(lastLoggedStateTimestamp)
+                    || System.currentTimeMillis() - lastStateDiagnosticAt > 60000) {
+                recordPanelEvent("state_read", "read_state", "ok", "", data.optJSONArray("recipients") == null ? 0 : data.optJSONArray("recipients").length(),
+                        System.currentTimeMillis() - readStarted);
+                lastLoggedStateTimestamp = stateTimestamp;
+                lastStateDiagnosticAt = System.currentTimeMillis();
+            }
             JSONArray recipients = data.optJSONArray("recipients");
             updateRecipients(recipients == null ? new JSONArray() : recipients);
             JSONArray actions = data.optJSONArray("actions");
@@ -331,10 +359,73 @@ public class OwnerPanelActivity extends Activity {
             updateCalendar(events == null ? new JSONArray() : events);
             JSONObject result = data.optJSONObject("last_result");
             String message = result == null ? "" : result.optString("message", "");
-            if (!message.isEmpty()) statusView.setText(message);
-            else statusView.setText("Связь с ядром есть. Доступных личных собеседников: " + recipientItems.size() + ".");
+            if (stateAgeSeconds <= 20) {
+                if (!message.isEmpty()) statusView.setText(message);
+                else statusView.setText("Связь с ядром есть. Доступных личных собеседников: " + recipientItems.size() + ".");
+            }
+            JSONObject health = data.optJSONObject("health");
+            if (health != null && !"ok".equals(health.optString("database", "ok"))) {
+                recordPanelEvent("backend_health_warning", "read_state", "warning", "", -1, -1);
+            }
         } catch (Exception error) {
-            statusView.setText("Не удалось прочитать состояние панели. Ядро ещё запускается.");
+            String type = error.getClass().getSimpleName();
+            if (!type.equals(lastLoggedStateError) || System.currentTimeMillis() - lastStateDiagnosticAt > 60000) {
+                recordPanelEvent("state_read_failed", "read_state", "error", type, -1, System.currentTimeMillis() - readStarted);
+                lastLoggedStateError = type;
+                lastStateDiagnosticAt = System.currentTimeMillis();
+            }
+            statusView.setText("Не удалось прочитать состояние панели: " + type);
+        }
+    }
+
+    private long stateAgeSeconds(String timestamp) {
+        if (timestamp == null || timestamp.trim().isEmpty()) return Long.MAX_VALUE;
+        try {
+            SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US);
+            Date parsed = parser.parse(timestamp);
+            if (parsed == null) return Long.MAX_VALUE;
+            return Math.max(0L, (System.currentTimeMillis() - parsed.getTime()) / 1000L);
+        } catch (Exception ignored) {
+            try {
+                SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US);
+                Date parsed = parser.parse(timestamp);
+                if (parsed == null) return Long.MAX_VALUE;
+                return Math.max(0L, (System.currentTimeMillis() - parsed.getTime()) / 1000L);
+            } catch (Exception alsoIgnored) {
+                return Long.MAX_VALUE;
+            }
+        }
+    }
+
+    private void recordPanelEvent(String event, String operation, String status, String errorType, int count, long elapsedMs) {
+        try {
+            File directory = new File(getFilesDir(), "skaz/owner_panel");
+            if (!directory.exists() && !directory.mkdirs()) return;
+            File target = new File(directory, "android-diagnostics.jsonl");
+            if (target.exists() && target.length() > 256 * 1024) {
+                File backup = new File(directory, "android-diagnostics.jsonl.1");
+                if (backup.exists()) backup.delete();
+                target.renameTo(backup);
+            }
+            JSONObject item = new JSONObject();
+            SimpleDateFormat stamp = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
+            stamp.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+            item.put("timestamp", stamp.format(new Date()));
+            item.put("event", "owner_panel_android_" + event);
+            item.put("component", "android_panel");
+            item.put("operation", operation == null ? "" : operation);
+            item.put("status", status == null ? "" : status);
+            if (errorType != null && !errorType.isEmpty()) item.put("error_type", errorType);
+            if (count >= 0) item.put("count", count);
+            if (elapsedMs >= 0) item.put("age_ms", elapsedMs);
+            try (FileOutputStream output = new FileOutputStream(target, true)) {
+                output.write((item.toString() + "\n").getBytes(StandardCharsets.UTF_8));
+                output.getFD().sync();
+            }
+            Log.i("SkazOwnerPanel", event + " operation=" + operation + " status=" + status
+                    + (errorType == null || errorType.isEmpty() ? "" : " error=" + errorType));
+        } catch (Exception error) {
+            Log.w("SkazOwnerPanel", "Could not persist panel diagnostic: " + error.getClass().getSimpleName());
         }
     }
 
@@ -387,6 +478,7 @@ public class OwnerPanelActivity extends Activity {
         if (!changed) return;
         recipientItems.clear();
         recipientItems.addAll(fresh);
+        recordPanelEvent("recipient_list_changed", "update_recipients", "ok", "", fresh.size(), -1);
         recipientAdapter.notifyDataSetChanged();
         for (int i = 0; i < recipientItems.size(); i++) {
             if (recipientItems.get(i).chatId == selectedId) {
