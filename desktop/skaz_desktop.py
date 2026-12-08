@@ -1,5 +1,5 @@
 from __future__ import annotations
-import base64, ctypes, importlib.util, json, os, sqlite3, subprocess, sys, uuid
+import asyncio, base64, ctypes, importlib.util, json, os, shutil, sqlite3, subprocess, sys, threading, uuid
 from ctypes import wintypes
 from datetime import datetime
 from pathlib import Path
@@ -8,7 +8,13 @@ from tkinter import ttk, messagebox
 
 FROZEN=bool(getattr(sys,"frozen",False))
 BASE=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1]))
-DATA=Path(os.getenv("LOCALAPPDATA",Path.home()))/"Skaz"; DATA.mkdir(parents=True,exist_ok=True)
+APP_DIR=Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parents[1]
+DATA=APP_DIR/"SkazData"
+LEGACY_DATA=Path(os.getenv("LOCALAPPDATA",Path.home()))/"Skaz"
+if not DATA.exists() and LEGACY_DATA.exists():
+    try: shutil.copytree(LEGACY_DATA,DATA)
+    except Exception: pass
+DATA.mkdir(parents=True,exist_ok=True)
 DB=DATA/"group_chronicle.db"; CONFIG=DATA/"desktop.json"; LOG=DATA/"bot.log"
 BG="#11151b"; PANEL="#1a2029"; PANEL2="#202833"; FG="#e9e5dc"; MUTED="#9ba7b4"; GOLD="#d8b979"; GREEN="#9cbd8f"; RED="#e18b82"
 OWNER_DEFAULT="270083159"
