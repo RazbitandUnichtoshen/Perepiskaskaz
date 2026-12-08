@@ -258,7 +258,7 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             elif location:
                 details.append(f"Сейчас я {_location_phrase(location)}.")
             if weather:
-                details.append(f"Погода у нас {weather.lower()}.")
+                details.append(f"У нас сейчас {weather.lower()}.")
             if details:
                 return "Да ничего, жив-здоров. " + " ".join(details)
         return None
