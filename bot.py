@@ -19,6 +19,7 @@ from canon_history import record_canon_stories_from_reply
 from diagnostics import record_diagnostic, upload_diagnostics, upload_chat_conversation, record_sqlite_health
 from owner_panel import owner_panel_loop
 from openrouter_policy import FreeModelQuota, is_daily_free_limit, is_free_model
+from ai_gateway import ask_openrouter_locked
 from core_engine import analyze_message, respond as core_respond
 from fallback_responses import ordinary_fallback as _ordinary_fallback
 from conversation_memory import (
@@ -540,133 +541,27 @@ async def ask_ai(system, prompt, temperature=0.7, images=None, background=False)
 
 
 async def _ask_ai_locked(system,prompt,temperature=0.7,images=None,deadline_seconds=32):
-    """Call OpenRouter with account-wide quota detection and bounded retries."""
-    if not API_KEY:
-        record_diagnostic("openrouter_missing_key", stage="configuration")
-        raise RuntimeError("Не задан OPENROUTER_API_KEY")
-    models=[]
-    for candidate in [MODEL, *FALLBACK_MODELS]:
-        if candidate and candidate not in models:
-            models.append(candidate)
-    if not models:
-        raise RuntimeError("Не настроена ни одна модель OpenRouter")
-    payload={"messages":[
-        {"role":"system","content":system},
-        {"role":"user","content":build_openrouter_content(prompt,images)}
-    ],"temperature":temperature,"max_tokens":900}
-    headers={"Authorization":f"Bearer {API_KEY}","Content-Type":"application/json","HTTP-Referer":"https://openrouter.ai/","X-Title":"Slomaniy Skaz Chronicle"}
-    timeout=aiohttp.ClientTimeout(total=18,connect=8,sock_read=12)
-    retry_delays=(1,3)
-    failures=[]
-    started=time.monotonic()
-    deadline=started+deadline_seconds
-    authentication_failed=False
-    async with aiohttp.ClientSession(timeout=timeout) as session:
-        for model in models:
-            if is_free_model(model) and free_model_quota.is_blocked():
-                record_diagnostic("openrouter_free_model_skipped", model=model, quota_reset_at=free_model_quota.reset_at_iso(), stage="daily_quota")
-                continue
-            payload["model"]=model
-            model_done=False
-            for attempt in range(len(retry_delays)+1):
-                remaining=deadline-time.monotonic()
-                if remaining<=1:
-                    failures.append(f"общий лимит ожидания {deadline_seconds} секунд исчерпан")
-                    model_done=True
-                    break
-                request_timeout=aiohttp.ClientTimeout(total=min(18,remaining),connect=min(8,remaining),sock_read=min(14,remaining))
-                try:
-                    async with session.post("https://openrouter.ai/api/v1/chat/completions",json=payload,headers=headers,timeout=request_timeout) as response:
-                        raw=await response.text()
-                        try:
-                            data=json.loads(raw) if raw else {}
-                        except ValueError:
-                            data={}
-                        if response.status==429 and is_daily_free_limit(data):
-                            reset_at=free_model_quota.block_until_reset()
-                            error=data.get("error",{}) if isinstance(data,dict) else {}
-                            message=error.get("message","") if isinstance(error,dict) else ""
-                            code=error.get("code","") if isinstance(error,dict) else ""
-                            record_diagnostic("openrouter_free_daily_limit",model=model,http_status=429,provider_code=code,provider_message=message,quota_reset_at=reset_at.isoformat(),stage="account_quota")
-                            log.warning("OpenRouter account free-model daily quota exhausted; pausing free routes until %s", reset_at.isoformat())
-                            failures.append("дневной лимит бесплатных моделей исчерпан")
-                            model_done=True
-                            break
-                        if response.status==429 or response.status>=500:
-                            retry_after=response.headers.get("Retry-After")
-                            if attempt<len(retry_delays):
-                                try: delay=min(20,max(1,float(retry_after))) if retry_after else retry_delays[attempt]
-                                except (TypeError,ValueError): delay=retry_delays[attempt]
-                                delay=min(delay,max(0.5,deadline-time.monotonic()-1))
-                                record_diagnostic("openrouter_retry",model=model,http_status=response.status,attempt=attempt+1,retry_after=delay)
-                                log.warning("OpenRouter temporary HTTP %s for %s; retrying",response.status,model)
-                                await asyncio.sleep(delay + random.uniform(0,0.25))
-                                continue
-                        if response.status>=400:
-                            error=data.get("error",{}) if isinstance(data,dict) else {}
-                            code=error.get("code") if isinstance(error,dict) else ""
-                            message=error.get("message") if isinstance(error,dict) else ""
-                            record_diagnostic("openrouter_http_error",model=model,http_status=response.status,provider_code=code,provider_message=message,attempt=attempt+1)
-                            failures.append(f"{model}: HTTP {response.status}"+(f" ({_safe_provider_code(code)})" if code else ""))
-                            log.warning("OpenRouter rejected model %s with HTTP %s",model,response.status)
-                            # Authentication/configuration failures affect every model.
-                            if response.status in (401,403):
-                                authentication_failed=True
-                                model_done=True
-                                break
-                            model_done=True
-                            break
-                        try:
-                            answer=data["choices"][0]["message"]["content"]
-                        except (KeyError,IndexError,TypeError):
-                            record_diagnostic("openrouter_invalid_response",model=model,http_status=response.status,attempt=attempt+1)
-                            failures.append(f"{model}: unexpected response")
-                            model_done=True
-                            break
-                        if not isinstance(answer,str) or not answer.strip():
-                            record_diagnostic("openrouter_empty_response",model=model,http_status=response.status,attempt=attempt+1)
-                            failures.append(f"{model}: empty response")
-                            # Retry once for a transient empty 200; then fail over quickly.
-                            if attempt == 0 and time.monotonic() < deadline - 2:
-                                log.warning("OpenRouter returned HTTP 200 without text for %s; one retry", model)
-                                await asyncio.sleep(0.8)
-                                continue
-                            model_done=True
-                            break
-                        if has_unexpected_script(answer):
-                            record_diagnostic(
-                                "openrouter_output_rejected", model=model,
-                                reason="unexpected_script", response_chars=len(answer),
-                            )
-                            failures.append(f"{model}: unexpected output script")
-                            model_done=True
-                            break
-                        elapsed=int((time.monotonic()-started)*1000)
-                        record_diagnostic("openrouter_success",model=model,elapsed_ms=elapsed,fallback_count=models.index(model))
-                        log.info("AI response generated by %s in %sms",model,elapsed)
-                        write_runtime_status("Сказ подключён к Telegram. Связь с ИИ работает.")
-                        return answer.strip()
-                except (aiohttp.ClientError, asyncio.TimeoutError) as error:
-                    record_diagnostic("openrouter_network_error",model=model,attempt=attempt+1,exception_type=type(error).__name__)
-                    if attempt>=len(retry_delays):
-                        failures.append(f"{model}: {type(error).__name__}")
-                        model_done=True
-                        break
-                    delay=min(retry_delays[attempt],max(0.5,deadline-time.monotonic()-1))
-                    log.warning("OpenRouter network/timeout error for %s; retrying",model)
-                    await asyncio.sleep(delay + random.uniform(0,0.25))
-            if model_done:
-                if authentication_failed:
-                    break
-                continue
-    elapsed=int((time.monotonic()-started)*1000)
-    record_diagnostic("openrouter_all_models_failed",elapsed_ms=elapsed,fallback_count=len(models))
-    if free_model_quota.is_blocked() and not any(not is_free_model(model) for model in models):
-        reset_at=free_model_quota.reset_at_iso()
-        raise OpenRouterDailyFreeLimit("Дневной лимит бесплатных моделей OpenRouter исчерпан; обновление ожидается " + str(reset_at))
-    raise RuntimeError(f"Не удалось получить ответ от OpenRouter за {deadline_seconds} секунд: " + "; ".join(failures))
-
-
+    """Compatibility adapter; provider HTTP policy lives in ai_gateway.py."""
+    return await ask_openrouter_locked(
+        system,
+        prompt,
+        temperature=temperature,
+        images=images,
+        deadline_seconds=deadline_seconds,
+        api_key=API_KEY,
+        model=MODEL,
+        fallback_models=FALLBACK_MODELS,
+        free_model_quota=free_model_quota,
+        diagnostic=record_diagnostic,
+        logger=log,
+        runtime_status=write_runtime_status,
+        is_free_model=is_free_model,
+        is_daily_free_limit=is_daily_free_limit,
+        build_content=build_openrouter_content,
+        has_unexpected_script=has_unexpected_script,
+        safe_provider_code=_safe_provider_code,
+        http_client=aiohttp,
+    )
 def _safe_provider_code(value):
     if isinstance(value,dict):
         value=value.get("code","")
