@@ -82,3 +82,10 @@ def test_skaz_home_is_a_permanent_attic_in_nizhny_krai(tmp_path, monkeypatch):
     assert world.LOCATIONS[0]["kind"] == "home"
     assert world.LOCATIONS[0]["name"] == "чердак старого дома в Нижнем крае"
     assert snap["location"] == "чердак старого дома в Нижнем крае"
+
+
+def test_personal_world_contains_new_noncanonical_western_waypoints():
+    locations = {item["name"]: item for item in world.LOCATIONS}
+    assert locations["Почтовый дом Трёх Узлов"]["region"] == "западные дороги"
+    assert locations["Сухой Поворот"]["nearby"] == "Борки, Почтовый дом Трёх Узлов"
+    assert locations["Почтовый дом Трёх Узлов"]["kind"] == "waystation"
