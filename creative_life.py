@@ -78,9 +78,9 @@ def load_creative_life_stories(docs=None):
     return [story for story in stories if counts[story["story_id"]] == 1]
 
 
-def _matches(query, scene):
+def _matches(query, scene, allow_generic=False):
     folded = str(query or "").casefold()
-    if any(term in folded for term in _GENERIC_LIFE_QUESTIONS):
+    if allow_generic and any(term in folded for term in _GENERIC_LIFE_QUESTIONS):
         return True
     return any(keyword and keyword in folded for keyword in scene.get("trigger_keywords", []))
 
@@ -100,7 +100,7 @@ def build_creative_life_context(query, day_index=None, docs=None):
         if wanted and not ordered:
             continue
         for scene in ordered:
-            if _matches(query, scene):
+            if _matches(query, scene, allow_generic=bool(wanted)):
                 candidates.append((story, scene, bool(wanted)))
                 break
     if not candidates:
