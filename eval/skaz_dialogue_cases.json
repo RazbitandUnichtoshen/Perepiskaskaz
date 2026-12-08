@@ -679,7 +679,7 @@
   {
     "id": "director_support_on_edge",
     "category": "director",
-    "message": "Похоже, я снова на грани.",
+    "message": "Я на грани.",
     "director_only": true,
     "director_expected": {
       "intent": "emotional_support",
