@@ -54,6 +54,14 @@ def init_db():
             resolved_at TEXT
         );
         CREATE INDEX IF NOT EXISTS idx_skaz_life_choices_status ON skaz_life_choices(status,day_index DESC);
+        CREATE TABLE IF NOT EXISTS skaz_artifact_consultations(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
+            artifact_id TEXT NOT NULL, prompt_message_id INTEGER NOT NULL, advice TEXT, decision_reply TEXT,
+            outcome_reply TEXT, status TEXT NOT NULL DEFAULT 'awaiting_advice' CHECK(status IN ('awaiting_advice','advice_received','considered','outcome_reported')),
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL, decision_day INTEGER, followup_day INTEGER,
+            UNIQUE(chat_id,prompt_message_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_skaz_artifact_consultations_person ON skaz_artifact_consultations(chat_id,user_id,status,id DESC);
         CREATE TABLE IF NOT EXISTS skaz_projects(slug TEXT PRIMARY KEY,title TEXT NOT NULL,description TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','completed')),progress INTEGER NOT NULL DEFAULT 0,target INTEGER NOT NULL,start_day INTEGER NOT NULL,last_progress_day INTEGER,completed_day INTEGER,milestone_json TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_skaz_projects_status ON skaz_projects(status,start_day);
         CREATE TABLE IF NOT EXISTS skaz_project_log(id INTEGER PRIMARY KEY AUTOINCREMENT,project_slug TEXT NOT NULL,day_index INTEGER NOT NULL,event_type TEXT NOT NULL CHECK(event_type IN ('milestone','completed')),description TEXT NOT NULL,created_at TEXT NOT NULL,UNIQUE(project_slug,day_index));
@@ -316,6 +324,7 @@ def forget_person_data(user):
         # It does not create a permanent opt-out switch.
         c.execute("DELETE FROM person_profiles WHERE user_id=?", (int(user),))
         c.execute("DELETE FROM person_memory_revisions WHERE user_id=?", (int(user),))
+        c.execute("DELETE FROM skaz_artifact_consultations WHERE user_id=?", (int(user),))
         c.execute("DELETE FROM user_preferences WHERE user_id=?", (int(user),))
         for chat in chats:
             c.execute("DELETE FROM profiles WHERE chat_id=?", (chat,))
@@ -1401,3 +1410,130 @@ def get_group_person_profiles(chat, limit=30):
             (int(chat), max(1, min(int(limit), 50))),
         ).fetchall()
     return [dict(row) for row in rows]
+_ARTIFACT_CONSULTATION_SELECT = (
+    "id,chat_id,user_id,artifact_id,prompt_message_id,advice,decision_reply,"
+    "outcome_reply,status,created_at,updated_at,decision_day,followup_day"
+)
+
+
+def create_skaz_artifact_consultation_prompt(chat_id, user_id, artifact_id, prompt_message_id, created_at):
+    """Open one reply-linked consultation per person and chat; never mix people or chats."""
+    artifact = str(artifact_id or "").strip()[:80]
+    if not artifact or int(prompt_message_id) <= 0:
+        return None
+    with connect() as c:
+        active = c.execute(
+            "SELECT id FROM skaz_artifact_consultations WHERE chat_id=? AND user_id=? "
+            "AND status IN ('awaiting_advice','advice_received') ORDER BY id DESC LIMIT 1",
+            (int(chat_id), int(user_id)),
+        ).fetchone()
+        if active:
+            return None
+        c.execute(
+            "INSERT OR IGNORE INTO skaz_artifact_consultations "
+            "(chat_id,user_id,artifact_id,prompt_message_id,status,created_at,updated_at) "
+            "VALUES(?,?,?,?, 'awaiting_advice',?,?)",
+            (int(chat_id), int(user_id), artifact, int(prompt_message_id), str(created_at), str(created_at)),
+        )
+        row = c.execute(
+            f"SELECT {_ARTIFACT_CONSULTATION_SELECT} FROM skaz_artifact_consultations "
+            "WHERE chat_id=? AND user_id=? AND prompt_message_id=?",
+            (int(chat_id), int(user_id), int(prompt_message_id)),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def get_pending_skaz_artifact_consultation(chat_id, user_id, prompt_message_id):
+    with connect() as c:
+        row = c.execute(
+            f"SELECT {_ARTIFACT_CONSULTATION_SELECT} FROM skaz_artifact_consultations "
+            "WHERE chat_id=? AND user_id=? AND prompt_message_id=? AND status='awaiting_advice'",
+            (int(chat_id), int(user_id), int(prompt_message_id)),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def record_skaz_artifact_advice(consultation_id, advice, updated_at):
+    value = " ".join(str(advice or "").split()).strip()[:2500]
+    if not value:
+        return None
+    with connect() as c:
+        c.execute(
+            "UPDATE skaz_artifact_consultations SET advice=?,status='advice_received',updated_at=? "
+            "WHERE id=? AND status='awaiting_advice'",
+            (value, str(updated_at), int(consultation_id)),
+        )
+        row = c.execute(
+            f"SELECT {_ARTIFACT_CONSULTATION_SELECT} FROM skaz_artifact_consultations WHERE id=?",
+            (int(consultation_id),),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def get_latest_open_skaz_artifact_consultation(chat_id, user_id):
+    with connect() as c:
+        row = c.execute(
+            f"SELECT {_ARTIFACT_CONSULTATION_SELECT} FROM skaz_artifact_consultations "
+            "WHERE chat_id=? AND user_id=? AND status IN ('awaiting_advice','advice_received') "
+            "ORDER BY id DESC LIMIT 1",
+            (int(chat_id), int(user_id)),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def get_skaz_artifact_consultations(chat_id, user_id, limit=5):
+    with connect() as c:
+        rows = c.execute(
+            f"SELECT {_ARTIFACT_CONSULTATION_SELECT} FROM skaz_artifact_consultations "
+            "WHERE chat_id=? AND user_id=? ORDER BY id DESC LIMIT ?",
+            (int(chat_id), int(user_id), max(1, min(int(limit), 20))),
+        ).fetchall()
+    return [dict(row) for row in reversed(rows)]
+
+
+def resolve_skaz_artifact_consultation(consultation_id, decision_reply, day_index, updated_at):
+    """Persist Skaz's own decision and schedule a later consequence check."""
+    value = str(decision_reply or "").strip()[:4000]
+    if not value:
+        return None
+    day = int(day_index)
+    with connect() as c:
+        cur = c.execute(
+            "UPDATE skaz_artifact_consultations SET decision_reply=?,status='considered',"
+            "decision_day=?,followup_day=?,updated_at=? "
+            "WHERE id=? AND status='advice_received'",
+            (value, day, day + 3, str(updated_at), int(consultation_id)),
+        )
+        row = c.execute(
+            f"SELECT {_ARTIFACT_CONSULTATION_SELECT} FROM skaz_artifact_consultations WHERE id=?",
+            (int(consultation_id),),
+        ).fetchone()
+    return dict(row) if row and (cur.rowcount == 1 or row["status"] == "considered") else None
+
+
+def get_due_skaz_artifact_consultations(chat_id, user_id, day_index):
+    with connect() as c:
+        rows = c.execute(
+            f"SELECT {_ARTIFACT_CONSULTATION_SELECT} FROM skaz_artifact_consultations "
+            "WHERE chat_id=? AND user_id=? AND status='considered' AND followup_day<=? "
+            "ORDER BY followup_day,id",
+            (int(chat_id), int(user_id), int(day_index)),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def complete_skaz_artifact_consultation_outcome(consultation_id, outcome_reply, day_index, updated_at):
+    value = str(outcome_reply or "").strip()[:4000]
+    if not value:
+        return None
+    with connect() as c:
+        cur = c.execute(
+            "UPDATE skaz_artifact_consultations SET outcome_reply=?,status='outcome_reported',updated_at=? "
+            "WHERE id=? AND status='considered' AND followup_day<=?",
+            (value, str(updated_at), int(consultation_id), int(day_index)),
+        )
+        row = c.execute(
+            f"SELECT {_ARTIFACT_CONSULTATION_SELECT} FROM skaz_artifact_consultations WHERE id=?",
+            (int(consultation_id),),
+        ).fetchone()
+    return dict(row) if row and (cur.rowcount == 1 or row["status"] == "outcome_reported") else None
