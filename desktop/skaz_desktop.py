@@ -1,5 +1,5 @@
 from __future__ import annotations
-import base64, ctypes, json, os, sqlite3, subprocess, sys, uuid
+import base64, ctypes, importlib.util, json, os, sqlite3, subprocess, sys, uuid
 from ctypes import wintypes
 from datetime import datetime
 from pathlib import Path
@@ -69,9 +69,27 @@ def run_runtime():
     fh=RotatingFileHandler(str(LOG),maxBytes=2*1024*1024,backupCount=2,encoding="utf-8")
     fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")); root.addHandler(fh)
     logging.getLogger("httpx").setLevel(logging.WARNING); logging.getLogger("httpcore").setLevel(logging.WARNING)
-    sys.path.insert(0,str(BASE))
-    import bot
-    bot.main()
+    # Load bot.py by its exact bundled path; plain import may resolve another module.
+    bot_file = BASE / "bot.py"
+    if not bot_file.is_file():
+        raise FileNotFoundError(
+            f"Не найден файл ядра Сказа: {bot_file}. "
+            "Переустанови приложение из полного ZIP-артефакта."
+        )
+    sys.path.insert(0, str(BASE))
+    spec = importlib.util.spec_from_file_location("_skaz_runtime_bot", bot_file)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Не удалось подготовить загрузчик ядра: {bot_file}")
+    bot_runtime = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = bot_runtime
+    spec.loader.exec_module(bot_runtime)
+    entrypoint = getattr(bot_runtime, "main", None)
+    if not callable(entrypoint):
+        raise RuntimeError(
+            f"Загружен неверный модуль ядра ({getattr(bot_runtime, '__file__', 'путь неизвестен')}): "
+            "функция main() отсутствует."
+        )
+    entrypoint()
 
 def write_ipc(payload):
     inbox=DATA/"owner_panel"/"inbox"; inbox.mkdir(parents=True,exist_ok=True); name=str(uuid.uuid4())
