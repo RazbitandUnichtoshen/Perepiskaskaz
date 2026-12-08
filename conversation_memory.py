@@ -59,7 +59,9 @@ def parse_continuity(value, valid_evidence_ids):
             if not evidence:
                 continue
             status = item.get("status", "tentative")
-            if status not in statuses:
+            # Model output is untrusted JSON: arrays/objects are unhashable and
+            # must not crash the background memory worker.
+            if not isinstance(status, str) or status not in statuses:
                 status = "tentative"
             result[category].append({
                 "text": text,
@@ -88,7 +90,7 @@ def merge_continuity(previous, incoming, per_category_limit=80):
                     continue
                 key = text.casefold()
                 status = item.get("status", "tentative")
-                if status not in statuses:
+                if not isinstance(status, str) or status not in statuses:
                     status = "tentative"
                 evidence = item.get("evidence_ids", [])
                 if not isinstance(evidence, list):
@@ -117,15 +119,18 @@ def relevant_continuity(memory, query, limit=8):
         if not isinstance(items, list):
             continue
         for item in items:
-            if not isinstance(item, dict) or item.get("status") not in statuses:
+            if not isinstance(item, dict):
                 continue
-            if category == "open_threads" and item.get("status") == "resolved":
+            status = item.get("status")
+            if not isinstance(status, str) or status not in statuses:
                 continue
-            if category == "commitments" and item.get("status") in {"completed", "cancelled"}:
+            if category == "open_threads" and status == "resolved":
                 continue
-            if category == "unresolved_questions" and item.get("status") == "answered":
+            if category == "commitments" and status in {"completed", "cancelled"}:
                 continue
-            if category in {"preferences", "important_context"} and item.get("status") == "superseded":
+            if category == "unresolved_questions" and status == "answered":
+                continue
+            if category in {"preferences", "important_context"} and status == "superseded":
                 continue
             text = str(item.get("text", "")).strip()
             if not text:
