@@ -50,7 +50,7 @@ _DEPRESSION_SIGNAL_RE = re.compile(
     re.IGNORECASE,
 )
 _DISTRESS_HISTORY_RE = re.compile(
-    r"депрессивн|подавлен|не нравится (?:моя )?жизнь|не хочу жить|"
+    r"депрессивн|мрачн(?:ые|ых)?\\s+мысл|подавлен|не нравится (?:моя )?жизнь|не хочу жить|"
     r"не вижу смысла жить|всё бессмысленно|хочу другую жизнь|тяжело жить",
     re.IGNORECASE,
 )
@@ -64,7 +64,7 @@ _DISTRESS_FOLLOWUP_RE = re.compile(
 
 def _ongoing_distress_reply(message: str, context: str = "") -> str:
     combined = (str(message or "") + " " + str(context or "")[-1800:]).casefold()
-    alcohol = bool(re.search(r"напил(?:ся|ась)|выпил(?:а)?|опьян", combined))
+    alcohol = bool(re.search(r"напил(?:ся|ась)|выпил(?:а)?|опьян|перебрал(?:а)? с алкоголем", combined))
     if alcohol:
         return (
             "Я услышал тебя. Сейчас не нужно решать всю жизнь целиком — сначала важно, чтобы ты был в безопасности. "
