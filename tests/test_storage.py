@@ -411,3 +411,38 @@ def test_person_continuity_is_versioned_and_deleted_with_person_data(tmp_path, m
     assert storage.forget_person_data(42) == 0
     assert storage.get_person_continuity(42) == {}
     assert storage.get_person_memory_revision_count(42) == 0
+
+
+
+def test_chat_archive_records_merge_messages_and_replies_without_telegram_ids(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "chat_archive.db")
+    storage.init_db()
+    chat_id = -1004242
+    storage.set_memory_consent(chat_id, 11, True, "2026-12-01T00:00:00+00:00")
+    storage.set_memory_consent(chat_id, 22, True, "2026-12-01T00:00:00+00:00")
+    storage.save_message(chat_id, 11, "Аня", "Привет, Сказ", 9001, "2026-12-08T10:00:00+00:00")
+    storage.save_skaz_diary(chat_id, "И тебе доброго дня.", "2026-12-08T10:00:02+00:00", user_id=11)
+    storage.save_message(chat_id, 22, "Борис", "Мы тоже здесь", 9002, "2026-12-08T10:00:03+00:00")
+    storage.save_skaz_diary(chat_id, "Вижу. Не шумите у двери.", "2026-12-08T10:00:05+00:00", user_id=22)
+
+    records = storage.get_chat_archive_records(chat_id)
+    assert [row["role"] for row in records] == ["user", "assistant", "user", "assistant"]
+    assert [row["speaker"] for row in records] == ["Аня", "Сказ", "Борис", "Сказ"]
+    assert [row["text"] for row in records] == [
+        "Привет, Сказ", "И тебе доброго дня.", "Мы тоже здесь", "Вижу. Не шумите у двери."
+    ]
+    assert all("telegram_message_id" not in row and "user_id" not in row for row in records)
+
+
+def test_chat_archive_excludes_messages_outside_current_memory_period(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "chat_archive_scope.db")
+    storage.init_db()
+    chat_id = 123456
+    storage.set_memory_consent(chat_id, 77, True, "2026-12-08T12:00:00+00:00")
+    storage.save_message(chat_id, 77, "Путник", "Старая запись", 1, "2026-12-08T11:00:00+00:00")
+    storage.save_message(chat_id, 77, "Путник", "Новая запись", 2, "2026-12-08T12:01:00+00:00")
+    storage.save_skaz_diary(chat_id, "Старый ответ", "2026-12-08T11:30:00+00:00", user_id=77)
+    storage.save_skaz_diary(chat_id, "Новый ответ", "2026-12-08T12:02:00+00:00", user_id=77)
+
+    records = storage.get_chat_archive_records(chat_id)
+    assert [row["text"] for row in records] == ["Новая запись", "Новый ответ"]
