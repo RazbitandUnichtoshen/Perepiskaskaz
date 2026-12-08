@@ -759,3 +759,5 @@
 
 
 - Финальная проверка provenance-памяти: Validate `48100932225` — success, **361 passed, 3 subtests passed**; compileall прошёл. Кодовый HEAD `fd542439f09494d40e66b40adaf516ee77adf005`.
+
+- Дополнительная проверка после исправления форматирования prompt: Validate `48101375804` — success, **361 passed, 3 subtests passed**; HEAD `0d8aff8b307099b2f191a38f9d38b13720579a13`.

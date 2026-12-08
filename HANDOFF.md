@@ -26,8 +26,8 @@
 - Инициативные сообщения ограничены частотой и quiet hours; пользователь должен сам начать личный чат с ботом.
 
 ## Текущая техническая точка — 2026-12-08
-- Последний подтверждённый HEAD: `fd542439f09494d40e66b40adaf516ee77adf005`.
-- Validate run `48100932225` — success: **361 passed, 3 subtests passed**; compileall прошёл.
+- Последний подтверждённый HEAD: `0d8aff8b307099b2f191a38f9d38b13720579a13`.
+- Validate run `48101375804` — success: **361 passed, 3 subtests passed**; compileall прошёл.
 - Validate run `48098976278` — success: **357 passed, 3 subtests passed**; compileall прошёл.
 - В `lore/books/` лежат пять рукописей серии «Сломанный Сказ»; `lore/characters/` содержит карточки персонажей. `load_lore()` читает вложенные Markdown-файлы, а `relevant_lore()` выбирает до 12 фрагментов общим лимитом 16 000 символов.
 - `telegram_delivery.py` отправляет части ответа последовательно; Telegram API ошибки пробрасываются, дневник обновляется только после завершения отправки всех частей.
