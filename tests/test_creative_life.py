@@ -348,3 +348,14 @@ def test_unstarted_story_cannot_jump_to_a_later_scene_by_keyword(tmp_path, monke
     )
     assert context == ""
     assert offered == set()
+
+def test_autonomous_new_story_opportunities_rotate_by_world_day(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    _, day_five = creative_life.build_creative_life_context(
+        "Как дела?", day_index=5, allow_new=True
+    )
+    _, day_six = creative_life.build_creative_life_context(
+        "Как дела?", day_index=6, allow_new=True
+    )
+    assert len(day_five) == 1 and len(day_six) == 1
+    assert day_five != day_six
