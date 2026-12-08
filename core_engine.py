@@ -324,7 +324,7 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
                       mood="curious", strategy="offline", can_handle_offline=True,
                       reason="grounded_current_world_state")
         return result
-    if re.search(r"\\b(?:как дела|как ты|как поживаешь|как сам)\\b", lower) and life_state:
+    if re.search(r"\b(?:как дела|как ты|как поживаешь|как сам)\b", lower) and life_state:
         result.update(intent="wellbeing", act="share", confidence=0.92,
                       mood="neutral", strategy="offline", can_handle_offline=True,
                       reason="grounded_current_world_state")
