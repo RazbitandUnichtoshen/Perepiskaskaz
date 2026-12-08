@@ -366,6 +366,40 @@ def save_message(chat, user, name, message, msg_id, created):
         )
 
 
+def get_chat_archive_records(chat, limit=100000):
+    """Return one chronological transcript for this chat without exporting Telegram IDs."""
+    bounded = max(1, min(int(limit), 100000))
+    with connect() as c:
+        user_rows = c.execute(
+            "SELECT m.display_name,m.message,m.created_at FROM messages m "
+            "JOIN memory_consents mc ON mc.chat_id=m.chat_id AND mc.user_id=m.user_id "
+            "WHERE m.chat_id=? AND mc.enabled=1 AND m.created_at>=mc.updated_at "
+            "ORDER BY m.id DESC LIMIT ?",
+            (int(chat), bounded),
+        ).fetchall()
+        reply_rows = c.execute(
+            "SELECT d.reply,d.created_at FROM skaz_diary d WHERE d.chat_id=? AND "
+            "(d.user_id IS NULL OR EXISTS (SELECT 1 FROM memory_consents mc "
+            "WHERE mc.chat_id=d.chat_id AND mc.user_id=d.user_id AND mc.enabled=1 "
+            "AND d.created_at>=mc.updated_at)) ORDER BY d.id DESC LIMIT ?",
+            (int(chat), bounded),
+        ).fetchall()
+    records = [
+        {"role": "user", "speaker": row["display_name"] or "Собеседник",
+         "time": row["created_at"] or "", "text": row["message"] or "", "_order": 0}
+        for row in user_rows
+    ]
+    records.extend(
+        {"role": "assistant", "speaker": "Сказ",
+         "time": row["created_at"] or "", "text": row["reply"] or "", "_order": 1}
+        for row in reply_rows
+    )
+    records.sort(key=lambda item: (item["time"], item["_order"]))
+    for item in records:
+        item.pop("_order", None)
+    return records[-bounded:]
+
+
 def get_recent_messages(chat, limit=100, only_unanalysed=False):
     with connect() as c:
         q = ("SELECT * FROM messages WHERE chat_id=? AND EXISTS ("
