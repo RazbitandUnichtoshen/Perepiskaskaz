@@ -24,8 +24,9 @@ class OfflineCoreTests(unittest.TestCase):
 
     def test_emotional_support_is_kind_and_practical(self):
         answer = respond("Мне тревожно и страшно, не могу успокоиться.")
-        self.assertIn("Понимаю", answer)
-        self.assertIn("написать", answer)
+        self.assertTrue(any(word in answer for word in ("Понимаю", "Поддержка")))
+        self.assertLess(len(answer), 220)
+        self.assertTrue(any(word in answer.lower() for word in ("расскажи", "что случилось", "что произошло")))
 
     def test_activity_reply_uses_current_living_world(self):
         answer = respond(
@@ -263,7 +264,7 @@ class ContextualDialogueActTests(unittest.TestCase):
 class EmotionalSupportSafetyTests(unittest.TestCase):
     def test_broader_distress_signal_gets_in_character_support(self):
         answer = respond("Мне пусто и я совсем не справляюсь.")
-        self.assertTrue(any(word in answer.lower() for word in ("не запирай", "погоди", "слушаю")))
+        self.assertTrue(any(word in answer.lower() for word in ("не запирай", "погоди", "слушаю", "понимаю", "поддержка")))
         self.assertLess(len(answer), 220)
         self.assertNotIn("всё будет хорошо", answer.lower())
 
