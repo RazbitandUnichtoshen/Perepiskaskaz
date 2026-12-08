@@ -63,7 +63,12 @@ public class OwnerPanelActivity extends Activity {
     private static final class Recipient {
         final long chatId;
         final String name;
-        Recipient(long chatId, String name) { this.chatId = chatId; this.name = name; }
+        final boolean isOwner;
+        Recipient(long chatId, String name, boolean isOwner) {
+            this.chatId = chatId;
+            this.name = name;
+            this.isOwner = isOwner;
+        }
         @Override public String toString() { return name; }
     }
 
@@ -226,6 +231,10 @@ public class OwnerPanelActivity extends Activity {
             return;
         }
         Recipient recipient = recipientItems.get(recipientSpinner.getSelectedItemPosition());
+        if (recipient.isOwner) {
+            statusView.setText("Это ваш собственный чат. Вы отображаетесь здесь для проверки списка, но поручение нужно адресовать другому собеседнику.");
+            return;
+        }
         JSONObject request = new JSONObject();
         try {
             request.put("type", "draft");
@@ -365,7 +374,8 @@ public class OwnerPanelActivity extends Activity {
             if (item == null || !item.optBoolean("private_chat_open", false)) continue;
             long id = item.optLong("chat_id", -1);
             String name = item.optString("name", "Собеседник");
-            if (id > 0) fresh.add(new Recipient(id, name));
+            boolean isOwner = item.optBoolean("is_owner", false);
+            if (id > 0) fresh.add(new Recipient(id, name, isOwner));
         }
         boolean changed = fresh.size() != recipientItems.size();
         if (!changed) {
