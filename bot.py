@@ -1312,18 +1312,23 @@ async def respond(update,context):
             pending_name_prompts[(chat_id, update.effective_user.id)] = time.monotonic()
         artifact_prompt_message = None
         sent_parts = await send_reply_parts(msg, answer, split_telegram_message)
-        if pending_creative_life_event:
-            saved_story_event = record_creative_life_event(
-                pending_creative_life_event, int(world_snapshot_now['day_index']),
-                datetime.now(timezone.utc).isoformat(),
-            )
-            if saved_story_event and saved_story_event.get('created'):
-                record_diagnostic(
-                    'creative_life_event_recorded', component='creative_life',
-                    operation='commit_choice', status='lived',
-                    story_id=saved_story_event['story_id'],
-                    scene_id=saved_story_event['scene_id'],
+        if pending_creative_life_event and sent_parts:
+            try:
+                saved_story_event = record_creative_life_event(
+                    pending_creative_life_event, int(world_snapshot_now['day_index']),
+                    datetime.now(timezone.utc).isoformat(),
                 )
+                if saved_story_event and saved_story_event.get('created'):
+                    record_diagnostic(
+                        'creative_life_event_recorded', component='creative_life',
+                        operation='commit_choice', status='lived',
+                        story_id=saved_story_event['story_id'],
+                        scene_id=saved_story_event['scene_id'],
+                    )
+            except Exception:
+                # The answer is already delivered: a chronicle failure must not
+                # trigger a second, contradictory fallback message.
+                log.exception("Creative life event persistence failed after delivery")
         for part, sent_message in sent_parts:
             if artifact_prompt_message is None and artifact_consultation is None:
                 candidate = _artifact_question_candidate(part)
