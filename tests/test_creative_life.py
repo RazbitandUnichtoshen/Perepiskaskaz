@@ -282,3 +282,7 @@ def test_cross_npc_scene_applies_different_relationship_effects_atomically(tmp_p
     assert relations["vesta"]["trust"] == 2
     assert relations["rada"]["trust"] == 0
     assert all(relations[npc]["encounters"] == 1 for npc in ("kel", "vesta", "rada"))
+    for npc_id in ("kel", "vesta", "rada"):
+        history = storage.get_skaz_npc_history(npc_id)
+        assert len(history) == 1
+        assert history[0]["source"] == "creative_story"
