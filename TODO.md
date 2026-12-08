@@ -319,4 +319,5 @@
 - [x] Accepted life choices now append the selected option and its consequence to that world day; duplicate callbacks cannot add a second outcome.
 - [x] Kept/broken NPC promises and attended/missed meetings append durable outcomes to the same history; trust/deed updates remain guarded by one-time state transitions.
 - [x] Validate #1274 (`48072891290`) — success: **321 passed, 3 subtests passed**; runtime compile passed.
-- [ ] Extend the same event-ledger treatment to manually recorded favors/debts and verify on Android runtime; no APK build or live bot restart without owner approval.
+- [x] Extended the same event-ledger treatment to manually recorded favors and debts; duplicate settlement cannot add another consequence. Validate #1277 (`48073084950`) — success: **322 passed, 3 subtests passed**.
+- [ ] Verify on Android runtime; no APK build or live bot restart without owner approval.
