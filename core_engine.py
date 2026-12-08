@@ -254,7 +254,7 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
                       mood="curious", strategy="offline", can_handle_offline=True,
                       reason="grounded_current_world_state")
         return result
-    if re.search(r"\\b(?:мне (?:страшно|тревожно|одиноко)|я (?:устал|устала|измотан|измотана|переживаю|боюсь)|тяжело на душе)\\b", lower):
+    if re.search(r"\b(?:мне (?:страшно|тревожно|одиноко)|я (?:устал|устала|измотан|измотана|переживаю|боюсь)|тяжело на душе)\\b", lower):
         contextual = bool(str(context or "").strip())
         result.update(intent="emotional_support", act="support", confidence=0.88,
                       mood="concerned",
