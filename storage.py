@@ -1401,6 +1401,11 @@ def record_skaz_npc_favor(npc_id, deed_type, description, created_at):
         delta = 1
         c.execute("INSERT INTO skaz_npc_deeds(npc_id,npc_name,deed_type,description,trust_delta,created_at) VALUES(?,?,?,?,?,?)", (str(npc_id),row["npc_name"],deed_type,str(description)[:500],delta,str(created_at)))
         c.execute("UPDATE skaz_npc_relationships SET trust=MAX(-10,MIN(10,trust+?)) WHERE npc_id=?", (delta,str(npc_id)))
+        _append_skaz_life_ledger_entry(
+            c, _latest_skaz_life_day(c), "npc_favor_" + deed_type,
+            f"Поступок в отношениях с {row['npc_name']}: {str(description)[:500]}.",
+            created_at,
+        )
         result = c.execute("SELECT npc_id,npc_name,trust FROM skaz_npc_relationships WHERE npc_id=?", (str(npc_id),)).fetchone()
     return dict(result) if result else None
 
@@ -1420,6 +1425,12 @@ def create_skaz_npc_debt(npc_id, debtor, description, created_at):
         if not relation:
             return None
         cur = c.execute("INSERT INTO skaz_npc_debts(npc_id,npc_name,debtor,description,status,created_at) VALUES(?,?,?,?,'open',?)", (str(npc_id),relation['npc_name'],debtor,description,str(created_at)))
+        owner = "Сказ должен" if debtor == "skaz" else f"{relation['npc_name']} должен Сказу"
+        _append_skaz_life_ledger_entry(
+            c, _latest_skaz_life_day(c), "npc_debt_opened",
+            f"Записан долг: {owner} — «{description}» ({relation['npc_name']}).",
+            created_at,
+        )
         row = c.execute('SELECT id,npc_id,npc_name,debtor,description,status,created_at,settled_at FROM skaz_npc_debts WHERE id=?', (cur.lastrowid,)).fetchone()
     return dict(row) if row else None
 
@@ -1447,6 +1458,9 @@ def settle_skaz_npc_debt(debt_id, created_at):
         payer = "Сказ вернул" if row["debtor"] == "skaz" else f"{row['npc_name']} вернул Сказу"
         description = f"{payer}: «{row['description']}»."
         c.execute("INSERT INTO skaz_npc_deeds(npc_id,npc_name,deed_type,description,trust_delta,created_at) VALUES(?,?, 'debt_settled', ?,1,?)", (row['npc_id'],row['npc_name'],description,str(created_at)))
+        _append_skaz_life_ledger_entry(
+            c, _latest_skaz_life_day(c), "npc_debt_settled", description, created_at
+        )
     return True
 
 def get_preferred_name(user_id):
