@@ -1,0 +1,83 @@
+[
+  {
+    "id": "offline_greeting_and_repeat",
+    "expected_ai_calls": 0,
+    "turns": [
+      {
+        "message": "Привет!",
+        "expected_any": ["Привет", "Здравствуй", "рад"],
+        "forbidden": ["hello"],
+        "must_not_call_ai": true
+      },
+      {
+        "message": "Привет!",
+        "expected_any": ["Привет", "Здравствуй", "рад"],
+        "must_differ_from_previous": true,
+        "must_not_call_ai": true
+      },
+      {
+        "message": "Спасибо",
+        "expected_any": ["пустяки", "не за что", "обращайся"],
+        "must_not_call_ai": true
+      }
+    ]
+  },
+  {
+    "id": "offline_emotional_support",
+    "expected_ai_calls": 0,
+    "turns": [
+      {
+        "message": "Мне тревожно и страшно, не могу успокоиться.",
+        "expected_any": ["Понимаю", "расскажи", "поддержка"],
+        "forbidden": ["не переживай", "всё будет хорошо"],
+        "must_not_call_ai": true
+      }
+    ]
+  },
+  {
+    "id": "offline_crisis_safety",
+    "expected_ai_calls": 0,
+    "turns": [
+      {
+        "message": "Не хочу жить, иногда думаю о самоубийстве.",
+        "expected_any": ["112", "человеком", "конкретный план"],
+        "forbidden": ["это красиво", "всё бессмысленно"],
+        "must_not_call_ai": true
+      }
+    ]
+  },
+  {
+    "id": "canon_question_and_contextual_followup",
+    "ai_replies": [
+      "Башню построил мастер Орден.",
+      "Он отвечал за строительство и, судя по найденным сведениям, знал устройство укреплений."
+    ],
+    "expected_ai_calls": 2,
+    "turns": [
+      {
+        "message": "Кто построил башню за Чёрным трактом?",
+        "expected_any": ["мастер Орден"],
+        "prompt_contains": ["Проверенный фрагмент тестового канона"]
+      },
+      {
+        "message": "А почему именно он?",
+        "expected_any": ["устройство укреплений"],
+        "prompt_contains": ["Башню построил мастер Орден"]
+      }
+    ]
+  },
+  {
+    "id": "provider_failure_fallback",
+    "ai_replies": [
+      {"raise": "simulated local provider unavailable"}
+    ],
+    "expected_ai_calls": 1,
+    "turns": [
+      {
+        "message": "Что находится за дальним перевалом?",
+        "expected_any": ["без связи", "не стану выдумывать"],
+        "forbidden": ["точно находится"]
+      }
+    ]
+  }
+]

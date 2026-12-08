@@ -1,0 +1,261 @@
+"""Safe synthetic dialogue lab for Skaz's production response pipeline.
+
+Runs bot.respond() with isolated in-memory chat history and a fake AI adapter.
+No Telegram polling, network calls, real user chats, or private archives are used.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import sys
+from contextlib import ExitStack
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import bot  # noqa: E402
+
+SCENARIOS_PATH = ROOT / "eval" / "runtime_dialogue_scenarios.json"
+
+
+def _world_state():
+    return {
+        "snapshot": {
+            "day_index": 1,
+            "location": "Соляной ряд",
+            "weather": "мелкий дождь",
+        },
+        "adventure": {"summary": "Проверяю следы старого посыльного."},
+        "npc_life": {},
+        "life_ledger_context": "",
+        "canon_history_context": "",
+        "canon_scene_opportunity": "",
+        "projects": {},
+        "project_log": {},
+        "interworld_context": "Тестовая заметка о границах миров.",
+    }
+
+
+class DialogueHarness:
+    """Feeds synthetic turns through the real bot.respond() implementation."""
+
+    def __init__(self, ai_replies=None):
+        self.ai_replies = list(ai_replies or [])
+        self.messages = []
+        self.diary = []
+        self.transcript = []
+        self.prompts = []
+        self.sent = []
+        self.turn_number = 0
+        self._stack = None
+
+    def __enter__(self):
+        self._stack = ExitStack()
+        replacements = {
+            "OPENROUTER_ENABLED": False,
+            "dialogue_context": {},
+            "get_recent_messages": self._get_recent_messages,
+            "has_memory_consent": lambda *a, **k: True,
+            "get_skaz_diary": self._get_diary,
+            "get_group_summary": lambda *a, **k: "",
+            "get_group_memory": lambda *a, **k: {
+                "events": [], "running_jokes": [], "shared_facts": [], "open_threads": []
+            },
+            "get_pending_skaz_artifact_consultation": lambda *a, **k: None,
+            "get_latest_open_skaz_artifact_consultation": lambda *a, **k: None,
+            "get_due_skaz_artifact_consultations": lambda *a, **k: [],
+            "is_superadmin_user": lambda *a, **k: False,
+            "get_preferred_name": lambda *a, **k: "Тестовый собеседник",
+            "search_messages": lambda *a, **k: [],
+            "advance_living_world": _world_state,
+            "format_world_context": lambda *a, **k: "Изолированное тестовое состояние мира.",
+            "format_interworld_context": lambda *a, **k: "",
+            "format_adventure_context": lambda *a, **k: "",
+            "format_npc_context": lambda *a, **k: "",
+            "format_projects_context": lambda *a, **k: "",
+            "_format_artifact_consultation_context": lambda *a, **k: "",
+            "is_shop_intent": lambda *a, **k: False,
+            "relevant_lore": self._relevant_lore,
+            "get_person_profile": lambda *a, **k: None,
+            "get_profile": lambda *a, **k: None,
+            "get_person_continuity": lambda *a, **k: {},
+            "format_continuity": lambda *a, **k: "",
+            "get_group_person_profiles": lambda *a, **k: [],
+            "build_skaz_system_prompt": lambda: "Тестовая роль Сказа. Соблюдай канон и контекст.",
+            "record_diagnostic": lambda *a, **k: None,
+            "send_reply_parts": self._send_reply_parts,
+            "record_canon_stories_from_reply": lambda *a, **k: None,
+            "save_skaz_diary": self._save_diary,
+            "schedule_chat_archive_sync": lambda *a, **k: None,
+            "ask_ai": self._ask_ai,
+            "write_runtime_status": lambda *a, **k: None,
+            "ordinary_fallback": lambda *a, **k: (
+                "Пока не могу ответить без связи, но не стану выдумывать."
+            ),
+            "get_interworld_artifacts": lambda: [],
+        }
+        for name, value in replacements.items():
+            self._stack.enter_context(patch.object(bot, name, value))
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        if self._stack:
+            self._stack.close()
+        return False
+
+    def _get_recent_messages(self, chat_id, limit=100):
+        return list(self.messages[-limit:])
+
+    def _get_diary(self, chat_id, limit=30, user_id=None):
+        return list(self.diary[-limit:])
+
+    def _relevant_lore(self, query):
+        folded = str(query).casefold()
+        if "башн" in folded:
+            return (
+                "Проверенный фрагмент тестового канона: башню у Чёрного тракта "
+                "построил мастер Орден."
+            )
+        return ""
+
+    async def _ask_ai(self, system_prompt, prompt, images=None):
+        self.prompts.append({"system": system_prompt, "prompt": prompt})
+        if self.ai_replies:
+            item = self.ai_replies.pop(0)
+            if isinstance(item, dict) and item.get("raise"):
+                raise RuntimeError(str(item["raise"]))
+            return str(item)
+        return "Я не уверен и не стану выдавать догадку за факт."
+
+    async def _send_reply_parts(self, message, answer, splitter):
+        self.sent.append(str(answer))
+        sent_message = SimpleNamespace(message_id=50000 + self.turn_number)
+        return [(str(answer), sent_message)]
+
+    def _save_diary(self, chat_id, reply, created_at, user_id=None):
+        self.diary.append({"reply": str(reply), "created_at": str(created_at)})
+
+    async def turn(self, message):
+        self.turn_number += 1
+        stamp = f"2026-12-09T00:00:{self.turn_number:02d}+00:00"
+        message_id = self.turn_number
+        self.messages.append({
+            "id": message_id,
+            "display_name": "Тестовый собеседник",
+            "message": str(message),
+            "telegram_message_id": message_id,
+            "created_at": stamp,
+        })
+        user = SimpleNamespace(
+            id=910000001, is_bot=False, first_name="Тестовый",
+            last_name="Собеседник", username="skaz_test_user"
+        )
+        chat = SimpleNamespace(id=910000001, type="private")
+        async def reply_text(text):
+            self.sent.append(str(text))
+        msg = SimpleNamespace(
+            message_id=message_id, text=str(message), caption=None,
+            photo=None, reply_to_message=None, reply_text=reply_text,
+        )
+        update = SimpleNamespace(
+            effective_message=msg, effective_user=user, effective_chat=chat
+        )
+
+        async def send_chat_action(chat_id, action):
+            return None
+
+        context = SimpleNamespace(
+            bot=SimpleNamespace(
+                id=910000099, username="skaz_test_bot",
+                send_chat_action=send_chat_action,
+            )
+        )
+        before = len(self.sent)
+        await bot.respond(update, context)
+        answer = self.sent[-1] if len(self.sent) > before else ""
+        self.transcript.append({"user": str(message), "skaz": answer})
+        return answer
+
+
+def load_scenarios(path=SCENARIOS_PATH):
+    with Path(path).open("r", encoding="utf-8") as handle:
+        value = json.load(handle)
+    if not isinstance(value, list):
+        raise ValueError("Runtime dialogue scenarios must be a JSON list")
+    return value
+
+
+def run_suite(path=SCENARIOS_PATH):
+    results = []
+    for scenario in load_scenarios(path):
+        failures = []
+        with DialogueHarness(scenario.get("ai_replies", [])) as harness:
+            previous = None
+            for index, turn in enumerate(scenario.get("turns", []), start=1):
+                answer = asyncio.run(harness.turn(turn["message"]))
+                folded = answer.casefold()
+                expected = turn.get("expected_any", [])
+                if not answer.strip():
+                    failures.append({"turn": index, "reason": "empty_reply"})
+                if expected and not any(str(token).casefold() in folded for token in expected):
+                    failures.append({"turn": index, "reason": "missing_expected_signal"})
+                for token in turn.get("forbidden", []):
+                    if str(token).casefold() in folded:
+                        failures.append({"turn": index, "reason": "forbidden_signal:" + str(token)})
+                if turn.get("must_differ_from_previous") and answer == previous:
+                    failures.append({"turn": index, "reason": "repeated_previous_reply"})
+                for token in turn.get("prompt_contains", []):
+                    prompt = harness.prompts[-1]["prompt"] if harness.prompts else ""
+                    if str(token).casefold() not in prompt.casefold():
+                        failures.append({"turn": index, "reason": "ai_prompt_missing_context:" + str(token)})
+                if turn.get("must_not_call_ai") and len(harness.prompts):
+                    failures.append({"turn": index, "reason": "unexpected_ai_route"})
+                previous = answer
+
+            expected_ai_calls = scenario.get("expected_ai_calls")
+            if expected_ai_calls is not None and len(harness.prompts) != expected_ai_calls:
+                failures.append({
+                    "reason": "ai_call_count_mismatch",
+                    "expected": expected_ai_calls,
+                    "actual": len(harness.prompts),
+                })
+            results.append({
+                "id": scenario["id"],
+                "passed": not failures,
+                "failures": failures,
+                "turns": len(harness.transcript),
+                "ai_calls": len(harness.prompts),
+                "transcript": harness.transcript,
+            })
+
+    return {
+        "mode": "synthetic_production_pipeline",
+        "real_telegram": False,
+        "real_ai_provider": False,
+        "total": len(results),
+        "passed": sum(1 for item in results if item["passed"]),
+        "failed": [item for item in results if not item["passed"]],
+        "results": results,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, help="Optional JSON report destination")
+    args = parser.parse_args()
+    report = run_suite()
+    rendered = json.dumps(report, ensure_ascii=False, indent=2)
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(rendered + "\n", encoding="utf-8")
+    print(rendered)
+    return 0 if not report["failed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
