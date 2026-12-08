@@ -1,29 +1,7 @@
 name: Build Skaz Windows desktop
 on:
+  # Desktop builds are deliberately manual; ordinary development pushes must not compile.
   workflow_dispatch:
-  pull_request:
-    branches: [main]
-    paths:
-      - "desktop/**"
-      - "local_model.py"
-      - "bot.py"
-      - "owner_panel.py"
-      - "storage.py"
-      - "ai_*.py"
-      - "core_engine.py"
-      - "lore/**"
-      - ".github/workflows/windows-desktop.yml"
-  push:
-    branches: [main]
-    paths:
-      - "desktop/**"
-      - "local_model.py"
-      - "bot.py"
-      - "owner_panel.py"
-      - "storage.py"
-      - "ai_*.py"
-      - "core_engine.py"
-      - "lore/**"
 permissions:
   contents: read
 jobs:
