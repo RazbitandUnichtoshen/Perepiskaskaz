@@ -661,3 +661,10 @@
 - Added successful commit/close/reopen coverage for `_ClosingConnection`.
 - Added legacy fixtures for `memory_consents`, `skaz_npc_relationships`, `skaz_npc_events`, `skaz_diary`, and `skaz_artifact_consultations`; verifies data preservation, additive defaults, repeatable initialization and integrity.
 - Validate #1244 (`48070136043`) — success: **316 passed, 3 subtests passed**.
+
+
+## Идемпотентность личного выбора Сказа — 2026-12-08
+- В `storage.resolve_skaz_life_choice()` добавлен `BEGIN IMMEDIATE`: проверка pending → фиксация выбранного варианта теперь сериализована на уровне SQLite. Два параллельных callback не смогут оба прочитать pending и применить разные последствия.
+- Добавлен regression-тест: первый выбор фиксируется, повторный противоположный выбор отклоняется, после чтения из базы сохраняются исходный ключ, последствие, проект и timestamp.
+- Существующие daily adventures, NPC encounters/events и shop purchase уже используют уникальные ключи/транзакции для защиты от повторов; этот пакет закрывает найденную гонку именно в переходе life choice.
+- Проверка относится к SQLite-коду и автоматическому CI. Поведение на Android-устройстве и восстановление после физического отключения питания не подтверждались.

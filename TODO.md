@@ -296,3 +296,10 @@
 - Validate #1224 failed one new subprocess test because its child process resolved `SKAZ_DATA_DIR/group_chronicle.db` while the parent fixture inspected a different filename. The fixture was corrected to point both processes at the exact same app-data database path.
 - Validate #1228 exercised the corrected subprocess tests successfully, but the overall suite had one unrelated failure in the newly added owner-panel late-event test: it assumed the target event would be the first calendar row. The assertion now locates the event by its stable `action_id` before checking `expired`.
 - This test-only correction is awaiting the next normal push CI. No Actions rerun or manual dispatch was used.
+
+
+## Идемпотентность личного выбора Сказа — 2026-12-08
+- В `storage.resolve_skaz_life_choice()` добавлен `BEGIN IMMEDIATE`: проверка pending → фиксация выбранного варианта теперь сериализована на уровне SQLite. Два параллельных callback не смогут оба прочитать pending и применить разные последствия.
+- Добавлен regression-тест: первый выбор фиксируется, повторный противоположный выбор отклоняется, после чтения из базы сохраняются исходный ключ, последствие, проект и timestamp.
+- Существующие daily adventures, NPC encounters/events и shop purchase уже используют уникальные ключи/транзакции для защиты от повторов; этот пакет закрывает найденную гонку именно в переходе life choice.
+- Проверка относится к SQLite-коду и автоматическому CI. Поведение на Android-устройстве и восстановление после физического отключения питания не подтверждались.

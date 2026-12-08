@@ -299,3 +299,10 @@
 - [x] Validate #1244 (`48070136043`) — success: 316 passed, 3 subtests; Python compileall passed.
 - [ ] Physical Android restart/reopen check remains a manual owner-controlled step; no APK packaging or live service restart was performed.
 - [ ] Next code-quality package: extend the deterministic dialogue evaluation set and add explicit long-term continuity/restart cases, without using raw private transcript text.
+
+
+## Идемпотентность личного выбора Сказа — 2026-12-08
+- В `storage.resolve_skaz_life_choice()` добавлен `BEGIN IMMEDIATE`: проверка pending → фиксация выбранного варианта теперь сериализована на уровне SQLite. Два параллельных callback не смогут оба прочитать pending и применить разные последствия.
+- Добавлен regression-тест: первый выбор фиксируется, повторный противоположный выбор отклоняется, после чтения из базы сохраняются исходный ключ, последствие, проект и timestamp.
+- Существующие daily adventures, NPC encounters/events и shop purchase уже используют уникальные ключи/транзакции для защиты от повторов; этот пакет закрывает найденную гонку именно в переходе life choice.
+- Проверка относится к SQLite-коду и автоматическому CI. Поведение на Android-устройстве и восстановление после физического отключения питания не подтверждались.
