@@ -197,3 +197,7 @@
 - Telegram-кружки: Сказ должен уметь присылать короткие видеосцены, созданные по текущему состоянию его мира. Планировалось генерировать видео/сцену и преобразовывать её в круглый формат Telegram; это не должно быть случайной анимацией вне его летописи.
 - Геолокация: Android-приложение может предоставлять местоположение только после явного разрешения Android и при понятном управлении доступом. Не смешивать координаты телефона с местом Сказа в Кагалоте; его местоположение берётся из календаря и состояния мира.
 - Сказ может сообщать, где он сейчас и чем занят, опираясь на реальные сохранённые данные. Никакого скрытого фонового слежения или выдуманных координат.
+
+
+## SQLite startup diagnostics — 2026-12-08
+Android runtime path binding and post-initialization read-only database health checks are now covered by Python regression tests. Startup diagnostics contain only operational metadata. The real Android device restart check remains pending.

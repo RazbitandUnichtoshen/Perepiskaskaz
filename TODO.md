@@ -269,3 +269,10 @@
 - [x] Added read-only SQLite health inspection: quick_check, integrity_check, size and WAL/SHM metadata; no automatic repair or deletion.
 - [x] Validate #1176: 302 passed, 3 subtests; missing/healthy-WAL/corrupt database cases passed.
 - [ ] Plan a user-controlled Android runtime check of the actual database after app restart; Python tests do not establish device state.
+
+
+## Android SQLite runtime diagnostics
+- [x] Confirmed app-private storage path in source: getFilesDir()/skaz/group_chronicle.db.
+- [x] Added a regression test that verifies Android runtime path configuration points storage.DB into the app-private directory.
+- [x] Added post-init_db() read-only health inspection and metadata-only diagnostic logging.
+- [ ] Physical Android test: install/update, stop/start service, force-stop/relaunch app, and verify database continuity on the device. Do not mark complete based on Python tests.

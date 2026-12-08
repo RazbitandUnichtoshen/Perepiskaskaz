@@ -213,4 +213,27 @@ class SQLiteHealthInspectionTests(unittest.TestCase):
             self.assertTrue(result["exists"])
             self.assertFalse(result["readable"])
             self.assertIsNotNone(result["error_type"])
-            self.assertEqual(target.read_bytes(), before)
+            self.assertEqual(target.read_bytes(), before)    def test_android_runtime_paths_bind_storage_to_app_private_data_directory(self):
+        import importlib
+        import os
+        import android_entry
+        import storage
+        previous = os.environ.get("SKAZ_DATA_DIR")
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                data = root / "files" / "skaz"
+                lore = root / "assets" / "lore"
+                lore.mkdir(parents=True)
+                configured_data, configured_lore = android_entry.configure_runtime_paths(data, lore)
+                self.assertEqual(configured_data, data.resolve())
+                self.assertEqual(configured_lore, lore.resolve())
+                self.assertEqual(os.environ["SKAZ_DATA_DIR"], str(data.resolve()))
+                importlib.reload(storage)
+                self.assertEqual(storage.DB, data.resolve() / "group_chronicle.db")
+        finally:
+            if previous is None:
+                os.environ.pop("SKAZ_DATA_DIR", None)
+            else:
+                os.environ["SKAZ_DATA_DIR"] = previous
+            importlib.reload(storage)

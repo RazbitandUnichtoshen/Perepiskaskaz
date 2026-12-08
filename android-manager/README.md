@@ -83,3 +83,7 @@ GitHub Actions workflow **Build Skaz Manager APK** запускается при
 
 ## Архив памяти — статус
 Полные личные и групповые переписки нужны для непрерывной памяти Сказа и анализа качества. По решению владельца используется более простой вариант: отдельные gzip-снимки per-chat в приватном репозитории, без шифрования. Синхронизация откладывается на 15 секунд после активности и ограничена одним обновлением в час на чат; отметка последней загрузки хранится в SQLite между перезапусками. `SKAZ_ARCHIVE_ENABLED=0` отключает выгрузку; без `SKAZ_GITHUB_TOKEN` выгрузка не выполняется. Это сжатие, а не защита шифрованием; Git сохраняет историю предыдущих снимков.
+
+
+## SQLite startup diagnostics (2026-12-08)
+Android runtime startup now records a read-only SQLite health snapshot after schema initialization. The database path is explicitly bound to the app-private files/skaz directory before importing the bot. Only health metadata is recorded; conversation content and filesystem paths are excluded. Physical device verification remains pending.

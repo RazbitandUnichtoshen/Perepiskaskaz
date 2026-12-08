@@ -605,3 +605,10 @@
 - Добавлены тесты для отсутствующей БД, рабочей WAL-БД и повреждённого файла.
 - Validate #1176 (run 48066148162) — success: **302 passed, 3 subtests**; compileall прошёл.
 - Android runtime и физическое восстановление после перезапуска не проверялись.
+
+
+## 2026-12-08 — Android SQLite startup health
+- Centralized Android Python runtime path setup in android_entry.configure_runtime_paths().
+- Added record_sqlite_health() and called it immediately after init_db() in bot.main(). The check is read-only and records only operational metadata.
+- Added tests for app-private DB path binding and privacy-safe startup health logging.
+- No APK build, Android device test, or runtime service restart was performed.

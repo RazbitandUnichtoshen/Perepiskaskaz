@@ -16,7 +16,7 @@ from interworld_research import (format_interworld_context, format_interworld_no
 from shop import is_shop_intent, process_purchase, format_shop_context, record_shop_visit
 from npc_life import format_npc_context, format_acquaintances, format_npc_profile, format_npc_meetings, accept_npc_meeting, decline_npc_meeting, NPCS
 from canon_history import record_canon_stories_from_reply
-from diagnostics import record_diagnostic, upload_diagnostics, upload_chat_conversation
+from diagnostics import record_diagnostic, upload_diagnostics, upload_chat_conversation, record_sqlite_health
 from owner_panel import owner_panel_loop
 from openrouter_policy import FreeModelQuota, is_daily_free_limit, is_free_model
 from core_engine import analyze_message, respond as core_respond
@@ -2394,6 +2394,11 @@ async def start_background_loops(app):
 def main():
     if not TOKEN: raise SystemExit("Добавь TELEGRAM_BOT_TOKEN в переменные окружения")
     init_db()
+    database_health = record_sqlite_health()
+    if not database_health.get("readable") or database_health.get("quick_check") != ["ok"] or database_health.get("integrity_check") != ["ok"]:
+        log.error("SQLite startup health check did not pass; details recorded without conversation data")
+    else:
+        log.info("SQLite startup health check passed; database_size_bytes=%s", database_health.get("size_bytes", 0))
     log.info("Loaded %s lore files",len(LORE_DOCS))
     app=Application.builder().token(TOKEN).post_init(start_background_loops).build()
     # Archive all slash-commands, but allow only the owner to execute them.

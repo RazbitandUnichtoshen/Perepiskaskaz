@@ -101,3 +101,10 @@
 - Отсутствующая база не создаётся; повреждённая не исправляется и не удаляется. Ошибка возвращается типом, без раскрытия пути или содержимого.
 - Тесты покрывают missing, healthy WAL database и corrupt file. Validate #1176 (run 48066148162) — success: **302 passed, 3 subtests passed**; compileall и SQLite storage job прошли.
 - Это тесты Python storage/diagnostics. Реальное состояние базы на Android-устройстве и восстановление процесса ими не проверялись.
+
+
+## Android runtime SQLite check — source-level result
+- BotRuntimeService passes getFilesDir()/skaz as the Python data directory.
+- android_entry.configure_runtime_paths() resolves that path and sets SKAZ_DATA_DIR before importing bot; storage.DB then points to group_chronicle.db under that directory.
+- After init_db(), the bot performs a read-only quick_check and integrity_check; operational metadata only is written to diagnostics.
+- New Python regression tests cover path binding and metadata redaction. These do not replace the required physical Android restart test.

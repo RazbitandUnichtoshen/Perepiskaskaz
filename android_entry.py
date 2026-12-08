@@ -6,12 +6,21 @@ from pathlib import Path
 import sys
 
 
-def run_bot(telegram_token, openrouter_key, model, data_dir, lore_dir, github_token='', local_model_path='', openrouter_enabled=True):
-    data = Path(str(data_dir))
-    lore = Path(str(lore_dir))
+def configure_runtime_paths(data_dir, lore_dir):
+    """Bind the embedded runtime to the app-private writable data directory."""
+    data = Path(str(data_dir)).resolve()
+    lore = Path(str(lore_dir)).resolve()
     data.mkdir(parents=True, exist_ok=True)
     if not lore.is_dir():
         raise RuntimeError("Локальная папка lore не найдена")
+    os.environ["SKAZ_DATA_DIR"] = str(data)
+    os.environ["SKAZ_LORE_DIR"] = str(lore)
+    os.environ["SKAZ_STATUS_FILE"] = str(data / "status.txt")
+    return data, lore
+
+
+def run_bot(telegram_token, openrouter_key, model, data_dir, lore_dir, github_token='', local_model_path='', openrouter_enabled=True):
+    data, lore = configure_runtime_paths(data_dir, lore_dir)
     os.environ["TELEGRAM_BOT_TOKEN"] = str(telegram_token)
     os.environ["OPENROUTER_API_KEY"] = str(openrouter_key)
     os.environ["OPENROUTER_MODEL"] = str(model or "openrouter/free")
@@ -21,9 +30,6 @@ def run_bot(telegram_token, openrouter_key, model, data_dir, lore_dir, github_to
         os.environ["SKAZ_GITHUB_TOKEN"] = str(github_token)
     else:
         os.environ.pop("SKAZ_GITHUB_TOKEN", None)
-    os.environ["SKAZ_DATA_DIR"] = str(data)
-    os.environ["SKAZ_LORE_DIR"] = str(lore)
-    os.environ["SKAZ_STATUS_FILE"] = str(data / "status.txt")
     os.chdir(str(data))
     from logging.handlers import RotatingFileHandler
     root_logger = logging.getLogger()

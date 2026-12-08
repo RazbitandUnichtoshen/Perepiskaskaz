@@ -53,7 +53,10 @@ def record_diagnostic(event, **fields):
     allowed = {
         "model", "http_status", "provider_code", "provider_message",
         "attempt", "elapsed_ms", "exception_type", "stage", "telegram_error",
-        "retry_after", "fallback_count", "quota_reset_at"
+        "retry_after", "fallback_count", "quota_reset_at",
+        "database_exists", "database_size_bytes", "database_readable",
+        "database_wal_present", "database_shm_present",
+        "sqlite_quick_check", "sqlite_integrity_check"
     }
     entry = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -282,3 +285,22 @@ def inspect_sqlite_database(db_path=None):
         if connection is not None:
             connection.close()
     return result
+
+
+def record_sqlite_health(db_path=None):
+    """Inspect the active SQLite file read-only and persist only non-content health metadata."""
+    snapshot = inspect_sqlite_database(db_path)
+    quick = snapshot.get("quick_check")
+    integrity = snapshot.get("integrity_check")
+    record_diagnostic(
+        "sqlite_startup_health",
+        stage="after_init_db",
+        database_exists=bool(snapshot.get("exists")),
+        database_size_bytes=int(snapshot.get("size_bytes") or 0),
+        database_readable=bool(snapshot.get("readable")),
+        database_wal_present=bool(snapshot.get("wal_present")),
+        database_shm_present=bool(snapshot.get("shm_present")),
+        sqlite_quick_check=";".join(str(item) for item in quick)[:120] if quick is not None else "not_run",
+        sqlite_integrity_check=";".join(str(item) for item in integrity)[:120] if integrity is not None else "not_run",
+    )
+    return snapshot

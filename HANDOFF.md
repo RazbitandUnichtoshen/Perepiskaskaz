@@ -288,3 +288,10 @@
 - Added read-only SQLite inspection in diagnostics.py (quick_check, integrity_check, file size, WAL/SHM presence; no create/repair/delete).
 - Validate #1176 (48066148162): success, **302 passed, 3 subtests**. Added tests for missing, healthy WAL and corrupt DB cases.
 - Android runtime/physical DB state remains unverified. No APK build or live Telegram test was performed.
+
+
+## Android SQLite startup path — 2026-12-08
+- Verified source path: BotRuntimeService passes getFilesDir()/skaz to android_entry.run_bot; Python sets SKAZ_DATA_DIR before importing bot; storage.DB uses that directory for group_chronicle.db.
+- Added configure_runtime_paths() and a regression test that binds storage.DB to a simulated app-private files/skaz directory.
+- bot.main() now runs a read-only SQLite health snapshot immediately after init_db(). Only operational metadata is logged; no database path or conversation content is emitted.
+- Physical Android installation/restart and actual on-device database verification remain pending. No APK was built and no device service was started/stopped.

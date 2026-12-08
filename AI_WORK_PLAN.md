@@ -262,3 +262,10 @@
 - [x] Validate #1168 (run 48065748784): 302 passed, 3 subtests; Android Kotlin compile check #17 (run 48065693229): success.
 - [ ] Добавить фактическое создание world-state events и планирование по времени.
 - [ ] Собрать APK только после отдельного распоряжения владельца и проверить на устройстве.
+
+
+## Android SQLite startup verification — 2026-12-08
+- Android BotRuntimeService passes the app-private files/skaz directory to android_entry.run_bot; configure_runtime_paths() centralizes and resolves runtime data/lore paths and exports SKAZ_DATA_DIR, SKAZ_LORE_DIR, and SKAZ_STATUS_FILE before importing bot.
+- storage.DB therefore resolves to the app-private files/skaz/group_chronicle.db; bot.main() runs init_db() and then a read-only record_sqlite_health() check.
+- Startup diagnostics record only database existence/size, readability, WAL/SHM presence, and quick/integrity-check results. No path, transcript, participant ID, prompt, or credential is written.
+- Added regression coverage for Android path binding and metadata-only health logging. This is a Python integration test, not a physical Android process-restart test.
