@@ -12,6 +12,9 @@ def connect():
     c = sqlite3.connect(DB, timeout=BUSY_TIMEOUT_MS / 1000)
     c.row_factory = sqlite3.Row
     c.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
+    # WAL + FULL makes every committed transaction durable across process/OS crashes.
+    # This is connection-local, so set it for every connection, not only init_db().
+    c.execute("PRAGMA synchronous=FULL")
     return c
 
 
@@ -22,7 +25,7 @@ def init_db():
         consent_table_existed = c.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_consents'"
         ).fetchone() is not None
-        c.execute("PRAGMA synchronous=NORMAL")
+        c.execute("PRAGMA synchronous=FULL")
         c.executescript("""
         CREATE TABLE IF NOT EXISTS settings(chat_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS chat_archive_sync(chat_id INTEGER PRIMARY KEY,last_upload_epoch REAL NOT NULL DEFAULT 0);

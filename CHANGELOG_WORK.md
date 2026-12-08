@@ -634,3 +634,10 @@
 - Validate #1206 (run 48067916523) — success: 310 passed, 3 subtests; Python compileall passed.
 - Android Kotlin compile check #24 (run 48067916494) — success after adding local-time display for calendar and queued messages.
 - The first Validate attempt exposed an existing concatenated test method in tests/test_diagnostics.py; fixed in c18d9f77, then the natural push-triggered Validate passed. No manual dispatch was used.
+
+
+## SQLite crash recovery hardening — 2026-12-08
+- `storage.connect()` now explicitly applies `PRAGMA synchronous=FULL` on every new connection; `init_db()` uses FULL as well. This avoids relying on SQLite's implicit per-connection default while retaining WAL and the existing 30-second busy timeout.
+- Added subprocess crash tests: one writer commits a WAL transaction and exits via `os._exit()` without connection cleanup; a second exits with an uncommitted write. The parent process reopens the same database and checks committed-data survival, rollback of the incomplete transaction, and `integrity_check`.
+- These tests simulate abrupt process termination on the CI host. They do not prove survival of physical power loss, flash-controller failure, Android force-stop behavior, or device-specific filesystem semantics.
+- CI for this change is pending; do not describe the new tests as passed until the normal push workflow completes. No APK was built and no Android service/device was touched.

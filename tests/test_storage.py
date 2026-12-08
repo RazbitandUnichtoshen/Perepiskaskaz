@@ -1,3 +1,5 @@
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -663,3 +665,79 @@ def test_legacy_message_schema_migration_preserves_messages_and_adds_person_trac
     assert row["person_analysed"] == 0
     restored = storage.get_person_messages(515, limit=10)
     assert [item["telegram_message_id"] for item in restored] == [51501]
+
+
+
+def test_committed_wal_transaction_survives_abrupt_process_exit(tmp_path, monkeypatch):
+    """A committed write remains visible after its writer exits without cleanup."""
+    monkeypatch.setattr(storage, "DB", tmp_path / "crash_commit.db")
+    monkeypatch.setenv("SKAZ_DATA_DIR", str(tmp_path))
+    repository_root = Path(__file__).resolve().parents[1]
+    script = """
+import os
+import storage
+storage.init_db()
+connection = storage.connect()
+assert connection.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
+assert connection.execute("PRAGMA synchronous").fetchone()[0] == 2
+connection.execute(
+    "INSERT INTO skaz_world_state(state_key,state_json,updated_at) VALUES(?,?,?)",
+    ("crash-committed", '{"value":"durable"}', "2026-12-08T16:00:00Z"),
+)
+connection.commit()
+os._exit(23)
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=repository_root,
+        env=os.environ.copy(),
+        check=False,
+        timeout=30,
+    )
+    assert result.returncode == 23
+
+    storage.init_db()
+    with storage.connect() as connection:
+        assert connection.execute("PRAGMA synchronous").fetchone()[0] == 2
+        row = connection.execute(
+            "SELECT state_json FROM skaz_world_state WHERE state_key=?",
+            ("crash-committed",),
+        ).fetchone()
+        assert row is not None
+        assert row["state_json"] == '{"value":"durable"}'
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+
+
+def test_uncommitted_wal_transaction_is_rolled_back_after_abrupt_process_exit(tmp_path, monkeypatch):
+    """A killed writer must not expose a partially written transaction."""
+    monkeypatch.setattr(storage, "DB", tmp_path / "crash_rollback.db")
+    monkeypatch.setenv("SKAZ_DATA_DIR", str(tmp_path))
+    repository_root = Path(__file__).resolve().parents[1]
+    script = """
+import os
+import storage
+storage.init_db()
+connection = storage.connect()
+connection.execute(
+    "INSERT INTO skaz_world_state(state_key,state_json,updated_at) VALUES(?,?,?)",
+    ("crash-uncommitted", '{"value":"must-rollback"}', "2026-12-08T16:01:00Z"),
+)
+os._exit(24)
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=repository_root,
+        env=os.environ.copy(),
+        check=False,
+        timeout=30,
+    )
+    assert result.returncode == 24
+
+    storage.init_db()
+    with storage.connect() as connection:
+        row = connection.execute(
+            "SELECT state_json FROM skaz_world_state WHERE state_key=?",
+            ("crash-uncommitted",),
+        ).fetchone()
+        assert row is None
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
