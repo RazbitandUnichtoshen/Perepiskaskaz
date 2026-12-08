@@ -152,7 +152,8 @@ def _ollama_generate(system, prompt):
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=75) as response:
+    timeout_seconds = max(30, int(os.getenv("SKAZ_OLLAMA_TIMEOUT_SECONDS", "90")))
+    with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
         data = json.loads(response.read().decode("utf-8"))
     return str(data.get("message", {}).get("content", "") or "").strip()
 
