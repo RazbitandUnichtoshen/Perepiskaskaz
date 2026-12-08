@@ -1,10 +1,35 @@
 import os
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import storage
+
+
+def test_connection_context_manager_closes_handle_and_rolls_back_errors(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "connection_lifecycle.db")
+    connection = None
+    try:
+        with storage.connect() as connection:
+            connection.execute("CREATE TABLE lifecycle(value TEXT)")
+            connection.execute("INSERT INTO lifecycle(value) VALUES('uncommitted')")
+            raise RuntimeError("force rollback")
+    except RuntimeError:
+        pass
+
+    assert connection is not None
+    try:
+        connection.execute("SELECT 1")
+        assert False, "connection should be closed when its context exits"
+    except sqlite3.ProgrammingError:
+        pass
+
+    with storage.connect() as reopened:
+        assert reopened.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='lifecycle'"
+        ).fetchone() is None
 
 
 def test_storage_round_trip(tmp_path, monkeypatch):
