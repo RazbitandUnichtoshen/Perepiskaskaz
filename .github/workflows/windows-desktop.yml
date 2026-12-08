@@ -41,7 +41,7 @@ jobs:
       - name: Syntax check
         run: python -m py_compile desktop/skaz_desktop.py local_model.py bot.py
       - name: Build standalone executable
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name Skaz desktop/skaz_desktop.py --hidden-import bot --collect-all telegram --collect-all aiohttp --hidden-import dotenv --add-data "bot;bot" --add-data "lore;lore"
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name Skaz desktop/skaz_desktop.py --hidden-import bot --collect-all telegram --collect-all aiohttp --hidden-import dotenv --add-data "bot.py;." --add-data "lore;lore"
       - name: Verify executable
         shell: pwsh
         run: |
