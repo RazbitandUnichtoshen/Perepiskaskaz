@@ -112,15 +112,21 @@ class App(tk.Tk):
     def settings_ui(self,parent):
         w=tk.Frame(parent,bg=BG,padx=28,pady=24); w.pack(fill="both",expand=True)
         tk.Label(w,text="Параметры подключения",bg=BG,fg=GOLD,font=("Segoe UI Semibold",16)).pack(anchor="w",pady=(0,18))
-        self.local=tk.BooleanVar(value=bool(self.cfg.get("local",False)))\n        tk.Checkbutton(w,text="Использовать локальную модель Ollama (без облака)",variable=self.local,bg=BG,fg=FG,selectcolor=PANEL2,activebackground=BG).pack(anchor="w",pady=6)\n        tk.Label(w,text="Адрес Ollama",bg=BG,fg=MUTED).pack(anchor="w",pady=(12,4))\n        self.ollama_url=tk.Entry(w,bg=PANEL2,fg=FG,insertbackground=FG,relief="flat"); self.ollama_url.pack(fill="x",ipady=8); self.ollama_url.insert(0,self.cfg.get("ollama_url","http://127.0.0.1:11434"))\n        tk.Label(w,text="Локальная модель (например qwen2.5:3b)",bg=BG,fg=MUTED).pack(anchor="w",pady=(12,4))\n        self.local_model=tk.Entry(w,bg=PANEL2,fg=FG,insertbackground=FG,relief="flat"); self.local_model.pack(fill="x",ipady=8); self.local_model.insert(0,self.cfg.get("local_model","qwen2.5:3b"))\n        self.cloud=tk.BooleanVar(value=bool(self.cfg.get("cloud",False)))
-        tk.Checkbutton(w,text="Разрешить OpenRouter для сложных вопросов",variable=self.cloud,bg=BG,fg=FG,selectcolor=PANEL2,activebackground=BG).pack(anchor="w")
+        self.local=tk.BooleanVar(value=bool(self.cfg.get("local",False)))
+        tk.Checkbutton(w,text="Использовать локальную модель Ollama",variable=self.local,bg=BG,fg=FG,selectcolor=PANEL2,activebackground=BG).pack(anchor="w",pady=6)
+        tk.Label(w,text="Адрес Ollama",bg=BG,fg=MUTED).pack(anchor="w",pady=(12,4))
+        self.ollama_url=tk.Entry(w,bg=PANEL2,fg=FG,insertbackground=FG,relief="flat"); self.ollama_url.pack(fill="x",ipady=8); self.ollama_url.insert(0,self.cfg.get("ollama_url","http://127.0.0.1:11434"))
+        tk.Label(w,text="Локальная модель (например qwen2.5:3b)",bg=BG,fg=MUTED).pack(anchor="w",pady=(12,4))
+        self.local_model=tk.Entry(w,bg=PANEL2,fg=FG,insertbackground=FG,relief="flat"); self.local_model.pack(fill="x",ipady=8); self.local_model.insert(0,self.cfg.get("local_model","qwen2.5:3b"))
+        self.cloud=tk.BooleanVar(value=bool(self.cfg.get("cloud",False)))
+        tk.Checkbutton(w,text="Разрешить OpenRouter для сложных вопросов",variable=self.cloud,bg=BG,fg=FG,selectcolor=PANEL2,activebackground=BG).pack(anchor="w",pady=6)
         tk.Label(w,text="Модель OpenRouter",bg=BG,fg=MUTED).pack(anchor="w",pady=(18,4))
         self.model=tk.Entry(w,bg=PANEL2,fg=FG,insertbackground=FG,relief="flat"); self.model.pack(fill="x",ipady=9); self.model.insert(0,self.cfg.get("model","openai/gpt-4o-mini"))
         tk.Label(w,text="API-ключ (только в памяти приложения, не сохраняется)",bg=BG,fg=MUTED).pack(anchor="w",pady=(18,4))
         self.keyentry=tk.Entry(w,bg=PANEL2,fg=FG,insertbackground=FG,relief="flat",show="•"); self.keyentry.pack(fill="x",ipady=9)
         if self.key: self.keyentry.insert(0,self.key)
         tk.Button(w,text="Сохранить настройки",command=self.save_settings,bg=GOLD,fg=BG,relief="flat",padx=18,pady=10).pack(anchor="w",pady=20)
-        tk.Label(w,text="База данных по умолчанию: %LOCALAPPDATA%\\Skaz. Чтобы читать ту же базу, что и Telegram-хост, задай SKAZ_DATA_DIR до запуска. Не запускай два процесса на одной базе во время миграций.",bg=BG,fg=MUTED,wraplength=760,justify="left").pack(anchor="w")
+        tk.Label(w,text="База данных по умолчанию: %LOCALAPPDATA%\\Skaz. Для общей базы укажи SKAZ_DATA_DIR до запуска. Не запускай два процесса на одной базе во время миграций.",bg=BG,fg=MUTED,wraplength=760,justify="left").pack(anchor="w")
     def save_settings(self):
         self.key=self.keyentry.get().strip(); self.cfg={"model":self.model.get().strip() or "openai/gpt-4o-mini","cloud":self.cloud.get(),"local":self.local.get(),"ollama_url":self.ollama_url.get().strip() or "http://127.0.0.1:11434","local_model":self.local_model.get().strip() or "qwen2.5:3b"}
         CFG.write_text(json.dumps(self.cfg,ensure_ascii=False,indent=2),encoding="utf-8"); self.set_status()
@@ -138,14 +144,22 @@ class App(tk.Tk):
         if not text:return
         self.entry.delete("1.0","end"); self.append("Ты",text,"user"); self.messages.append({"role":"user","content":text}); save("user",text)
         self.busy=True; self.status.configure(text="● думаю…",fg=GOLD)
-        cloud_enabled=self.cloud.get(); model=self.model.get().strip(); api_key=self.key\n        local_enabled=self.local.get(); local_model=self.local_model.get().strip(); ollama_url=self.ollama_url.get().strip()
+        cloud_enabled=self.cloud.get(); model=self.model.get().strip(); api_key=self.key
+        local_enabled=self.local.get(); local_model=self.local_model.get().strip(); ollama_url=self.ollama_url.get().strip()
         threading.Thread(target=self.worker,args=(text,cloud_enabled,model,api_key,local_enabled,local_model,ollama_url),daemon=True).start()
     def worker(self,text,cloud_enabled,model,api_key,local_enabled,local_model,ollama_url):
         try:
-            ctx="\n".join(("Собеседник: " if m["role"]=="user" else "Сказ: ")+m["content"] for m in self.messages[-13:-1])
+            ctx="\\n".join(("Собеседник: " if m["role"]=="user" else "Сказ: ")+m["content"] for m in self.messages[-13:-1])
             answer=offline_respond(text,context=ctx) if offline_respond else None
-            if answer is None and local_enabled:\n                try: answer=ask_local(self.messages,local_model,ollama_url,lore(text))\n                except Exception:\n                    if not (cloud_enabled and api_key): raise\n            if answer is None and cloud_enabled and api_key: answer=ask_cloud(self.messages,model,api_key,lore(text))
-            if answer is None: answer="Я пока не могу уверенно ответить без языковой модели. Включи OpenRouter или задай вопрос проще — моё автономное ядро не всезнающее."
+            if answer is None and local_enabled:
+                try:
+                    answer=ask_local(self.messages,local_model,ollama_url,lore(text))
+                except Exception:
+                    if not (cloud_enabled and api_key): raise
+            if answer is None and cloud_enabled and api_key:
+                answer=ask_cloud(self.messages,model,api_key,lore(text))
+            if answer is None:
+                answer="Я пока не могу уверенно ответить без языковой модели. Включи локальную Qwen через Ollama или OpenRouter."
             self.bus.put(("answer",answer))
         except Exception as e:self.bus.put(("error",f"Не удалось получить ответ: {type(e).__name__}: {e}"))
     def poll(self):
