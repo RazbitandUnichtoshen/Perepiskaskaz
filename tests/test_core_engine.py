@@ -379,3 +379,32 @@ def test_kagalot_small_talk_reports_only_grounded_local_state():
     assert "Соляном ряду" in answer
     assert "следы старого посыльного" in answer
     assert "мелкий дождь" in answer
+
+
+
+def test_weather_small_talk_does_not_answer_for_an_explicit_other_city_from_kagalot_data():
+    from core_engine import analyze_message
+    state = {"location": "Соляной ряд", "weather": "мелкий дождь"}
+    decision = analyze_message("Как погода в Стокгольме?", life_state=state)
+    assert decision["can_handle_offline"] is False
+    assert respond("Как погода в Стокгольме?", life_state=state) is None
+
+
+def test_weather_small_talk_accepts_natural_wording():
+    from core_engine import analyze_message
+    state = {"location": "Соляной ряд", "weather": "мелкий дождь"}
+    decision = analyze_message("Как у вас погода?", life_state=state)
+    assert decision["intent"] == "weather"
+    assert decision["can_handle_offline"] is True
+    assert "мелкий дождь" in respond("Как у вас погода?", life_state=state)
+
+
+def test_wellbeing_reply_uses_natural_weather_sentence():
+    state = {
+        "location": "Соляной ряд",
+        "weather": "мелкий дождь",
+        "adventure": "Проверяю следы старого посыльного.",
+    }
+    answer = respond("Как дела?", life_state=state)
+    assert "У нас сейчас мелкий дождь." in answer
+    assert "Погода у нас мелкий дождь" not in answer
