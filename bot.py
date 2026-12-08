@@ -1112,14 +1112,26 @@ async def quiet_cmd(update, context):
         await update.effective_message.reply_text("Эта команда действует только в личной переписке со мной.")
         return
     set_private_contact_enabled(update.effective_chat.id, False)
-    await update.effective_message.reply_text("Хорошо, больше не буду писать первым. Если захочешь вернуть мои редкие записки — отправь /wake. На твои сообщения я по-прежнему буду отвечать.")
+    reply = "Хорошо, больше не буду писать первым. Если захочешь вернуть мои редкие записки — отправь /wake. На твои сообщения я по-прежнему буду отвечать."
+    await update.effective_message.reply_text(reply)
+    user = update.effective_user
+    if user and has_memory_consent(update.effective_chat.id, user.id):
+        stamp = datetime.now(timezone.utc).isoformat()
+        save_skaz_diary(update.effective_chat.id, reply, stamp, user_id=user.id)
+        schedule_chat_archive_sync(update.effective_chat.id, user.id)
  
 async def wake_cmd(update, context):
     if not update.effective_chat or update.effective_chat.type != "private":
         await update.effective_message.reply_text("Эта команда действует только в личной переписке со мной.")
         return
     set_private_contact_enabled(update.effective_chat.id, True, datetime.now(timezone.utc).isoformat())
-    await update.effective_message.reply_text("Договорились. Иногда буду заглядывать первым, но без назойливости.")
+    reply = "Договорились. Иногда буду заглядывать первым, но без назойливости."
+    await update.effective_message.reply_text(reply)
+    user = update.effective_user
+    if user and has_memory_consent(update.effective_chat.id, user.id):
+        stamp = datetime.now(timezone.utc).isoformat()
+        save_skaz_diary(update.effective_chat.id, reply, stamp, user_id=user.id)
+        schedule_chat_archive_sync(update.effective_chat.id, user.id)
 
 
 async def name_cmd(update, context):
@@ -2300,6 +2312,8 @@ async def group_initiative_loop(app):
                 for part in split_telegram_message(answer):
                     await app.bot.send_message(chat_id=chat_id, text=part)
                 mark_group_proactive_sent(chat_id, now.isoformat(), answer)
+                save_skaz_diary(chat_id, answer, now.isoformat())
+                schedule_chat_archive_sync(chat_id, None)
             except (AIBackgroundDeferred, OpenRouterDailyFreeLimit) as error:
                 log.info("Group initiative deferred: %s", type(error).__name__)
             except Exception:
