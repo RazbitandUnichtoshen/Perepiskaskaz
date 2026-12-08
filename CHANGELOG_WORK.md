@@ -767,4 +767,4 @@
 - Исправлен фильтр `relevant_continuity()`: активные `open_threads` со статусом `tentative` больше не исчезают при коротком follow-up без тематических слов.
 - Такие записи передаются в prompt только вместе с явной пометкой происхождения (например, «предположение, не факт»); завершённые темы по-прежнему исключаются.
 - Исправление закрывает регрессию `test_vague_followup_does_not_promote_unconfirmed_inference_to_fact`, обнаруженную в Validate run `48121620761` (до исправления: 377 passed, 1 failed, 3 subtests).
-- Кодовый коммит: `291d528c2aff3da00f68ef288c90211b86c07b83`. Повторный CI для этого коммита ещё не подтверждён; Android/Kotlin compile и APK не запускались.
+- Кодовый коммит: `291d528c2aff3da00f68ef288c90211b86c07b83`. Validate run `48121852171` — success: **378 passed, 3 subtests passed**; compileall прошёл. Android/Kotlin compile и APK не запускались.
