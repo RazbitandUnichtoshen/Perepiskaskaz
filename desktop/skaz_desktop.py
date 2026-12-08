@@ -7,7 +7,7 @@ from tkinter import ttk, messagebox
 
 BASE=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1]))
 sys.path.insert(0,str(BASE))
-DATA=Path(os.getenv("LOCALAPPDATA",Path.home()))/"Skaz"
+DATA=Path(os.getenv("SKAZ_DATA_DIR",Path(os.getenv("LOCALAPPDATA",Path.home()))/"Skaz"))
 DATA.mkdir(parents=True,exist_ok=True)
 os.environ["SKAZ_DATA_DIR"]=str(DATA)
 DB=DATA/"group_chronicle.db"
