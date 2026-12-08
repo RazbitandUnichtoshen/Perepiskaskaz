@@ -272,6 +272,23 @@ def get_person_memory_revision_count(user):
         ).fetchone()[0]
 
 
+def get_person_memory_revisions(user, limit=30):
+    with connect() as c:
+        rows = c.execute(
+            "SELECT memory_json,created_at FROM person_memory_revisions WHERE user_id=? ORDER BY id DESC LIMIT ?",
+            (int(user), max(1, min(int(limit), 100))),
+        ).fetchall()
+    result = []
+    for row in reversed(rows):
+        try:
+            memory = json.loads(row["memory_json"] or "{}")
+        except (TypeError, ValueError):
+            continue
+        if isinstance(memory, dict):
+            result.append({"memory": memory, "created_at": row["created_at"]})
+    return result
+
+
 def mark_person_messages_analysed(user):
     with connect() as c:
         c.execute(
