@@ -265,7 +265,7 @@ def classify_artifact_decision(artifact_id, decision_reply):
 
     if action_key is None:
         if artifact_id == "black_glass_slab":
-            if "мастер" in value or "переплётчик" in value or "переплетчик" in value:
+            if "мастер" in value or "рем" in value or "переплётчик" in value or "переплетчик" in value:
                 action_key = "show_to_bookbinder"
             elif any(word in value for word in ("осмотр", "край", "скол")):
                 action_key = "inspect_edges"

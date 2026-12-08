@@ -61,7 +61,7 @@ def test_artifact_decision_and_later_outcome_are_persistent_and_idempotent(tmp_p
     assert storage.get_due_skaz_artifact_consultations(41, 41, 20) == []
     assert storage.complete_skaz_artifact_consultation_outcome(
         prompt["id"], "Нельзя переписать уже рассказанный итог.", 20, "day-20"
-    )["outcome_reply"] == "Мастер осмотрел края, но не стал вскрывать корпус."
+    )["outcome_reply"] == "Рем осмотрел дощечку, не вскрывая корпус."
 
 
 
