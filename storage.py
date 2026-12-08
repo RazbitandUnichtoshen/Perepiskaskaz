@@ -923,7 +923,8 @@ def get_skaz_creative_story_events(story_id=None, limit=30):
 
 
 def record_skaz_creative_story_event(story_id, scene_id, choice_id, summary,
-                                     next_scene_id, day_index, created_at):
+                                     next_scene_id, day_index, created_at,
+                                     participants=None):
     """Commit one authored story choice and its chronicle entry exactly once."""
     story_id = str(story_id)[:100]
     scene_id = str(scene_id)[:100]
@@ -961,6 +962,19 @@ def record_skaz_creative_story_event(story_id, scene_id, choice_id, summary,
             _append_skaz_life_ledger_entry(
                 c, day, "creative_story", summary, str(created_at)
             )
+            for participant in participants or []:
+                if not isinstance(participant, dict):
+                    continue
+                npc_id = str(participant.get("id") or "").strip()
+                npc_name = str(participant.get("name") or "").strip()
+                if not npc_id or not npc_name:
+                    continue
+                _record_skaz_npc_encounter_with_connection(
+                    c, day, npc_id, npc_name,
+                    str(participant.get("location") or "место из творческой истории"),
+                    summary, str(created_at),
+                    relationship_effect=participant.get("relationship_effect") or {"trust_delta": 0},
+                )
     result = dict(row) if row else None
     if result is not None:
         result["created"] = created
