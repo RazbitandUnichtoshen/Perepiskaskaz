@@ -263,8 +263,8 @@ class ContextualDialogueActTests(unittest.TestCase):
 class EmotionalSupportSafetyTests(unittest.TestCase):
     def test_broader_distress_signal_gets_in_character_support(self):
         answer = respond("Мне пусто и я совсем не справляюсь.")
-        self.assertIn("не стану отмахиваться", answer)
-        self.assertIn("поддержка", answer)
+        self.assertTrue(any(word in answer.lower() for word in ("не запирай", "погоди", "слушаю")))
+        self.assertLess(len(answer), 220)
         self.assertNotIn("всё будет хорошо", answer.lower())
 
     def test_suicidal_ideation_gets_direct_nonjudgmental_safety_response(self):
