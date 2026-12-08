@@ -387,6 +387,34 @@ def test_skaz_diary_user_id_migration_preserves_existing_replies(tmp_path, monke
 
 
 
+def test_skaz_life_choice_resolution_is_one_way_and_idempotent(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "life_choice.db")
+    storage.init_db()
+    options = [
+        {"key": "1", "label": "Остаться в городе", "consequence": "Сказ остаётся в Кагалоте.", "focus_project": "repair"},
+        {"key": "2", "label": "Уйти в дорогу", "consequence": "Сказ отправляется на тракт.", "focus_project": "travel"},
+    ]
+    choice = storage.create_skaz_life_choice(
+        12, "Куда направиться?", options, "2026-12-08T17:00:00Z"
+    )
+    first = storage.resolve_skaz_life_choice(
+        choice["id"], "2", "2026-12-08T17:01:00Z"
+    )
+    second = storage.resolve_skaz_life_choice(
+        choice["id"], "1", "2026-12-08T17:02:00Z"
+    )
+    restored = storage.get_skaz_life_choice(choice["id"])
+
+    assert first is not None
+    assert first["selected_key"] == "2"
+    assert first["consequence"] == "Сказ отправляется на тракт."
+    assert second is None
+    assert restored["status"] == "chosen"
+    assert restored["selected_key"] == "2"
+    assert restored["focus_project"] == "travel"
+    assert restored["resolved_at"] == "2026-12-08T17:01:00Z"
+
+
 def test_skaz_life_ledger_is_immutable_and_chronological(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "DB", tmp_path / "life_ledger.db")
     storage.init_db()
