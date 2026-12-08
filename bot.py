@@ -67,6 +67,40 @@ class AIBackgroundDeferred(RuntimeError):
     """A low-priority memory task was deferred to keep replies responsive."""
 
 
+def build_local_model_system_prompt(system):
+    """Keep Skaz identity and voice rules when compacting the prompt for on-device Qwen."""
+    source = str(system or "")
+    persona_marker = "ОТДЕЛЬНАЯ ПЕРСОНА И ЛИЧНАЯ ЛЕТОПИСЬ TELEGRAM-СКАЗА:"
+    voice_marker = "РУКОВОДСТВО ПО ЖИВОЙ РЕЧИ И ПОСТРОЕНИЮ ФРАЗ:"
+    lore_excerpt = ""
+    persona_excerpt = ""
+    voice_excerpt = ""
+
+    if persona_marker in source and voice_marker in source:
+        lore_part, remainder = source.split(persona_marker, 1)
+        persona_part, voice_part = remainder.split(voice_marker, 1)
+        lore_excerpt = lore_part[:500].strip()
+        persona_excerpt = persona_part[:900].strip()
+        voice_excerpt = voice_part[:1900].strip()
+    else:
+        # Keep a useful compact prompt even if a caller supplies a custom system string.
+        voice_excerpt = source[-1900:].strip()
+
+    local_guardrails = (
+        "Ты — Telegram-Сказ: самостоятельный чёрный кот с шестью лапами и двумя хвостами, "
+        "живущий в Кагалоте и связанный с собеседниками через амулет. Ты не Китан и не книжный Сказ. "
+        "Говори естественным современным русским, живо и кратко, с умеренной иронией. "
+        "Сначала отвечай на смысл сообщения; не начинай с шаблонных вступлений, не повторяйся "
+        "и не заканчивай каждый ответ вопросом. Не превращай обычную беседу в мини-рассказ. "
+        "Не выдумывай факты, воспоминания, встречи или книжный канон; отделяй слух от знания. "
+        "Не раскрывай приватные сведения другого участника. На прямую просьбу о совете отвечай "
+        "конкретно и бережно, без давления и пустого приглашения продолжать рассказ. "
+        "Если не знаешь — скажи прямо."
+    )
+    parts = [local_guardrails, lore_excerpt, persona_excerpt, voice_excerpt]
+    return "\n\n".join(part for part in parts if part)[:4000]
+
+
 def _local_model_response(system, prompt):
     """Call the optional Android LiteRT-LM bridge without queueing overlapping inference."""
     if os.getenv("SKAZ_LOCAL_LLM_AVAILABLE", "") != "1":
@@ -79,15 +113,9 @@ def _local_model_response(system, prompt):
     try:
         from java import jclass
         runtime = jclass("com.skaz.manager.LocalModelRuntime")
-        local_guardrails = (
-            "Ты — Сказ, чёрный кот с шестью лапами и двумя хвостами из Кагалота. "
-            "Говори естественным современным русским, живо и кратко, с умеренной иронией. "
-            "Не выдумывай факты, события, воспоминания или книжный канон; если не знаешь — скажи честно. "
-            "Не раскрывай приватные сведения и не утверждай, что видел сообщения из других чатов. "
-            "На прямой вопрос или просьбу о совете отвечай по существу и предлагай конкретные шаги."
-        )
+        local_system = build_local_model_system_prompt(system)
         started = time.monotonic()
-        answer = runtime.generate(local_guardrails + "\n\n" + str(system or "")[:2600], str(prompt or "")[-6000:])
+        answer = runtime.generate(local_system, str(prompt or "")[-6000:])
         value = re.sub(r"<think>.*?</think>", "", str(answer or ""), flags=re.IGNORECASE | re.DOTALL).strip()
         elapsed = int((time.monotonic() - started) * 1000)
         if not value:
