@@ -18,4 +18,5 @@ def test_multi_turn_dialogue_chains_cover_at_least_fifty_chains_and_250_turns():
     chains = report["chains"]
     assert chains["total"] >= 50
     assert chains["turns"] >= 250
-    assert chains["passed"] == chains["total"], chains["failed"]
+    details = "; ".join(f"{item['id']}: {item['failures']}" for item in chains["failed"])
+    assert chains["passed"] == chains["total"], details
