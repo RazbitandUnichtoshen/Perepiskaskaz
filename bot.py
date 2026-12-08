@@ -1882,10 +1882,13 @@ async def update_person_profile(user_id):
         return False
     private_context = str(parsed.get("private_context", "")).strip()[:6000] or previous
     group_context = str(parsed.get("group_context", "")).strip()[:3000] or previous_group
+    valid_ids = [str(row.get("id")) for row in rows if row.get("id") is not None]
+    incoming_continuity = parse_continuity(parsed.get("continuity", {}), valid_ids)
+    continuity = merge_continuity(previous_continuity, incoming_continuity)
     if private_context or group_context:
         save_person_profile(
             user_id, name, private_context, datetime.now(timezone.utc).isoformat(),
-            group_profile=group_context,
+            group_profile=group_context, continuity=continuity,
         )
         mark_person_messages_analysed(user_id)
         return True
