@@ -106,3 +106,135 @@ def test_owner_panel_approval_is_idempotent(tmp_path, monkeypatch):
     assert second["status"] == "rejected"
     assert len(app.bot.sent) == 1
     assert app.bot.sent[0]["chat_id"] == 101
+
+
+
+def test_event_draft_creates_persistent_calendar_entry_and_invitation(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    setup_database(tmp_path, monkeypatch)
+    storage.register_private_contact(101, "2026-12-08T10:00:00Z")
+
+    async def fake_ai(system, prompt, temperature=0.7):
+        assert "ПАРАМЕТРЫ СОБЫТИЯ" in prompt
+        assert "Соляной ряд" in prompt
+        return "Приходи завтра на Соляной ряд. Буду ждать."
+
+    class FakeBot:
+        def __init__(self):
+            self.sent = []
+
+        async def send_message(self, **kwargs):
+            self.sent.append(kwargs)
+
+    class FakeApp:
+        def __init__(self):
+            self.bot = FakeBot()
+
+    app = FakeApp()
+    now = datetime.now(timezone.utc)
+    event_at = (now + timedelta(hours=4)).isoformat()
+    request = {
+        "type": "draft",
+        "owner_id": "900",
+        "action_id": "event-1",
+        "target_chat_id": 101,
+        "action_type": "event",
+        "intention": "Встретиться и обсудить найденную старую карту.",
+        "event_at": event_at,
+        "event_location": "Соляной ряд",
+    }
+    drafted = asyncio.run(owner_panel._handle_request(
+        request, app, "900", lambda: "system", fake_ai, lambda *_: None
+    ))
+    assert drafted["status"] == "draft_ready"
+
+    approved = asyncio.run(owner_panel._handle_request(
+        {"type": "approve", "owner_id": "900", "action_id": "event-1"},
+        app, "900", lambda: "system", None, lambda *_: None
+    ))
+    assert approved["status"] == "sent"
+    assert len(app.bot.sent) == 1
+
+    events = owner_panel.get_owner_panel_calendar()
+    assert len(events) == 1
+    assert events[0]["event_id"] == "event-event-1"
+    assert events[0]["event_location"] == "Соляной ряд"
+    assert events[0]["status"] == "invitation_sent"
+
+
+def test_scheduled_owner_message_waits_then_delivers_once(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    setup_database(tmp_path, monkeypatch)
+    storage.register_private_contact(101, "2026-12-08T10:00:00Z")
+
+    async def fake_ai(system, prompt, temperature=0.7):
+        return "Здравствуй. Я напомнил о себе."
+
+    class FakeBot:
+        def __init__(self):
+            self.sent = []
+
+        async def send_message(self, **kwargs):
+            self.sent.append(kwargs)
+
+    class FakeApp:
+        def __init__(self):
+            self.bot = FakeBot()
+
+    app = FakeApp()
+    now = datetime.now(timezone.utc)
+    delivery = now + timedelta(minutes=5)
+    request = {
+        "type": "draft",
+        "owner_id": "900",
+        "action_id": "scheduled-1",
+        "target_chat_id": 101,
+        "action_type": "message",
+        "intention": "Напиши коротко и дружелюбно.",
+        "deliver_at": delivery.isoformat(),
+    }
+    drafted = asyncio.run(owner_panel._handle_request(
+        request, app, "900", lambda: "system", fake_ai, lambda *_: None
+    ))
+    assert drafted["status"] == "draft_ready"
+
+    approved = asyncio.run(owner_panel._handle_request(
+        {"type": "approve", "owner_id": "900", "action_id": "scheduled-1"},
+        app, "900", lambda: "system", None, lambda *_: None
+    ))
+    assert approved["status"] == "scheduled"
+    assert app.bot.sent == []
+
+    due = asyncio.run(owner_panel._deliver_due_actions(
+        app, "900", lambda *_: None, now=delivery + timedelta(seconds=1)
+    ))
+    assert due["status"] == "sent"
+    assert len(app.bot.sent) == 1
+    again = asyncio.run(owner_panel._deliver_due_actions(
+        app, "900", lambda *_: None, now=delivery + timedelta(minutes=1)
+    ))
+    assert again == {}
+    assert len(app.bot.sent) == 1
+
+
+def test_world_calendar_marks_due_without_claiming_attendance(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    setup_database(tmp_path, monkeypatch)
+    event_at = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
+    with storage.connect() as db:
+        db.execute(
+            "INSERT INTO owner_panel_events "
+            "(event_id,action_id,owner_id,target_chat_id,title,description,event_at,event_location,"
+            "world_day_index,status,created_at,updated_at) "
+            "VALUES('ev-1','act-1','900',101,'Встреча','Описание',?,'Таверна',0,'invitation_sent',?,?)",
+            (event_at, event_at, event_at),
+        )
+
+    entries = owner_panel.advance_owner_panel_events(0)
+    assert len(entries) == 1
+    assert "факт встречи" in entries[0]["summary"]
+    assert owner_panel.get_owner_panel_calendar()[0]["status"] == "due"
+    assert owner_panel.advance_owner_panel_events(0) == []
