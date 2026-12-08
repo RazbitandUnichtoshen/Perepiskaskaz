@@ -299,14 +299,14 @@ def format_interworld_notebook_report():
         )
     artifacts = get_interworld_artifacts()
     if artifacts:
-        lines.append("\\nНАЙДЕННЫЕ ПРЕДМЕТЫ:")
+        lines.append("\nНАЙДЕННЫЕ ПРЕДМЕТЫ:")
         for item in artifacts:
             lines.append(
-                f"\\n- {item['name']} — {item['appearance']}\\n"
-                f"Состояние: {item['condition']}\\nЗацепка: {item['clue']}\\n"
-                f"Вопрос: {item['question']}\\nСтатус: {item['status']}"
+                f"\n- {item['name']} — {item['appearance']}\n"
+                f"Состояние: {item['condition']}\nЗацепка: {item['clue']}\n"
+                f"Вопрос: {item['question']}\nСтатус: {item['status']}"
             )
     lines.append(
-        "\\nПока Сказ умеет поддерживать связь через амулет, но не знает, можно ли пройти сквозь неё самому."
+        "\nПока Сказ умеет поддерживать связь через амулет, но не знает, можно ли пройти сквозь неё самому."
     )
-    return "\\n".join(lines)
+    return "\n".join(lines)
