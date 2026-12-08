@@ -695,10 +695,12 @@ def test_canon_history_recording_is_shared_by_offline_and_ai_reply_paths():
     ]
     assert len(call_statements) == 1
     call_statement = call_statements[0]
-    reply_send_lines = [
-        node.lineno for node in ast.walk(function)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr == "reply_text"
+    delivery_loops = [
+        node for node in ast.walk(function)
+        if isinstance(node, ast.For)
+        and isinstance(node.iter, ast.Call)
+        and isinstance(node.iter.func, ast.Name)
+        and node.iter.func.id == "split_telegram_message"
     ]
-    assert reply_send_lines and call_statement.lineno < min(reply_send_lines)
+    assert len(delivery_loops) == 1
+    assert call_statement.lineno < delivery_loops[0].lineno
