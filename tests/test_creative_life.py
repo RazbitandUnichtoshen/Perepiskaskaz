@@ -138,3 +138,46 @@ def test_completed_story_is_not_offered_again(tmp_path, monkeypatch):
     context, offered = creative_life.build_creative_life_context("Левен, записка Тарну")
     assert context == ""
     assert offered == set()
+
+def test_story_metadata_added_later_is_discovered_without_restart(tmp_path, monkeypatch):
+    monkeypatch.setattr(creative_context, "CREATIVE_DIR", tmp_path)
+    block = """<!-- SKAZ_LIFE_STORY
+{
+  "schema_version": 1,
+  "story_id": "newly_written_story",
+  "title": "Новая история",
+  "scenes": [
+    {
+      "scene_id": "opening",
+      "trigger_keywords": ["фонарь"],
+      "prompt": "Сказ заметил погасший фонарь.",
+      "choices": [
+        {"choice_id": "inspect", "label": "Осмотреть фонарь", "outcome": "Сказ осмотрел фонарь.", "next_scene_id": null}
+      ]
+    }
+  ]
+}
+SKAZ_LIFE_STORY -->"""
+    (tmp_path / "new_story.md").write_text("# Новая история\n\n" + block, encoding="utf-8")
+    first = creative_life.load_creative_life_stories()
+    assert [item["story_id"] for item in first] == ["newly_written_story"]
+    (tmp_path / "another_story.md").write_text("# Ещё одна заметка", encoding="utf-8")
+    refreshed = creative_life.load_creative_life_stories()
+    assert [item["story_id"] for item in refreshed] == ["newly_written_story"]
+
+
+def test_story_only_npc_does_not_break_daily_npc_simulation(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    story = next(
+        item for item in creative_life.load_creative_life_stories()
+        if item["story_id"] == "neighbor_in_the_rain"
+    )
+    scene = story["scenes"][0]
+    choice = next(item for item in scene["choices"] if item["choice_id"] == "offer_help")
+    creative_life.record_creative_life_event(
+        {"story": story, "scene": scene, "choice": choice, "summary": choice["outcome"]},
+        12, "2026-12-09T00:00:00+00:00",
+    )
+    from npc_life import daily_npc_life
+    result = daily_npc_life({"day_index": 13, "location": "Соляной ряд"})
+    assert isinstance(result["relationships"], list)
