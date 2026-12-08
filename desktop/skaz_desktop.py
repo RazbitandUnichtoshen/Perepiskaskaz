@@ -60,7 +60,7 @@ def lore(query):
 
 def ask_local(msgs,model,url,canon):
     system=persona()
-    if canon: system+="\\n\\nФРАГМЕНТЫ КНИЖНОГО КАНОНА:\\n"+canon+"\\nНе дополняй факты догадками."
+    if canon: system+="\n\nФРАГМЕНТЫ КНИЖНОГО КАНОНА:\n"+canon+"\nНе дополняй факты догадками."
     body=json.dumps({"model":model,"messages":[{"role":"system","content":system}]+msgs[-16:],"stream":False}).encode()
     req=urllib.request.Request(url.rstrip("/")+"/api/chat",data=body,headers={"Content-Type":"application/json"})
     with urllib.request.urlopen(req,timeout=90) as r: data=json.loads(r.read().decode())
