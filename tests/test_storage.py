@@ -974,3 +974,26 @@ def test_person_continuity_and_revision_history_survive_process_restart(tmp_path
     assert recovered["revision_count"] == 2
     assert len(recovered["revisions"]) == 2
     assert recovered["revisions"][-1]["memory"]["continuity"] == second
+
+
+
+def test_person_memory_batch_marks_only_rows_included_in_summary(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "memory_batches.db")
+    storage.init_db()
+    user_id = 919
+    storage.ensure_memory_default(user_id, user_id, True, "2026-12-08T00:00:00Z")
+    for index in range(105):
+        storage.save_message(
+            user_id, user_id, "Путник", f"Реплика {index}", index + 1,
+            f"2026-12-08T00:{index // 60:02d}:{index % 60:02d}Z",
+        )
+
+    batch = storage.get_person_messages(user_id, limit=100, only_unanalysed=True)
+    assert len(batch) == 100
+    batch_ids = [row["id"] for row in batch]
+    assert storage.mark_person_messages_analysed(user_id, batch_ids) == 100
+    assert storage.count_person_unanalysed(user_id) == 5
+
+    # An empty batch must never consume the pending backlog.
+    assert storage.mark_person_messages_analysed(user_id, []) == 0
+    assert storage.count_person_unanalysed(user_id) == 5
