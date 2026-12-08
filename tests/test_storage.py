@@ -571,3 +571,51 @@ def test_memory_survives_database_reopen_with_evidence_and_chat_boundaries(tmp_p
     evidence = storage.get_messages_by_telegram_ids(group_chat, ["4402", "9901"])
     assert [row["telegram_message_id"] for row in evidence] == [4402, 9901]
     assert storage.get_person_memory_revisions(user_id)[0]["memory"]["continuity"] == continuity
+
+    # Re-running schema initialization must be idempotent and leave the file healthy.
+    storage.init_db()
+    with storage.connect() as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    assert storage.get_person_continuity(user_id) == continuity
+
+
+def test_person_profile_schema_migration_preserves_existing_profile(tmp_path, monkeypatch):
+    """Additive schema migration must retain profile data from an older app version."""
+    monkeypatch.setattr(storage, "DB", tmp_path / "legacy_person_profile.db")
+    with storage.connect() as connection:
+        connection.execute(
+            "CREATE TABLE person_profiles("
+            "user_id INTEGER PRIMARY KEY, display_name TEXT NOT NULL, "
+            "profile TEXT NOT NULL, updated_at TEXT NOT NULL)"
+        )
+        connection.execute(
+            "INSERT INTO person_profiles(user_id,display_name,profile,updated_at) "
+            "VALUES(?,?,?,?)",
+            (515, "Старый знакомый", "Портрет до миграции", "2026-12-01T10:00:00Z"),
+        )
+
+    storage.init_db()
+
+    with storage.connect() as connection:
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(person_profiles)")}
+        row = connection.execute(
+            "SELECT display_name,profile,group_profile,continuity_json "
+            "FROM person_profiles WHERE user_id=?",
+            (515,),
+        ).fetchone()
+    assert {"group_profile", "continuity_json"} <= columns
+    assert row["display_name"] == "Старый знакомый"
+    assert row["profile"] == "Портрет до миграции"
+    assert row["group_profile"] == ""
+    assert row["continuity_json"] == "{}"
+    assert storage.get_person_profile(515) == "Портрет до миграции"
+    assert storage.get_person_continuity(515) == {}
+
+    continuity = {"open_threads": [], "commitments": [{"text": "Продолжить разговор"}]}
+    storage.save_person_profile(
+        515, "Старый знакомый", "Обновлённый портрет",
+        "2026-12-08T15:00:00Z", group_profile="Безопасный общий контекст",
+        continuity=continuity,
+    )
+    assert storage.get_person_continuity(515) == continuity
+    assert storage.get_person_profile(515, for_group=True) == "Безопасный общий контекст"
