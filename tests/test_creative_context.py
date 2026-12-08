@@ -59,3 +59,13 @@ def test_repository_workshop_retrieves_day_without_stories_as_draft():
     )
     assert "ADVENTURE_05_A_DAY_WITHOUT_STORIES.md" in result
     assert "не события, уже пережитые Сказом" in result
+
+
+def test_generic_skaz_story_request_does_not_pull_unrelated_drafts():
+    docs = [
+        ("ADVENTURE_05_A_DAY_WITHOUT_STORIES.md",
+         "# День без историй\n\nСказ сегодня никому ничего не рассказывает."),
+        ("DIALOGUE_BANK.md",
+         "# Реплики\n\nСказ может ответить сухой шуткой."),
+    ]
+    assert creative_context.relevant_creative("Сказ расскажи что-нибудь", docs) == ""
