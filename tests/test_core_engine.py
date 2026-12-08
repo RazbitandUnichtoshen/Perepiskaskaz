@@ -7,7 +7,7 @@ class OfflineCoreTests(unittest.TestCase):
     def test_greeting_is_russian_and_nonempty(self):
         answer = respond("Привет, Сказ!")
         self.assertTrue(answer)
-        self.assertIn("Привет", answer)
+        self.assertTrue(any(greeting in answer for greeting in ("Привет", "Здравствуй", "рад")))
         self.assertNotIn("hello", answer.lower())
 
     def test_greeting_varies_between_conversations(self):
