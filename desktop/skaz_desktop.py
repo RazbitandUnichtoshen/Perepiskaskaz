@@ -191,9 +191,9 @@ class App(tk.Tk):
             elif isinstance(widget,(tk.Entry,ttk.Entry)):
                 value=widget.selection_get()
             elif isinstance(widget,ttk.Treeview):
-                value="\\n".join("\\t".join(str(x) for x in widget.item(item,"values")) for item in widget.selection())
+                value="\n".join("\t".join(str(x) for x in widget.item(item,"values")) for item in widget.selection())
             elif isinstance(widget,tk.Listbox):
-                value="\\n".join(str(widget.get(i)) for i in widget.curselection())
+                value="\n".join(str(widget.get(i)) for i in widget.curselection())
         except (tk.TclError,AttributeError):
             return
         if value:
@@ -224,8 +224,8 @@ class App(tk.Tk):
     def _chat_insert(self,speaker,message):
         is_user=str(speaker).casefold() in ("вы","you","user")
         label="Вы:" if is_user else "Сказ:"
-        self.chat_history.insert("end",label+"\\n","chat_user" if is_user else "chat_skaz")
-        self.chat_history.insert("end",str(message or "").strip()+"\\n\\n","chat_body")
+        self.chat_history.insert("end",label+"\n","chat_user" if is_user else "chat_skaz")
+        self.chat_history.insert("end",str(message or "").strip()+"\n\n","chat_body")
 
     def _chat_append(self,speaker,message):
         if self.chat_window is None or not self.chat_window.winfo_exists(): return
