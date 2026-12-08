@@ -1,4 +1,6 @@
 import asyncio
+import base64
+import gzip
 import json
 import tempfile
 import unittest
@@ -29,6 +31,33 @@ class DiagnosticLogTests(unittest.TestCase):
             self.assertEqual(item["http_status"], 401)
             self.assertNotIn("prompt", item)
             self.assertNotIn("private conversation", target.read_text(encoding="utf-8"))
+
+    def test_owner_panel_metadata_is_allowlisted_without_content(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            target = directory / "diagnostics.jsonl"
+            with patch.object(diagnostics, "DATA_DIR", directory), patch.object(diagnostics, "DIAGNOSTICS_FILE", target):
+                diagnostics.record_diagnostic(
+                    "owner_panel_request_finished",
+                    component="python_panel",
+                    operation="draft",
+                    status="failed",
+                    request_type="draft",
+                    action_type="message",
+                    recipients_count=4,
+                    elapsed_ms=1200,
+                    error_type="TimeoutError",
+                    intention="private owner instruction must never be logged",
+                )
+            item = json.loads(target.read_text(encoding="utf-8").strip())
+            assert item["component"] == "python_panel"
+            assert item["operation"] == "draft"
+            assert item["status"] == "failed"
+            assert item["request_type"] == "draft"
+            assert item["recipients_count"] == 4
+            assert item["elapsed_ms"] == 1200
+            assert "intention" not in item
+            assert "private owner instruction" not in target.read_text(encoding="utf-8")
 
     def test_secret_values_are_redacted(self):
         secrets = [
@@ -280,3 +309,70 @@ def test_record_diagnostic_keeps_allowlisted_dialogue_classifier_metadata():
         assert item["confidence"] == 0.94
         assert "message" not in item
         assert "private dialogue" not in target.read_text(encoding="utf-8")
+
+
+class AndroidPanelDiagnosticUploadTests(unittest.TestCase):
+    def test_android_panel_log_is_merged_into_private_runtime_report(self):
+        class FakeResponse:
+            def __init__(self, status, payload=None):
+                self.status = status
+                self.payload = payload or {}
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, traceback):
+                return False
+
+            async def json(self, content_type=None):
+                return self.payload
+
+        class FakeSession:
+            payload = None
+
+            def __init__(self, *args, **kwargs):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, traceback):
+                return False
+
+            def get(self, url, **kwargs):
+                return FakeResponse(404)
+
+            def put(self, url, **kwargs):
+                type(self).payload = kwargs.get("json")
+                return FakeResponse(201)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            panel_dir = directory / "owner_panel"
+            panel_dir.mkdir()
+            (panel_dir / "android-diagnostics.jsonl").write_text(
+                json.dumps({
+                    "timestamp": "2026-12-08T20:00:00.000Z",
+                    "event": "owner_panel_android_state_read_failed",
+                    "component": "android_panel",
+                    "operation": "read_state",
+                    "status": "error",
+                    "error_type": "JSONException",
+                }) + "\\n",
+                encoding="utf-8",
+            )
+            core_log = directory / "diagnostics.jsonl"
+            core_log.write_text(json.dumps({
+                "timestamp": "2026-12-08T19:59:00Z",
+                "event": "telegram_connected",
+            }) + "\\n", encoding="utf-8")
+            with patch.object(diagnostics, "DATA_DIR", directory), \\
+                 patch.object(diagnostics, "DIAGNOSTICS_FILE", core_log), \\
+                 patch.object(diagnostics.aiohttp, "ClientSession", FakeSession):
+                result = asyncio.run(diagnostics.upload_diagnostics("test-token"))
+
+        assert result is True
+        compressed = base64.b64decode(FakeSession.payload["content"])
+        report = gzip.decompress(compressed).decode("utf-8")
+        assert "owner_panel_android_state_read_failed" in report
+        assert "telegram_connected" in report
