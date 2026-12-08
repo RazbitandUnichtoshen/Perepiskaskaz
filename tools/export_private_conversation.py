@@ -70,7 +70,7 @@ def load_archive(path: Path) -> list[dict]:
 
 
 def load_diagnostics(path: Path) -> list[dict]:
-    if path.as_posix() != "diagnostics/android/latest.jsonl.gz":
+    if path.name != "latest.jsonl.gz" or path.parent.name != "android" or path.parent.parent.name != "diagnostics":
         raise ValueError("Разрешён только актуальный файл технической диагностики.")
     records = []
     with gzip.open(path, "rt", encoding="utf-8") as handle:
