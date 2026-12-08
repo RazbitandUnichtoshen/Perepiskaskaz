@@ -88,7 +88,7 @@ def load_diagnostics(path: Path) -> list[dict]:
 
 
 def render_diagnostics(records: list[dict]) -> str:
-    return "\\n".join(json.dumps(item, ensure_ascii=False, separators=(",", ":")) for item in records) + ("\\n" if records else "")
+    return "\n".join(json.dumps(item, ensure_ascii=False, separators=(",", ":")) for item in records) + ("\n" if records else "")
 
 
 def main() -> None:
