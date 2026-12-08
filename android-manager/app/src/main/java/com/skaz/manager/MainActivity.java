@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
     private EditText telegramTokenField;
     private EditText openRouterKeyField;
     private EditText modelField;
+    private CheckBox openRouterEnabledCheckBox;
     private EditText githubDiagnosticsTokenField;
     private final Runnable statusRefresh = new Runnable() {
         @Override public void run() {
@@ -116,6 +117,16 @@ public class MainActivity extends Activity {
         addSecretField(root, "Telegram Bot Token", true, 1);
         addSecretField(root, "OpenRouter API Key (необязательно — без него работает офлайн-ядро)", true, 2);
         addSecretField(root, "Модель OpenRouter (если подключён ключ)", false, 3);
+        openRouterEnabledCheckBox = new CheckBox(this);
+        openRouterEnabledCheckBox.setText("Использовать OpenRouter (выключи для теста только локальной Qwen3)");
+        openRouterEnabledCheckBox.setTextColor(0xFFD3D9E0);
+        openRouterEnabledCheckBox.setTextSize(13);
+        openRouterEnabledCheckBox.setChecked(getSharedPreferences("skaz_runtime", MODE_PRIVATE)
+                .getBoolean("openrouter_enabled", true));
+        openRouterEnabledCheckBox.setOnCheckedChangeListener((button, checked) ->
+                getSharedPreferences("skaz_runtime", MODE_PRIVATE).edit()
+                        .putBoolean("openrouter_enabled", checked).apply());
+        root.addView(openRouterEnabledCheckBox, matchWrap());
         addSecretField(root, "GitHub token для архива памяти и диагностики (необязательно)", true, 4);
 
         section(root, "ЛОКАЛЬНАЯ МОДЕЛЬ (РАБОТАЕТ БЕЗ ИНТЕРНЕТА)");
@@ -292,6 +303,8 @@ public class MainActivity extends Activity {
             if (!telegram.isEmpty()) CredentialStore.put(this, "telegram_token", telegram);
             if (!openRouter.isEmpty()) CredentialStore.put(this, "openrouter_key", openRouter);
             CredentialStore.put(this, "openrouter_model", model.isEmpty() ? "openrouter/free" : model);
+            getSharedPreferences("skaz_runtime", MODE_PRIVATE).edit()
+                    .putBoolean("openrouter_enabled", openRouterEnabledCheckBox.isChecked()).commit();
             if (!githubToken.isEmpty()) CredentialStore.put(this, "github_diagnostics_token", githubToken);
             showStatus("Настройки сохранены в зашифрованном хранилище Android. Перезапусти Сказа, чтобы новые ключи вступили в силу.");
             Toast.makeText(this, "Сохранено на этом устройстве", Toast.LENGTH_SHORT).show();
