@@ -204,6 +204,7 @@ def record_creative_life_event(event, day_index, created_at):
                 int(day_index), npc_id, npc_name,
                 str(story.get("location") or "место из творческой истории"),
                 event["summary"], created_at,
+                relationship_effect=choice.get("relationship_effect"),
             )
     return result
 
