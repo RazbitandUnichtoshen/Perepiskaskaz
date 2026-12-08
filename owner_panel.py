@@ -328,7 +328,7 @@ async def _handle_request(request, app, owner_id, build_system_prompt, ask_ai, s
         with connect() as db:
             db.execute(
                 "UPDATE owner_panel_events SET status='cancelled',updated_at=? "
-                "WHERE action_id=? AND status='planned'",
+                "WHERE action_id=? AND status IN ('planned','due')",
                 (_utc_now(), action_id),
             )
         return {"status": "cancelled", "action_id": action_id,
@@ -413,6 +413,12 @@ async def _deliver_action(action_id, app, owner_id, schedule_archive):
     recipients = {item["chat_id"] for item in _list_private_recipients(owner_id)}
     if int(row["target_chat_id"]) not in recipients:
         _set_action(action_id, "cancelled", error="recipient_unavailable")
+        with connect() as db:
+            db.execute(
+                "UPDATE owner_panel_events SET status='cancelled',updated_at=? "
+                "WHERE action_id=? AND status IN ('planned','due')",
+                (_utc_now(), action_id),
+            )
         return {"status": "cancelled", "message": "Собеседник отключил инициативные сообщения; отправка отменена."}
     with connect() as db:
         changed = db.execute(
@@ -448,7 +454,7 @@ async def _deliver_action(action_id, app, owner_id, schedule_archive):
         _set_action(action_id, "failed", error=type(error).__name__)
         with connect() as db:
             db.execute(
-                "UPDATE owner_panel_events SET status='invitation_failed',updated_at=? WHERE action_id=? AND status='planned'",
+                "UPDATE owner_panel_events SET status='invitation_failed',updated_at=? WHERE action_id=? AND status IN ('planned','due')",
                 (_utc_now(), action_id),
             )
         log.warning("Owner-panel delivery failed (%s)", type(error).__name__)
