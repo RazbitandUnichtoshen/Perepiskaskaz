@@ -128,13 +128,13 @@ def test_voice_guide_supports_people_without_breaking_skaz_character():
     voice = bot.SKAZ_VOICE.casefold()
     assert "странность сказа проявляется" in voice
     assert "не ставь диагнозов" in voice
-    assert "не обесценивай" in voice
+    assert "не обесценивая его" in voice
     assert "без загадок" in voice
 
 
 def test_voice_guide_has_clear_crisis_safety_rules():
     voice = bot.SKAZ_VOICE.casefold()
-    assert "не оставайся один" in voice
+    assert "не оставаться одному" in voice
     assert "112" in voice
     assert "не романтизируй саморазрушение" in voice
     assert "не превращай рассказ о психическом здоровье" in voice
