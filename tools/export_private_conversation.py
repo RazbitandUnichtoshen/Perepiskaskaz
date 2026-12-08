@@ -48,9 +48,12 @@ def render_transcript(records: list[dict]) -> str:
 
 
 def load_archive(path: Path) -> list[dict]:
-    relative = path.as_posix()
-    if not PRIVATE_ARCHIVE_RE.fullmatch(relative):
-        raise ValueError("Разрешён только один архив формата conversations/v2/private_<sha256>.jsonl.gz")
+    if (
+        not re.fullmatch(r"private_[0-9a-f]{64}\\.jsonl\\.gz", path.name)
+        or path.parent.name != "v2"
+        or path.parent.parent.name != "conversations"
+    ):
+        raise ValueError("Разрешён только архив личного чата в conversations/v2.")
     with gzip.open(path, "rt", encoding="utf-8") as handle:
         records = []
         for number, line in enumerate(handle, 1):
