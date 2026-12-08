@@ -8,6 +8,8 @@
 
     <application
         android:allowBackup="false"
+        android:icon="@drawable/skaz_app_icon"
+        android:roundIcon="@drawable/skaz_app_icon"
         android:label="Пульт Сказа"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="false">

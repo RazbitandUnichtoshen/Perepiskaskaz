@@ -950,21 +950,13 @@ async def sync_chat_archive(chat_id, user_id):
     diary = get_chat_diary(chat_id, limit=100000)
     transcript = [
         {"role": "user", "speaker": row.get("display_name", "Собеседник"),
-         "time": row.get("created_at"), "source_id": row.get("id"), "text": row.get("message", "")}
+         "time": row.get("created_at"), "text": row.get("message", "")}
         for row in rows
     ]
     transcript.extend(
         {"role": "assistant", "time": row.get("created_at"), "text": row.get("reply", "")}
         for row in diary
     )
-    # Keep personal memory audit data only in the matching private-chat archive.
-    if int(chat_id) > 0 and int(chat_id) == int(user_id):
-        transcript.extend(
-            {"role": "memory", "speaker": "СТРУКТУРИРОВАННАЯ ПАМЯТЬ",
-             "time": revision.get("created_at"),
-             "text": json.dumps(revision.get("memory", {}), ensure_ascii=False)}
-            for revision in get_person_memory_revisions(user_id, limit=30)
-        )
     transcript.sort(key=lambda row: str(row.get("time") or ""))
     return await upload_chat_conversation(token, chat_id, transcript)
 
@@ -1618,11 +1610,6 @@ def _person_analysis_finished(user_id, completed):
         person_analysis_tasks.pop(user_id, None)
     try:
         succeeded = completed.result()
-        if succeeded:
-            record_diagnostic("person_memory_updated", stage="structured_continuity")
-            # Refresh the private audit archive after the memory revision commits.
-            if has_memory_consent(user_id, user_id):
-                schedule_chat_archive_sync(user_id, user_id)
         if succeeded and count_person_unanalysed(user_id) >= 5:
             schedule_person_analysis(user_id)
     except asyncio.CancelledError:
