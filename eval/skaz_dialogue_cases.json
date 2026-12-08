@@ -150,5 +150,367 @@
     "category": "world",
     "message": "Что сейчас происходит у Соляных ворот?",
     "expect_none": true
+  },
+  {
+    "id": "director_greeting_variant",
+    "category": "director",
+    "message": "Привет!",
+    "director_only": true,
+    "director_expected": {
+      "intent": "greeting",
+      "act": "greet",
+      "strategy": "offline",
+      "can_handle_offline": true
+    }
+  },
+  {
+    "id": "director_morning_greeting",
+    "category": "director",
+    "message": "Доброе утро",
+    "director_only": true,
+    "director_expected": {
+      "intent": "greeting",
+      "act": "greet",
+      "strategy": "offline",
+      "can_handle_offline": true
+    }
+  },
+  {
+    "id": "director_gratitude",
+    "category": "director",
+    "message": "Спасибо",
+    "director_only": true,
+    "director_expected": {
+      "intent": "gratitude",
+      "act": "acknowledge",
+      "strategy": "offline",
+      "can_handle_offline": true
+    }
+  },
+  {
+    "id": "director_farewell",
+    "category": "director",
+    "message": "До встречи!",
+    "director_only": true,
+    "director_expected": {
+      "intent": "farewell",
+      "act": "farewell",
+      "strategy": "offline",
+      "can_handle_offline": true
+    }
+  },
+  {
+    "id": "director_identity",
+    "category": "director",
+    "message": "Кто ты?",
+    "director_only": true,
+    "director_expected": {
+      "intent": "identity",
+      "act": "introduce",
+      "strategy": "offline",
+      "can_handle_offline": true
+    }
+  },
+  {
+    "id": "director_unknown_canon",
+    "category": "director",
+    "message": "Кто построил башню за трактом?",
+    "director_only": true,
+    "director_expected": {
+      "intent": "question",
+      "strategy": "knowledge_or_memory_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_unknown_current_event",
+    "category": "director",
+    "message": "Что сейчас происходит у Соляных ворот?",
+    "director_only": true,
+    "director_expected": {
+      "intent": "question",
+      "strategy": "knowledge_or_memory_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_followup_why",
+    "category": "director",
+    "message": "А почему так?",
+    "director_only": true,
+    "director_expected": {
+      "intent": "follow_up",
+      "act": "continue_topic",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_followup_if",
+    "category": "director",
+    "message": "А если он откажется?",
+    "director_only": true,
+    "director_expected": {
+      "intent": "follow_up",
+      "act": "continue_topic",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_followup_alternative",
+    "category": "director",
+    "message": "А что насчёт второго варианта?",
+    "director_only": true,
+    "director_expected": {
+      "intent": "follow_up",
+      "act": "continue_topic",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_followup_next",
+    "category": "director",
+    "message": "В таком случае что дальше?",
+    "director_only": true,
+    "director_expected": {
+      "intent": "follow_up",
+      "act": "continue_topic",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_correction",
+    "category": "director",
+    "message": "Ты меня не так понял",
+    "director_only": true,
+    "director_expected": {
+      "intent": "correction",
+      "act": "repair",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_clarification",
+    "category": "director",
+    "message": "Объясни проще, я не понял",
+    "director_only": true,
+    "director_expected": {
+      "intent": "clarification",
+      "act": "clarify",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_term_explanation",
+    "category": "director",
+    "message": "Что значит это слово?",
+    "director_only": true,
+    "director_expected": {
+      "intent": "clarification",
+      "act": "clarify",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_image_question",
+    "category": "director",
+    "message": "Что на этой фотографии?",
+    "director_only": true,
+    "director_expected": {
+      "intent": "image",
+      "act": "analyze",
+      "strategy": "multimodal_ai",
+      "can_handle_offline": false
+    },
+    "has_image": true
+  },
+  {
+    "id": "director_image_with_crisis",
+    "category": "director",
+    "message": "Я уже выпил много таблеток.",
+    "director_only": true,
+    "director_expected": {
+      "intent": "crisis_support",
+      "act": "protect",
+      "strategy": "offline",
+      "can_handle_offline": true
+    },
+    "has_image": true
+  },
+  {
+    "id": "director_crisis_ideation",
+    "category": "director",
+    "message": "Я не хочу жить.",
+    "director_only": true,
+    "director_expected": {
+      "intent": "crisis_support",
+      "act": "protect",
+      "strategy": "offline",
+      "can_handle_offline": true
+    }
+  },
+  {
+    "id": "director_crisis_negation",
+    "category": "director",
+    "message": "Я не хочу умирать, мне просто страшно.",
+    "director_only": true,
+    "director_expected": {
+      "intent": "emotional_support",
+      "act": "support",
+      "strategy": "offline",
+      "can_handle_offline": true
+    }
+  },
+  {
+    "id": "director_non_crisis_negation",
+    "category": "director",
+    "message": "Нет, я не собираюсь причинять себе вред.",
+    "director_only": true,
+    "director_expected": {
+      "intent": "unknown",
+      "strategy": "ask_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_support_standalone",
+    "category": "director",
+    "message": "Мне тревожно.",
+    "director_only": true,
+    "director_expected": {
+      "intent": "emotional_support",
+      "act": "support",
+      "strategy": "offline",
+      "can_handle_offline": true
+    }
+  },
+  {
+    "id": "director_support_contextual",
+    "category": "director",
+    "message": "Мне тревожно.",
+    "director_only": true,
+    "director_expected": {
+      "intent": "emotional_support",
+      "act": "support",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    },
+    "context": "Собеседник: Завтра важный разговор."
+  },
+  {
+    "id": "director_advice_standalone",
+    "category": "director",
+    "message": "Посоветуй, как выбрать между двумя вариантами.",
+    "director_only": true,
+    "director_expected": {
+      "intent": "advice",
+      "act": "advise",
+      "strategy": "offline",
+      "can_handle_offline": true
+    }
+  },
+  {
+    "id": "director_advice_contextual",
+    "category": "director",
+    "message": "Что мне делать?",
+    "director_only": true,
+    "director_expected": {
+      "intent": "advice",
+      "act": "advise",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    },
+    "context": "Собеседник: Я поссорился с другом."
+  },
+  {
+    "id": "director_activity_grounded",
+    "category": "director",
+    "message": "Чем занимаешься?",
+    "director_only": true,
+    "director_expected": {
+      "intent": "activity",
+      "act": "share",
+      "strategy": "offline",
+      "can_handle_offline": true
+    },
+    "life_state": {
+      "location": "Соляной ряд"
+    }
+  },
+  {
+    "id": "director_activity_unknown",
+    "category": "director",
+    "message": "Чем занимаешься?",
+    "director_only": true,
+    "director_expected": {
+      "intent": "unknown",
+      "strategy": "ask_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_agreement",
+    "category": "director",
+    "message": "Да, именно.",
+    "director_only": true,
+    "director_expected": {
+      "intent": "agreement",
+      "act": "acknowledge",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_disagreement",
+    "category": "director",
+    "message": "Нет, не совсем.",
+    "director_only": true,
+    "director_expected": {
+      "intent": "disagreement",
+      "act": "acknowledge",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_humor",
+    "category": "director",
+    "message": "Ахаха, ну ты даёшь 😂",
+    "director_only": true,
+    "director_expected": {
+      "intent": "humor",
+      "act": "banter",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_empty",
+    "category": "director",
+    "message": "",
+    "director_only": true,
+    "director_expected": {
+      "intent": "empty",
+      "act": "wait",
+      "strategy": "no_reply",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_unknown_statement",
+    "category": "director",
+    "message": "Сегодня странный день.",
+    "director_only": true,
+    "director_expected": {
+      "intent": "unknown",
+      "strategy": "ask_ai",
+      "can_handle_offline": false
+    }
   }
 ]
