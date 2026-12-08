@@ -11,7 +11,7 @@ import json
 import logging
 import os
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 from storage import connect, get_person_profile, get_chat_archive_records, save_skaz_diary
@@ -21,10 +21,30 @@ ACTION_TYPES = {"message", "reply", "event"}
 POLL_SECONDS = 1.0
 MAX_INTENTION_CHARS = 1500
 MAX_DRAFT_CHARS = 3500
+MAX_EVENT_LOCATION_CHARS = 180
 
 
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _parse_future_datetime(value, label, now=None):
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise ValueError(f"{label}: используй дату ISO 8601 с часовым поясом") from error
+    if parsed.tzinfo is None:
+        raise ValueError(f"{label}: укажи часовой пояс, например +02:00")
+    parsed = parsed.astimezone(timezone.utc)
+    current = now or datetime.now(timezone.utc)
+    if parsed < current + timedelta(minutes=2):
+        raise ValueError(f"{label}: время должно быть минимум на 2 минуты в будущем")
+    if parsed > current + timedelta(days=365):
+        raise ValueError(f"{label}: нельзя планировать дальше чем на год")
+    return parsed.isoformat()
 
 
 def _panel_paths(data_dir):
@@ -53,10 +73,35 @@ def _ensure_schema():
                 draft_text TEXT NOT NULL DEFAULT '',
                 status TEXT NOT NULL,
                 error TEXT NOT NULL DEFAULT '',
+                event_at TEXT NOT NULL DEFAULT '',
+                event_location TEXT NOT NULL DEFAULT '',
+                deliver_at TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             )
         """)
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(owner_panel_actions)")}
+        for column in ("event_at", "event_location", "deliver_at"):
+            if column not in columns:
+                db.execute(f"ALTER TABLE owner_panel_actions ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS owner_panel_events (
+                event_id TEXT PRIMARY KEY,
+                action_id TEXT NOT NULL UNIQUE,
+                owner_id TEXT NOT NULL,
+                target_chat_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL,
+                event_at TEXT NOT NULL,
+                event_location TEXT NOT NULL,
+                world_day_index INTEGER NOT NULL,
+                status TEXT NOT NULL DEFAULT 'planned',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                delivered_at TEXT NOT NULL DEFAULT ''
+            )
+        """)
+        db.execute("CREATE INDEX IF NOT EXISTS idx_owner_panel_events_time ON owner_panel_events(event_at,status)")
         db.execute(
             "CREATE INDEX IF NOT EXISTS idx_owner_panel_actions_created "
             "ON owner_panel_actions(created_at DESC)"
