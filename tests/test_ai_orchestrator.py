@@ -136,7 +136,7 @@ def test_background_work_never_runs_local_model_in_local_only_mode():
 
 
 
-def test_quota_error_does_not_count_as_provider_failure():
+def test_quota_error_does_not_count_as_provider_failure_or_stick_probe():
     class QuotaLimit(RuntimeError):
         pass
 
@@ -144,7 +144,10 @@ def test_quota_error_does_not_count_as_provider_failure():
         raise QuotaLimit("daily quota exhausted")
 
     from provider_resilience import ProviderCircuitBreaker
-    breaker = ProviderCircuitBreaker(failure_threshold=1)
+    now = [0.0]
+    breaker = ProviderCircuitBreaker(failure_threshold=1, cooldown_seconds=1, clock=lambda: now[0])
+    breaker.record_failure()
+    now[0] = 2.0  # The next request is the one permitted half-open probe.
     events = []
     options = common(
         ask_cloud_locked=quota_exhausted,
@@ -153,5 +156,8 @@ def test_quota_error_does_not_count_as_provider_failure():
     options["provider_breaker"] = breaker
     options["quota_error_types"] = (QuotaLimit,)
     assert run(ask_ai("system", "hello", **options)) == "local answer"
-    assert breaker.failure_count == 0
+    assert breaker.failure_count == 1
     assert events == ["local_model_fallback"]
+    # A quota response must release the probe so the provider can be retried later.
+    assert breaker.allow_request() is True
+    breaker.abandon_probe()
