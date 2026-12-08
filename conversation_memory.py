@@ -193,7 +193,7 @@ def relevant_continuity(memory, query, limit=8):
             priority = 3 if category == "important_context" else (2 if category in {"commitments", "open_threads", "unresolved_questions"} else 1)
             if overlap:
                 source_kind = item.get("source_kind", "legacy_unclassified")
-                if source_kind not in SOURCE_KINDS:
+                if not isinstance(source_kind, str) or source_kind not in SOURCE_KINDS:
                     source_kind = "legacy_unclassified"
                 provenance = {
                     "direct_user": "со слов собеседника",

@@ -172,3 +172,17 @@ def test_old_memory_without_provenance_is_downgraded_and_labelled():
     rendered = format_continuity(merged, "короткие ответы")
     assert "не классифицирован" in rendered
     assert "не утверждай как факт" in rendered
+
+
+
+def test_relevant_continuity_tolerates_malformed_provenance_types():
+    memory = empty_continuity()
+    memory["preferences"] = [
+        {"text": "Предпочитает спокойный тон", "status": "confirmed",
+         "source_kind": ["direct_user"], "evidence_ids": ["db:9"]}
+    ]
+
+    rendered = format_continuity(memory, "спокойный тон")
+
+    assert "не классифицирован" in rendered
+    assert "не утверждай как факт" in rendered
