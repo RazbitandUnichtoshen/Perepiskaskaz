@@ -143,7 +143,7 @@ def extract_creative_life_event(answer, offered_scene_ids=None):
     matches = list(_EVENT_MARKER.finditer(text))
     if not matches:
         # Never leak malformed/internal marker fragments to Telegram.
-        cleaned = re.sub(r"\\[\\[SKAZ_LIFE_EVENT.*?$", "", text, flags=re.DOTALL).rstrip()
+        cleaned = re.sub(r"\[\[SKAZ_LIFE_EVENT.*?$", "", text, flags=re.DOTALL).rstrip()
         return cleaned, None
     cleaned = _EVENT_MARKER.sub("", text).rstrip()
     # Multiple claims in one response are ambiguous; strip them all and persist none.
