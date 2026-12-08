@@ -473,8 +473,8 @@
     "message": "Нет, не совсем.",
     "director_only": true,
     "director_expected": {
-      "intent": "disagreement",
-      "act": "acknowledge",
+      "intent": "correction",
+      "act": "repair",
       "strategy": "contextual_ai",
       "can_handle_offline": false
     }
