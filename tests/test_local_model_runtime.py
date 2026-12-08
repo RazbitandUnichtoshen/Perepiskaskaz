@@ -1,6 +1,8 @@
 import asyncio
 import threading
 import time
+import sys
+import types
 
 import local_model
 
@@ -67,3 +69,35 @@ def test_local_prompt_contains_distinctive_skaz_identity():
     assert "чёрный кот" in prompt
     assert "не Китан" in prompt
     assert "Не превращай речь в постоянные загадки" in prompt
+
+
+def test_android_litert_bridge_invokes_java_runtime_and_reports_backend(monkeypatch):
+    monkeypatch.delenv("SKAZ_LOCAL_PROVIDER", raising=False)
+    monkeypatch.setenv("SKAZ_LOCAL_LLM_AVAILABLE", "1")
+    captured = {}
+    class FakeRuntime:
+        def generate(self, system, prompt):
+            captured["system"] = system
+            captured["prompt"] = prompt
+            return "Проверка локального Квена."
+        def activeBackendName(self):
+            return "Qwen3 0.6B INT4"
+    java_module = types.ModuleType("java")
+    java_module.jclass = lambda name: (
+        captured.setdefault("class_name", name) or FakeRuntime()
+    )
+    # Return the fake bridge instance, while recording the requested class.
+    java_module.jclass = lambda name: (captured.update(class_name=name) or FakeRuntime())
+    monkeypatch.setitem(sys.modules, "java", java_module)
+    events = []
+    result = local_model.local_model_response(
+        "Ты — Сказ. Характер и манера общения.", "Проверка", available=lambda: True,
+        call_lock=threading.Lock(),
+        diagnostic=lambda name, **fields: events.append((name, fields)),
+        has_unexpected_script=lambda value: False,
+    )
+    assert result == "Проверка локального Квена."
+    assert captured["class_name"] == "com.skaz.manager.LocalModelRuntime"
+    assert captured["prompt"] == "Проверка"
+    assert "чёрный кот" in captured["system"]
+    assert events[-1][1]["backend"] == "Qwen3 0.6B INT4"
