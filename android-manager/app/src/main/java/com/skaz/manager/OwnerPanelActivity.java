@@ -383,14 +383,16 @@ public class OwnerPanelActivity extends Activity {
         StringBuilder history = new StringBuilder();
         String readyId = "";
         String readyText = "";
+        String readyStatus = "";
         for (int i = 0; i < actions.length(); i++) {
             JSONObject item = actions.optJSONObject(i);
             if (item == null) continue;
             String id = item.optString("action_id", "");
             String status = item.optString("status", "");
-            if (readyId.isEmpty() && "draft_ready".equals(status)) {
+            if (readyId.isEmpty() && ("draft_ready".equals(status) || "scheduled".equals(status))) {
                 readyId = id;
                 readyText = item.optString("draft_text", "");
+                readyStatus = status;
             }
             history.append(statusLabel(status)).append(" · ")
                     .append(item.optString("created_at", "")).append("\n");
@@ -402,7 +404,7 @@ public class OwnerPanelActivity extends Activity {
                 previewView.setText(readyText);
                 renderedDraftId = readyId;
             }
-            approveButton.setEnabled(true);
+            approveButton.setEnabled("draft_ready".equals(readyStatus));
             cancelButton.setEnabled(true);
         } else if (currentDraftId.isEmpty() || !hasReadyDraft(actions, currentDraftId)) {
             if (!currentDraftId.isEmpty()) {
@@ -419,7 +421,8 @@ public class OwnerPanelActivity extends Activity {
         for (int i = 0; i < actions.length(); i++) {
             JSONObject item = actions.optJSONObject(i);
             if (item != null && id.equals(item.optString("action_id"))
-                    && "draft_ready".equals(item.optString("status"))) return true;
+                    && ("draft_ready".equals(item.optString("status"))
+                    || "scheduled".equals(item.optString("status")))) return true;
         }
         return false;
     }
