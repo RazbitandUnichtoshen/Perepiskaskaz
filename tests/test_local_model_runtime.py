@@ -47,8 +47,8 @@ def test_ollama_timeout_is_recoverable_and_reports_real_timeout(monkeypatch):
         return await real_wait_for(coro, timeout=0.01)
     monkeypatch.setattr(local_model.asyncio, "wait_for", short_wait)
     events = []
-    async def slow_response(system, prompt):
-        await asyncio.sleep(0.2)
+    def slow_response(system, prompt):
+        time.sleep(0.2)
         return "late"
     result = asyncio.run(local_model.local_model_response_async(
         "system", "hello", response_fn=slow_response,
