@@ -287,6 +287,13 @@ def test_npc_meeting_is_accepted_waited_for_and_resolved_once(tmp_path, monkeypa
     assert advance_skaz_npc_meetings(4, "Соляной ряд", "replay") == []
     assert get_skaz_npc_meetings("waiting") == []
     assert get_skaz_npc_relationships()[0]["trust"] == 1
+    from storage import get_skaz_life_ledger
+    meeting_entries = [
+        item for row in get_skaz_life_ledger(day_index=4, limit=10)
+        for item in row["entries"] if item["kind"] == "npc_meeting_met"
+    ]
+    assert len(meeting_entries) == 1
+    assert "Рем" in meeting_entries[0]["summary"]
     context = format_npc_context({
         "relationships": [], "encounter": None, "initiatives": [],
         "meetings": [], "meeting_outcomes": [{
