@@ -58,7 +58,13 @@ def record_diagnostic(event, **fields):
         "database_wal_present", "database_shm_present",
         "sqlite_quick_check", "sqlite_integrity_check",
         # Compact classifier telemetry; never include message text or prompts.
-        "intent", "act", "strategy", "confidence"
+        "intent", "act", "strategy", "confidence", "provider",
+        # Owner-panel and Android/Python IPC health; never include message text.
+        "component", "operation", "status", "count", "queue_depth",
+        "state_age_seconds", "file_exists", "owner_match", "target_is_owner",
+        "action_type", "request_type", "error_type", "recipients_count",
+        "actions_count", "events_count", "state_size_bytes", "uptime_seconds",
+        "age_ms", "poll_ms", "schema_version", "result_code", "heartbeat_age_seconds"
     }
     entry = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -97,15 +103,24 @@ async def upload_diagnostics(token, repository=REPOSITORY):
             DATA_DIR / "diagnostics.jsonl.2",
             DATA_DIR / "diagnostics.jsonl.1",
             DIAGNOSTICS_FILE,
+            DATA_DIR / "owner_panel" / "android-diagnostics.jsonl",
         ]
-        lines = []
+        entries = []
         for path in candidates:
             if path.is_file():
                 try:
-                    lines.extend(path.read_text(encoding="utf-8", errors="replace").splitlines())
+                    for raw_line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+                        try:
+                            item = json.loads(raw_line)
+                            if isinstance(item, dict) and item.get("timestamp") and item.get("event"):
+                                entries.append(item)
+                        except (TypeError, ValueError):
+                            continue
                 except OSError:
                     continue
-        snapshot = "\n".join(lines[-1500:]) + ("\n" if lines else "")
+        entries.sort(key=lambda item: str(item.get("timestamp") or ""))
+        lines = [json.dumps(item, ensure_ascii=False, separators=(",", ":")) for item in entries[-1500:]]
+        snapshot = "\n".join(lines) + ("\n" if lines else "")
         if not snapshot:
             return False
         compressed = gzip.compress(snapshot.encode("utf-8"), mtime=0)
