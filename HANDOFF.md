@@ -319,3 +319,11 @@
 - Added subprocess crash tests: one writer commits a WAL transaction and exits via `os._exit()` without connection cleanup; a second exits with an uncommitted write. The parent process reopens the same database and checks committed-data survival, rollback of the incomplete transaction, and `integrity_check`.
 - These tests simulate abrupt process termination on the CI host. They do not prove survival of physical power loss, flash-controller failure, Android force-stop behavior, or device-specific filesystem semantics.
 - CI for this change is pending; do not describe the new tests as passed until the normal push workflow completes. No APK was built and no Android service/device was touched.
+
+
+### Контрольная точка панели владельца — 2026-12-08
+- Владелец Android UI: календарь событий с выбором даты/времени и места, необязательная отложенная доставка; дата/время отображаются в часовом поясе устройства.
+- Backend: persistent SQLite event calendar, world-day index без изменения текущего маршрута, события отражаются в летописи с оговоркой, что участие собеседника не подтверждено.
+- Очередь: отмена до отправки, повторная проверка private_contacts/quiet, идемпотентный claim, просроченные приглашения не отправляются и переходят в expired.
+- Проверки: Validate #1229 (48069021013) — success, 313 passed + 3 subtests; Android Kotlin compile check #27 (48068394038) — success. APK не собирался, реальный телефон и Telegram-доставка не проверялись.
+- Последние исправления тестов/кода: 3b4f7457 — календарный lifecycle; 5a765987 — тест WAL использует тот же файл БД в дочернем процессе.
