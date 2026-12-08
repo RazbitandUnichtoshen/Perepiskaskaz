@@ -75,25 +75,14 @@ def run_runtime():
     fh=RotatingFileHandler(str(LOG),maxBytes=2*1024*1024,backupCount=2,encoding="utf-8")
     fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")); root.addHandler(fh)
     logging.getLogger("httpx").setLevel(logging.WARNING); logging.getLogger("httpcore").setLevel(logging.WARNING)
-    # Load bot.py by its exact bundled path; plain import may resolve another module.
-    bot_file = BASE / "bot.py"
-    if not bot_file.is_file():
-        raise FileNotFoundError(
-            f"Не найден файл ядра Сказа: {bot_file}. "
-            "Переустанови приложение из полного ZIP-артефакта."
-        )
-    sys.path.insert(0, str(BASE))
-    spec = importlib.util.spec_from_file_location("_skaz_runtime_bot", bot_file)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"Не удалось подготовить загрузчик ядра: {bot_file}")
-    bot_runtime = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = bot_runtime
-    spec.loader.exec_module(bot_runtime)
+    # A normal import is intentional: PyInstaller follows bot.py's complete
+    # dependency graph and embeds storage.py plus every transitive module.
+    # Import only after environment and writable data paths are configured.
+    import bot as bot_runtime
     entrypoint = getattr(bot_runtime, "main", None)
     if not callable(entrypoint):
         raise RuntimeError(
-            f"Загружен неверный модуль ядра ({getattr(bot_runtime, '__file__', 'путь неизвестен')}): "
-            "функция main() отсутствует."
+            f"Встроенное ядро не содержит main(): {getattr(bot_runtime, '__file__', 'путь неизвестен')}"
         )
     entrypoint()
 
@@ -224,12 +213,9 @@ class App(tk.Tk):
             if not any(isinstance(h,RotatingFileHandler) and getattr(h,"baseFilename","")==str(LOG) for h in root.handlers):
                 fh=RotatingFileHandler(str(LOG),maxBytes=2*1024*1024,backupCount=2,encoding="utf-8")
                 fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")); root.addHandler(fh)
-            bot_file=BASE/"bot.py"
-            if not bot_file.is_file(): raise FileNotFoundError(f"Не найдено ядро: {bot_file}")
-            sys.path.insert(0,str(BASE))
-            spec=importlib.util.spec_from_file_location("_skaz_desktop_chat_bot",bot_file)
-            if spec is None or spec.loader is None: raise ImportError("Не удалось загрузить bot.py")
-            self.chat_bot=importlib.util.module_from_spec(spec); sys.modules[spec.name]=self.chat_bot; spec.loader.exec_module(self.chat_bot)
+            # Same statically discoverable module graph as Telegram runtime.
+            import bot as runtime_bot
+            self.chat_bot=runtime_bot
             from storage import init_db
             init_db()
         except Exception as e:
