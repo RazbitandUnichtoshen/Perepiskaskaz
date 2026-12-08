@@ -196,9 +196,10 @@ def conversation_archive_path(chat_id):
 _conversation_upload_locks = {}
 
 async def upload_chat_conversation(token, chat_id, records, repository=REPOSITORY):
-    """Automatically refresh the opted-in chat transcript in the private repository."""
+    """Refresh the authorized chat transcript in the private repository."""
     if not token or not str(chat_id).lstrip("-").isdigit():
         return False
+    chat_number = int(chat_id)
     snapshot = build_conversation_snapshot(records)
     if not snapshot:
         return False
