@@ -647,3 +647,10 @@
 - Validate #1224 failed one new subprocess test because its child process resolved `SKAZ_DATA_DIR/group_chronicle.db` while the parent fixture inspected a different filename. The fixture was corrected to point both processes at the exact same app-data database path.
 - Validate #1228 exercised the corrected subprocess tests successfully, but the overall suite had one unrelated failure in the newly added owner-panel late-event test: it assumed the target event would be the first calendar row. The assertion now locates the event by its stable `action_id` before checking `expired`.
 - This test-only correction is awaiting the next normal push CI. No Actions rerun or manual dispatch was used.
+
+
+## SQLite connection lifecycle — 2026-12-08
+- Found that Python's built-in `sqlite3.Connection` context manager commits or rolls back but does not close the connection. Since `storage.py` consistently uses `with connect() as c`, handles could remain open until garbage collection, increasing the risk of lingering file locks and resource use during repeated memory operations.
+- Added a small connection subclass that preserves SQLite commit/rollback behavior and closes the handle in a `finally` block when the context exits. Direct callers of `connect()` still receive a normal connection-like object and may manage its lifetime explicitly.
+- Added a regression test that forces an exception inside a transaction, verifies the handle is closed, and verifies the uncommitted DDL/data did not persist.
+- This is a source-level fix with a CI regression test; Android runtime and device-specific lock behavior remain unverified.
