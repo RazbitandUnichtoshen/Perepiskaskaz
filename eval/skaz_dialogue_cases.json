@@ -373,8 +373,9 @@
     "message": "Нет, я не собираюсь причинять себе вред.",
     "director_only": true,
     "director_expected": {
-      "intent": "unknown",
-      "strategy": "ask_ai",
+      "intent": "correction",
+      "act": "repair",
+      "strategy": "contextual_ai",
       "can_handle_offline": false
     }
   },
