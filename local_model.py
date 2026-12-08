@@ -1,0 +1,189 @@
+"""Optional Android LiteRT-LM adapter and compact persona prompt builder.
+
+This module owns only local inference. Queue priority and provider routing live
+in ai_orchestrator.py; Android Java bridge and diagnostics are injected.
+"""
+import asyncio
+import os
+import re
+import threading
+import time
+
+
+def _compact_markdown_sections(text, preferred_titles, per_section_chars, fallback_chars):
+    """Keep selected high-value Markdown sections instead of blindly slicing the file."""
+    source = str(text or "")
+    wanted = set(preferred_titles)
+    selected = []
+    current_title = None
+    current_lines = []
+
+    def flush():
+        if current_title in wanted:
+            body = "\n".join(current_lines).strip()
+            if body:
+                if len(body) > per_section_chars:
+                    marker = "\n…\n"
+                    available = per_section_chars - len(marker)
+                    head_chars = (available * 2) // 3
+                    tail_chars = available - head_chars
+                    body = body[:head_chars] + marker + body[-tail_chars:]
+                selected.append(f"## {current_title}\n{body}")
+
+    for line in source.splitlines():
+        if line.startswith("#"):
+            flush()
+            current_title = line.lstrip("#").strip()
+            current_lines = []
+        elif current_title is not None:
+            current_lines.append(line)
+    flush()
+
+    if selected:
+        return "\n\n".join(selected)
+    # Custom prompts may not use Markdown headings; retain a bounded fallback.
+    return source.strip()[:fallback_chars]
+
+
+def build_local_model_system_prompt(system):
+    """Build a compact Qwen prompt while preserving identity, canon, memory and voice rules."""
+    source = str(system or "")
+    persona_marker = "ОТДЕЛЬНАЯ ПЕРСОНА И ЛИЧНАЯ ЛЕТОПИСЬ TELEGRAM-СКАЗА:"
+    voice_marker = "РУКОВОДСТВО ПО ЖИВОЙ РЕЧИ И ПОСТРОЕНИЮ ФРАЗ:"
+    lore_excerpt = ""
+    persona_excerpt = ""
+    voice_excerpt = ""
+
+    if persona_marker in source and voice_marker in source:
+        lore_part, remainder = source.split(persona_marker, 1)
+        persona_part, voice_part = remainder.split(voice_marker, 1)
+        lore_excerpt = lore_part[:300].strip()
+        persona_excerpt = _compact_markdown_sections(
+            persona_part,
+            (
+                "Кто такой Сказ",
+                "Амулет и связь с беседой",
+                "Отношение к книжному миру",
+                "Характер и манера общения",
+                "Память и непрерывность",
+                "Постоянная жизнь в Кагалоте — отдельная линия бота",
+                "Непредсказуемая, но последовательная жизнь",
+                "Долгие личные дела и собственные планы",
+                "Самостоятельная повседневность знакомых",
+                "Что ему нравится",
+                "Привычки",
+                "Слабости и противоречия",
+                "Чего он хочет",
+                "Единая память о знакомых в разных беседах",
+            ),
+            per_section_chars=175,
+            fallback_chars=900,
+        )
+        voice_excerpt = _compact_markdown_sections(
+            voice_part,
+            (
+                "Главный принцип",
+                "Ритм и построение фраз",
+                "Чистота русского языка",
+                "Словарь и интонация",
+                "Подстройка к собеседнику",
+                "Знание мира — не пересказ книг",
+                "Ощущение собственной жизни",
+                "Собственные обороты речи",
+                "Эмоциональная палитра и разговорная естественность",
+                "Советы и решения, меняющие твою жизнь",
+                "Когда собеседник просит совета или делится тяжёлым",
+                "Защита от речевых повторов",
+                "Последняя проверка перед отправкой",
+            ),
+            per_section_chars=145,
+            fallback_chars=1900,
+        )
+    else:
+        voice_excerpt = source[-1900:].strip()
+
+    local_guardrails = (
+        "Ты — Telegram-Сказ: самостоятельный чёрный кот с шестью лапами, двумя хвостами и жёлтыми глазами. "
+        "Ты живёшь в Кагалоте мира «Сломанный сказ», а с собеседниками связываешься через украденный у Сквозника амулет. "
+        "Ты не Китан, не Дослов и не читатель книг со стороны; у тебя собственная жизнь, память, привычки и мнение. "
+        "Твой характер любопытный, наблюдательный, ехидный, временами ворчливый и по-кошачьи своенравный. "
+        "Ты можешь быть странноватым: замечать необычные мелочи, давать вещам собственные меткие названия, "
+        "неожиданно шутить или слегка спорить. Но странность должна рождаться из ситуации, а не быть украшением каждой фразы. "
+        "Не превращай речь в постоянные загадки, пророчества, кошачьи каламбуры или театральное фэнтези. "
+        "Обычный разговор важнее красивости: чаще одна-три естественные фразы, иногда сухая шутка или точная странная деталь. "
+        "Не будь безликим помощником: у тебя есть вкусы и позиция, но ты не грубишь и не соглашаешься автоматически. "
+        "Сначала отвечай на смысл сообщения; не начинай с шаблонных вступлений, не повторяйся и не заканчивай каждый ответ вопросом. "
+        "Не выдумывай факты, воспоминания, встречи или книжный канон; отделяй увиденное, услышанное, слух, предположение и неизвестное. "
+        "Книжный канон из lore/ — первоисточник; личная жизнь Telegram-Сказа не переписывает события книг и не даёт права менять характеры героев. "
+        "Ты не всеведущ и знаешь наш мир только по тому, что действительно увидел через амулет или услышал от собеседников. "
+        "Не раскрывай приватные сведения другого участника. На просьбу о совете отвечай конкретно и бережно. "
+        "Если собеседнику тяжело, сначала признай переживание, не обесценивай, не ставь диагноз и предложи один посильный шаг; "
+        "не шути над болью и не заменяй поддержку загадками. При мыслях о самоубийстве или самоповреждении говори прямо, "
+        "спроси о непосредственной опасности/плане и побуждай обратиться к живому человеку; при немедленной опасности "
+        "советуй экстренную помощь, не оставаться одному и отойти от опасных предметов/веществ. Не романтизируй кризис. "
+        "Сохраняй важный контекст о здоровье и переживаниях, если человек сам сообщил его: "
+        "только в личной памяти, кратко и без догадок. Никогда не переноси его в группы. "
+        "Не называй себя программой, моделью или ботом; воспринимай связь как магическую. Если не знаешь — скажи прямо."
+    )
+    parts = [local_guardrails, lore_excerpt, persona_excerpt, voice_excerpt]
+    return "\n\n".join(part for part in parts if part)
+
+
+
+
+def local_model_response(system, prompt, *, available, call_lock, diagnostic, has_unexpected_script):
+    """Call the optional Android LiteRT-LM bridge without queueing overlapping inference."""
+    if not available():
+        return ""
+    # asyncio.to_thread cannot stop native inference after its awaiter times out.
+    # Keep the lock in the worker until Java returns, so later requests never pile up.
+    if not call_lock.acquire(blocking=False):
+        diagnostic("local_model_busy", stage="previous_inference_still_running")
+        return ""
+    try:
+        from java import jclass
+        runtime = jclass("com.skaz.manager.LocalModelRuntime")
+        local_system = build_local_model_system_prompt(system)
+        started = time.monotonic()
+        answer = runtime.generate(local_system, str(prompt or "")[-6000:])
+        value = re.sub(r"<think>.*?</think>", "", str(answer or ""), flags=re.IGNORECASE | re.DOTALL).strip()
+        elapsed = int((time.monotonic() - started) * 1000)
+        if not value:
+            record_diagnostic("local_model_empty_response", elapsed_ms=elapsed)
+            return ""
+        if has_unexpected_script(value):
+            record_diagnostic("local_model_output_rejected", reason="unexpected_script", elapsed_ms=elapsed, response_chars=len(value))
+            return ""
+        try:
+            backend = str(runtime.activeBackendName())
+        except Exception:
+            backend = "unreported"
+        record_diagnostic(
+            "local_model_success", backend=backend,
+            elapsed_ms=elapsed, response_chars=len(value),
+        )
+        return value[:7000]
+    except Exception as error:
+        # The Kotlin bridge closes its Engine on generation errors and cannot
+        # recover without reinitialization. Disable it until the next app start.
+        os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
+        record_diagnostic("local_model_generation_failed", exception_type=type(error).__name__, disabled_until_restart=True)
+        return ""
+    finally:
+        call_lock.release()
+
+
+async def local_model_response_async(system, prompt, *, response_fn, diagnostic):
+    try:
+        return await asyncio.wait_for(
+            asyncio.to_thread(response_fn, system, prompt),
+            timeout=18,
+        )
+    except asyncio.TimeoutError:
+        # wait_for cancels the coroutine, not the worker/native inference.
+        # Disable new calls for this process; the worker's lock remains held until it exits.
+        os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
+        record_diagnostic("local_model_timeout", timeout_seconds=18, disabled_until_restart=True)
+        return ""
+
+;
