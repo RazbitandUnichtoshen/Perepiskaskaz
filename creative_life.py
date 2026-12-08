@@ -115,7 +115,7 @@ def _matches(query, scene, allow_generic=False):
     return any(keyword and keyword in folded for keyword in scene.get("trigger_keywords", []))
 
 
-def build_creative_life_context(query, day_index=None, docs=None):
+def build_creative_life_context(query, day_index=None, docs=None, allow_new=False):
     """Offer one relevant next scene without claiming that it has happened."""
     stories = load_creative_life_stories(docs)
     states = {item["story_id"]: item for item in get_skaz_creative_story_states()}
@@ -134,7 +134,7 @@ def build_creative_life_context(query, day_index=None, docs=None):
         if wanted and not ordered:
             continue
         for scene in ordered:
-            if _matches(query, scene, allow_generic=bool(wanted)):
+            if _matches(query, scene, allow_generic=bool(wanted) or bool(allow_new)):
                 candidates.append((story, scene, bool(wanted)))
                 break
     if not candidates:
