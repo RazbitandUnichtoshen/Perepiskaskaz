@@ -332,3 +332,10 @@
 - Added a small connection subclass that preserves SQLite commit/rollback behavior and closes the handle in a `finally` block when the context exits. Direct callers of `connect()` still receive a normal connection-like object and may manage its lifetime explicitly.
 - Added a regression test that forces an exception inside a transaction, verifies the handle is closed, and verifies the uncommitted DDL/data did not persist.
 - This is a source-level fix with a CI regression test; Android runtime and device-specific lock behavior remain unverified.
+
+
+## SQLite lifecycle and migration checkpoint — 2026-12-08
+- Fixed the rollback regression test to explicitly begin a transaction before DDL; SQLite otherwise auto-commits schema creation before the later insert transaction.
+- Added successful commit/close/reopen coverage and additive legacy migration fixtures for memory consent, NPC relationship/event, diary and artifact consultation columns.
+- Validate #1244 (run `48070136043`) — success: **316 passed, 3 subtests passed**; Python compileall passed. No APK, device DB, or Telegram host was touched.
+- Latest code commits: `29fc0baf` (connection lifecycle tests) and `a773dc78` (legacy world migration tests). Continue with replay/eval coverage and user-controlled Android restart validation; do not build APK or restart live services without explicit permission.
