@@ -295,3 +295,51 @@ class EmotionalSupportSafetyTests(unittest.TestCase):
         from core_engine import analyze_message
         decision = analyze_message("Я не хочу умирать, мне просто страшно.")
         self.assertEqual(decision["intent"], "emotional_support")
+
+
+class TranscriptRegressionTests(unittest.TestCase):
+    def test_depressive_thoughts_are_handled_offline_with_direct_safety_check(self):
+        from core_engine import analyze_message
+        decision = analyze_message("Вчера были очень депрессивные мысли.")
+        self.assertEqual(decision["intent"], "emotional_support")
+        self.assertTrue(decision["can_handle_offline"])
+        answer = respond("Вчера были очень депрессивные мысли.")
+        self.assertIn("не жить", answer)
+        self.assertIn("причинить себе вред", answer)
+
+    def test_alcohol_followup_after_depressive_thoughts_stays_on_topic(self):
+        from core_engine import analyze_message
+        context = "Собеседник: Вчера были очень депрессивные мысли.\\nСказ: Я слушаю."
+        decision = analyze_message("Я напился.", context=context)
+        self.assertEqual(decision["intent"], "emotional_support")
+        self.assertTrue(decision["can_handle_offline"])
+        self.assertEqual(decision["reason"], "ongoing_distress_safety_check")
+        answer = respond("Я напился.", context=context)
+        self.assertIn("не оставайся один", answer)
+        self.assertIn("конкретный план", answer)
+
+    def test_escape_to_fantasy_after_distress_does_not_trigger_lore_dump(self):
+        context = (
+            "Собеседник: Вчера были очень депрессивные мысли.\\n"
+            "Собеседник: Я напился.\\n"
+            "Сказ: Что именно тревожит?"
+        )
+        decision = analyze_message("Мне не нравится моя жизнь, хотел бы в Кагалот.", context=context)
+        self.assertEqual(decision["intent"], "emotional_support")
+        self.assertTrue(decision["can_handle_offline"])
+        answer = respond("Мне не нравится моя жизнь, хотел бы в Кагалот.", context=context)
+        self.assertIn("причинить себе вред", answer)
+        self.assertNotIn("амулет", answer.lower())
+
+    def test_followup_advice_after_distress_does_not_ask_for_context_again(self):
+        context = (
+            "Собеседник: Вчера были очень депрессивные мысли.\\n"
+            "Собеседник: Я напился.\\n"
+            "Собеседник: Мне не нравится моя жизнь, хотел бы в Кагалот."
+        )
+        decision = analyze_message("Что мне делать?", context=context)
+        self.assertEqual(decision["intent"], "emotional_support")
+        self.assertTrue(decision["can_handle_offline"])
+        answer = respond("Что мне делать?", context=context)
+        self.assertIn("не оставайся один", answer)
+        self.assertNotIn("не хватает самой ситуации", answer.lower())
