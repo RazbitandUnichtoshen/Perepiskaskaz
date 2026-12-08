@@ -130,7 +130,9 @@ def build_creative_life_context(query, day_index=None, docs=None, allow_new=Fals
             continue
         scenes = story["scenes"]
         wanted = state.get("next_scene_id") if state.get("status") == "active" else None
-        ordered = [scene for scene in scenes if not wanted or scene["scene_id"] == wanted]
+        # An unstarted story may only enter at its opening scene; never jump to a later chapter by keyword.
+        ordered = ([scene for scene in scenes if scene["scene_id"] == wanted]
+                   if wanted else scenes[:1])
         if wanted and not ordered:
             continue
         for scene in ordered:
