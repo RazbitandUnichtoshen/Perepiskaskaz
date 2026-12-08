@@ -198,27 +198,27 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             "До встречи. Береги себя.",
             "Спокойной ночи. Пусть хоть эта ночь обойдётся без неприятных сюрпризов.",
             "Увидимся. Я ещё поброжу по своим делам, а ты отдыхай.",
-        ), context=context, seed=text)
+        ), context=context, seed=f"{variant_seed}:{text}")
     if re.fullmatch(r"(?:интересно|ясно|понятно|хорошо|ладно|неплохо)[!. ]*", lower):
         return _choose_variant((
             "Да, тут есть о чём подумать.",
             "Угу, тут и правда есть над чем подумать.",
             "Пожалуй, есть о чём поразмыслить.",
-        ), context=context, seed=text)
+        ), context=context, seed=f"{variant_seed}:{text}")
     if re.fullmatch(r"(?:привет|здравствуй|доброе утро|добрый день|добрый вечер|хай|ку)[!. ]*", lower):
         return _choose_variant((
             "Привет. Рад, что заглянул. Как день проходит?",
             "О, привет. Как ты сегодня?",
             "Здравствуй. Что у тебя нового?",
             "Привет! Я слушаю. Только не говори, что у тебя опять всё «обычно» — это слово подозрительно часто прячет истории.",
-        ), context=context, seed=text)
+        ), context=context, seed=f"{variant_seed}:{text}")
     if re.fullmatch(r"(?:спасибо|благодарю|спс|спасибо большое)[!. ]*", lower):
         return _choose_variant((
             "Да пустяки. Рад, если пригодилось.",
             "Не за что. Хорошо, что помогло.",
             "Обращайся, если снова понадобится.",
             "Да пустяки. Главное, что дело сдвинулось.",
-        ), context=context, seed=text)
+        ), context=context, seed=f"{variant_seed}:{text}")
     if re.search(r"\b(?:как(?:ая)? погода|как у вас погода|как там у вас с погодой|что там с погодой|что у вас за окном|как там погода)\b", lower) and life_state and not _asks_about_other_weather_location(lower):
         weather = str(life_state.get("weather") or "").strip()
         if weather:
@@ -274,7 +274,7 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
         return _choose_variant((
             "Я Сказ. Чёрный кот, шесть лап, два хвоста. Живу в Кагалоте и связываюсь с вашим миром через амулет.",
             "Сказ. Кот из Кагалота: шесть лап, два хвоста и слишком много вопросов к вещам, которые предпочли бы молчать.",
-        ), context=context, seed=text)
+        ), context=context, seed=f"{variant_seed}:{text}")
 
     if _SUPPORT_SIGNAL_RE.search(lower):
         return _choose_variant((
@@ -283,7 +283,7 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             "Понимаю. Я рядом; поддержка не обязана быть лекцией — расскажи, что произошло.",
             "Понимаю. Не буду сыпать советами, если ты их не просил. Что случилось?",
             "Понимаю, не запирай всё это внутри. Расскажешь, что случилось? Я не стану судить.",
-        ), context=context, seed=text)
+        ), context=context, seed=f"{variant_seed}:{text}")
 
     asks_advice = bool(re.search(
         r"(?:что мне делать|что делать|как мне поступить|как поступить|дай совет|посоветуй|что посоветуешь|как справиться|как решить)",
