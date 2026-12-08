@@ -9,7 +9,7 @@ _DEFAULT_PROVIDER_BREAKER = ProviderCircuitBreaker()
 async def ask_ai(system, prompt, *, temperature=0.7, images=None, background=False,
                  openrouter_enabled=True, diagnostic, request_lock, local_response_async,
                  ask_cloud_locked, quota_is_blocked, daily_quota_notice_sent,
-                 background_deferred_error, provider_breaker=None):
+                 background_deferred_error, provider_breaker=None, quota_error_types=()):
     """Prioritize user replies, defer background work, and use local text fallback."""
     breaker = provider_breaker or _DEFAULT_PROVIDER_BREAKER
     if not openrouter_enabled:
@@ -64,7 +64,7 @@ async def ask_ai(system, prompt, *, temperature=0.7, images=None, background=Fal
             breaker.record_success()
             return answer
         except Exception as error:
-            if type(error).__name__ not in {"DailyQuotaError", "BackgroundDeferredError"}:
+            if not isinstance(error, quota_error_types):
                 breaker.record_failure()
                 diagnostic("openrouter_circuit_failure", stage="provider_failure", failure_count=breaker.failure_count)
             if not background and not images:
