@@ -103,6 +103,7 @@ async def upload_diagnostics(token, repository=REPOSITORY):
             DATA_DIR / "diagnostics.jsonl.2",
             DATA_DIR / "diagnostics.jsonl.1",
             DIAGNOSTICS_FILE,
+            DATA_DIR / "owner_panel" / "android-diagnostics.jsonl.1",
             DATA_DIR / "owner_panel" / "android-diagnostics.jsonl",
         ]
         entries = []
