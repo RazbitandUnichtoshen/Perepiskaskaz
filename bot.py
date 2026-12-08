@@ -1202,7 +1202,7 @@ async def respond(update,context):
     )
     canon=relevant_lore(content+" "+context_text)
     creative_materials=relevant_creative(content+" "+context_text)
-    creative_life_context, offered_creative_story_ids = build_creative_life_context(
+    creative_life_context, offered_creative_scene_ids = build_creative_life_context(
         content, int(world_snapshot_now["day_index"])
     )
     pending_creative_life_event = None
@@ -1305,7 +1305,7 @@ async def respond(update,context):
             )
             answer=await ask_ai(system_prompt,prompt,images=image_bytes or None)
             answer, pending_creative_life_event = extract_creative_life_event(
-                answer, offered_creative_story_ids
+                answer, offered_creative_scene_ids
             )
             artifact_decision_made = bool(artifact_consultation and artifact_consultation.get("status") == "advice_received")
         if not preferred_name and re.search(r"(?iu)как (?:тебя зовут|мне к тебе обращаться|мне тебя называть)", answer):
