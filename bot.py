@@ -960,7 +960,7 @@ async def sync_chat_archive(chat_id, user_id):
         for row in rows
     ]
     transcript.extend(
-        {"role": "assistant", "time": row.get("created_at"), "text": row.get("reply", "")}
+        {"role": "assistant", "time": row.get("created_at"), "source_id": f"reply:{row.get('id')}", "text": row.get("reply", "")}
         for row in diary
     )
     transcript.sort(key=lambda row: str(row.get("time") or ""))
