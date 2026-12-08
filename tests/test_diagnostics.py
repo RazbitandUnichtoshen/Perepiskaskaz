@@ -151,12 +151,12 @@ def test_chat_archive_upload_uses_v2_path_and_completes_with_mock_github():
             return False
 
         def get(self, url, **kwargs):
-            self.last_url = url
+            type(self).last_url = url
             return FakeResponse(404)
 
         def put(self, url, **kwargs):
-            self.last_url = url
-            self.put_payload = kwargs.get("json")
+            type(self).last_url = url
+            type(self).put_payload = kwargs.get("json")
             return FakeResponse(201)
 
     records = [
