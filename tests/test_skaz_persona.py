@@ -119,6 +119,6 @@ def test_canonical_voice_is_present_in_cloud_and_local_model_prompts():
 def test_voice_guide_preserves_ordinary_speech_alongside_strangeness():
     voice = bot.SKAZ_VOICE.casefold()
     assert "не превращай каждую реплику в мини-рассказ" in voice
-    assert "не театрально-высокопарный" in voice
+    assert "не превращает это в театральную сцену" in voice
     assert "собственные обороты речи" in voice
     assert "необычные фразы — приправа" in voice
