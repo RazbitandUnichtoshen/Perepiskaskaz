@@ -27,7 +27,7 @@ def parse_continuity(value, valid_evidence_ids):
         for item in items[:30]:
             if not isinstance(item, dict):
                 continue
-            text = re.sub(r"\\s+", " ", str(item.get("text", ""))).strip()[:500]
+            text = re.sub(r"\s+", " ", str(item.get("text", ""))).strip()[:500]
             if not text:
                 continue
             evidence = item.get("evidence_ids", [])
@@ -61,7 +61,7 @@ def merge_continuity(previous, incoming, per_category_limit=80):
             for item in source:
                 if not isinstance(item, dict):
                     continue
-                text = re.sub(r"\\s+", " ", str(item.get("text", ""))).strip()[:500]
+                text = re.sub(r"\s+", " ", str(item.get("text", ""))).strip()[:500]
                 if not text:
                     continue
                 key = text.casefold()
@@ -116,4 +116,4 @@ def relevant_continuity(memory, query, limit=8):
 
 def format_continuity(memory, query, limit=8):
     lines = relevant_continuity(memory, query, limit)
-    return "\\n".join(lines) if lines else "Подходящих незавершённых тем или устойчивых предпочтений пока нет."
+    return "\n".join(lines) if lines else "Подходящих незавершённых тем или устойчивых предпочтений пока нет."
