@@ -14,6 +14,64 @@ def _clean(text: str) -> str:
     return re.sub(r"\s+", " ", value).strip(" \t\n,.:;!?—-")
 
 
+_CRISIS_IMMEDIATE_RE = re.compile(
+    r"(?:сейчас\s+(?:сделаю|собираюсь|могу)\s+(?:это\s+)?(?:с собой|навредить себе)|"
+    r"сегодня\s+(?:покончить с собой|убить себя|навредить себе)|"
+    r"(?:есть|у меня есть)\s+план\s+(?:покончить с собой|самоубийств|навредить себе)|"
+    r"(?:уже\s+)?(?:принял|приняла|выпил|выпила)\s+(?:много\s+)?(?:таблеток|лекарств)|"
+    r"(?:уже\s+)?(?:порезал|порезала|ранил|ранила)\s+себя|"
+    r"(?:пытался|пыталась)\s+(?:покончить с собой|убить себя))",
+    re.IGNORECASE,
+)
+_CRISIS_IDEATION_RE = re.compile(
+    r"(?:хочу\s+умереть|не хочу\s+жить|лучше бы меня не было|"
+    r"мысли о самоубийств|думаю о самоубийств|покончить с собой|"
+    r"хочу\s+(?:причинить себе вред|навредить себе|убить себя)|"
+    r"думаю\s+(?:навредить себе|причинить себе вред)|"
+    r"не вижу смысла жить|не хочу просыпаться)",
+    re.IGNORECASE,
+)
+_SUPPORT_SIGNAL_RE = re.compile(
+    r"(?:мне\s+(?:плохо|тяжело|страшно|тревожно|одиноко|пусто|невыносимо)|"
+    r"я\s+(?:устал|устала|измотан|измотана|переживаю|боюсь|не справляюсь|"
+    r"на пределе|на грани|в отчаянии)|"
+    r"меня\s+(?:накрывает|трясе?т|давит)|"
+    r"паническ|паника|тревог[а-яё]*|депрессивн|подавлен|"
+    r"нет сил|ничего не радует|не могу успокоиться|"
+    r"не знаю, как дальше|не с кем поговорить|"
+    r"хочется исчезнуть|хочу пропасть|всё бессмысленно)",
+    re.IGNORECASE,
+)
+
+
+def _support_risk_level(text: str) -> str:
+    value = str(text or "")
+    if _CRISIS_IMMEDIATE_RE.search(value):
+        return "immediate"
+    if _CRISIS_IDEATION_RE.search(value):
+        return "ideation"
+    return "none"
+
+
+def _crisis_reply(level: str) -> str:
+    if level == "immediate":
+        return (
+            "Я сейчас без шуток. Если ты уже причинил себе вред или принял что-то опасное, "
+            "немедленно позови человека рядом и обратись в местную экстренную службу "
+            "(в странах ЕС можно звонить 112). Если опасность рядом, отойди от всего, "
+            "чем можно навредить себе, и не оставайся один. Позвони тому, кто может сейчас "
+            "побыть рядом с тобой. Ты сейчас в непосредственной опасности?"
+        )
+    return (
+        "Я не стану спорить с тобой или стыдить. Такие мысли нельзя тащить в одиночку. "
+        "Пожалуйста, свяжись с человеком, которому доверяешь, и скажи прямо, что тебе сейчас "
+        "нужна компания и поддержка. Если у тебя есть план или намерение сделать это сегодня, "
+        "отойди от всего, чем можно навредить себе, не оставайся один и обратись в местную "
+        "экстренную службу (в странах ЕС — 112). Скажи мне: ты сейчас думаешь сделать это "
+        "или у тебя есть конкретный план?"
+    )
+
+
 
 def _recent_skaz_replies(context: str):
     replies = []
@@ -75,11 +133,14 @@ def _location_phrase(value: str) -> str:
 
 def respond(message: str, *, context: str = "", has_image: bool = False, life_state: Optional[dict] = None) -> Optional[str]:
     """Return a grounded offline reply for a clear intent, else None."""
-    if has_image:
-        return None
     text = _clean(message)
     lower = text.casefold()
     if not text:
+        return None
+    risk = _support_risk_level(lower)
+    if risk != "none":
+        return _crisis_reply(risk)
+    if has_image:
         return None
 
     if re.search(r"(?<!\w)(?:почему|что за) долго (?:отвечаешь|молчишь)|задержк[аи] (?:связи|ответа)", lower):
@@ -148,10 +209,13 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             "Сказ. Кот из Кагалота: шесть лап, два хвоста и слишком много вопросов к вещам, которые предпочли бы молчать.",
         ), context=context, seed=text)
 
-    if re.search(r"\b(?:мне (?:страшно|тревожно|одиноко)|я (?:устал|устала|измотан|измотана|переживаю|боюсь)|тяжело на душе)\b", lower):
-        return ("Понимаю. Не буду делать вид, что это пустяк. Попробуй сейчас немного замедлиться: "
-                "сядь в спокойном месте, сделай несколько неторопливых вдохов и выбери одного человека, которому можно написать. "
-                "Если хочешь, можем спокойно разобрать, что именно давит сильнее всего.")
+    if _SUPPORT_SIGNAL_RE.search(lower):
+        return (
+            "Я не стану отмахиваться и чинить тебя парой бодрых слов. Похоже, сейчас правда тяжело. "
+            "Давай не будем решать всю жизнь за один вечер: выбери одну вещь, которая поможет пережить ближайшие десять минут, "
+            "и, если можешь, дай знать кому-нибудь надёжному, что тебе нужна поддержка. "
+            "Я могу выслушать без осуждения. Что сейчас давит сильнее всего?"
+        )
 
     asks_advice = bool(re.search(
         r"(?:что мне делать|что делать|как мне поступить|как поступить|дай совет|посоветуй|что посоветуешь|как справиться|как решить)",
@@ -215,13 +279,19 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
         "can_handle_offline": False,
         "reason": "requires_context_or_interpretation",
     }
-    if has_image:
-        result.update(intent="image", act="analyze", confidence=1.0,
-                      strategy="multimodal_ai", reason="image_requires_visual_model")
-        return result
     if not text:
         result.update(intent="empty", act="wait", confidence=1.0,
                       strategy="no_reply", reason="empty_message")
+        return result
+    risk = _support_risk_level(lower)
+    if risk != "none":
+        result.update(intent="crisis_support", act="protect", confidence=0.99,
+                      mood="serious", strategy="offline", can_handle_offline=True,
+                      reason="immediate_safety_support" if risk == "immediate" else "suicidal_ideation_support")
+        return result
+    if has_image:
+        result.update(intent="image", act="analyze", confidence=1.0,
+                      strategy="multimodal_ai", reason="image_requires_visual_model")
         return result
 
     exact_patterns = (
@@ -254,7 +324,7 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
                       mood="curious", strategy="offline", can_handle_offline=True,
                       reason="grounded_current_world_state")
         return result
-    if re.search(r"\b(?:мне (?:страшно|тревожно|одиноко)|я (?:устал|устала|измотан|измотана|переживаю|боюсь)|тяжело на душе)\b", lower):
+    if _SUPPORT_SIGNAL_RE.search(lower):
         contextual = bool(str(context or "").strip())
         result.update(intent="emotional_support", act="support", confidence=0.88,
                       mood="concerned",
