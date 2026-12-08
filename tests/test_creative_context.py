@@ -41,3 +41,21 @@ def test_creative_retrieval_never_mutates_input_docs():
     before = list(docs)
     creative_context.relevant_creative("письмо без адреса", docs)
     assert docs == before
+
+
+def test_repository_workshop_loads_and_retrieves_neighbor_in_the_rain():
+    assert len(creative_context.CREATIVE_DOCS) >= 10
+    result = creative_context.relevant_creative(
+        "Левен сосед дождь знакомство постепенно", creative_context.CREATIVE_DOCS
+    )
+    assert "ADVENTURE_06_NEIGHBOR_IN_THE_RAIN.md" in result
+    assert "НЕУТВЕРЖДЁННЫЕ" in result
+
+
+def test_repository_workshop_retrieves_day_without_stories_as_draft():
+    result = creative_context.relevant_creative(
+        "Сказ не хочет рассказывать истории устал и хочет отдохнуть",
+        creative_context.CREATIVE_DOCS,
+    )
+    assert "ADVENTURE_05_A_DAY_WITHOUT_STORIES.md" in result
+    assert "не события, уже пережитые Сказом" in result
