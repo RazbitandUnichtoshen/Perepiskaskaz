@@ -219,7 +219,7 @@ def relevant_continuity(memory, query, limit=8):
                 status = item.get("status")
                 if not isinstance(status, str) or status not in CATEGORIES[category]:
                     continue
-                if category == "open_threads" and status != "open":
+                if category == "open_threads" and status not in {"open", "tentative"}:
                     continue
                 if category == "commitments" and status not in {"open", "tentative"}:
                     continue
