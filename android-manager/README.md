@@ -97,8 +97,8 @@ Android runtime startup now records a read-only SQLite health snapshot after sch
 
 
 ### Панель владельца — календарь и планировщик
-- Validate #1206 (run 48067916523): success, 310 passed, 3 subtests.
-- Android Kotlin compile check #24 (run 48067916494): success; Kotlin/Java sources compile, APK packaging intentionally not run.
+- Validate #1229 (run 48069021013): success, 313 passed, 3 subtests.
+- Android Kotlin compile check #27 (run 48068394038): success; Kotlin/Java sources compile, APK packaging intentionally not run.
 - Date/time picker sends the device-local offset; event and scheduled-delivery timestamps are shown in the device timezone while backend stores UTC.
 - Persistent events enter the daily world ledger when their world day arrives, with no automatic claim that a real meeting occurred. Scheduled deliveries are cancelled if the recipient becomes unavailable or the event time has passed.
 - APK and physical-device/Telegram delivery checks remain outstanding.
