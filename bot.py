@@ -1984,7 +1984,7 @@ async def diagnostics_upload_loop(app):
                 log.info("Private GitHub diagnostics sync completed")
         except Exception:
             log.exception("Unexpected diagnostics sync failure")
-        await asyncio.sleep(900)
+        await asyncio.sleep(300)
 
 
 async def start_background_loops(app):
