@@ -185,6 +185,14 @@ def build_conversation_snapshot(records, max_records=100000):
     return "\n".join(lines) + ("\n" if lines else "")
 
 
+def conversation_archive_path(chat_id):
+    """Return a versioned per-chat path with no raw Telegram ID in the filename."""
+    number = int(chat_id)
+    kind = "private" if number > 0 else "group"
+    digest = hashlib.sha256(str(abs(number)).encode("ascii")).hexdigest()
+    return f"conversations/v2/{kind}_{digest}.jsonl.gz"
+
+
 _conversation_upload_locks = {}
 
 async def upload_chat_conversation(token, chat_id, records, repository=REPOSITORY):
@@ -199,11 +207,7 @@ async def upload_chat_conversation(token, chat_id, records, repository=REPOSITOR
     if len(encoded) > 900_000:
         record_diagnostic("conversation_upload_skipped", stage="archive_too_large")
         return False
-    chat_number = int(chat_id)
-    chat_kind = "private" if chat_number > 0 else "group"
-    archive_key = hashlib.sha256(str(abs(chat_number)).encode("ascii")).hexdigest()
-    # Versioned namespace avoids replacing the historical plaintext archive.
-    remote_path = f"conversations/v2/{chat_kind}_{archive_key}.jsonl.gz"
+    remote_path = conversation_archive_path(chat_id)  # v2 never overwrites legacy archive paths.
     headers = {
         "Authorization": "Bearer " + token,
         "Accept": "application/vnd.github+json",
