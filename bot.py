@@ -1202,7 +1202,7 @@ async def respond(update,context):
     canon=relevant_lore(content+" "+context_text)
     creative_materials=relevant_creative(content+" "+context_text)
     if creative_materials:
-        creative_sources = re.findall(r"^\\[([^\\]\\n]+)\\]", creative_materials, flags=re.MULTILINE)
+        creative_sources = re.findall(r"^\[([^\]\n]+)\]", creative_materials, flags=re.MULTILINE)
         log.info(
             "Creative workshop retrieval: chat=%s drafts=%s chars=%s",
             chat_id, len(creative_sources), len(creative_materials),
