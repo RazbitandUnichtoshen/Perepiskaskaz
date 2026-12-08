@@ -17,7 +17,7 @@ from npc_life import format_npc_context, format_acquaintances, format_npc_profil
 from canon_history import record_canon_stories_from_reply
 from diagnostics import record_diagnostic, upload_diagnostics, upload_chat_conversation
 from openrouter_policy import FreeModelQuota, is_daily_free_limit, is_free_model
-from core_engine import respond as core_respond
+from core_engine import analyze_message, respond as core_respond
 
 load_dotenv()
 TOKEN=os.getenv("TELEGRAM_BOT_TOKEN","").strip()
