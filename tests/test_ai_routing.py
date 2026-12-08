@@ -618,3 +618,47 @@ def test_local_model_prompt_keeps_real_persona_and_voice_tail_sections():
     assert "Последняя проверка перед отправкой" in compact
     assert "Советы и решения, меняющие твою жизнь" in compact
     assert len(compact) < 8000
+
+
+
+def test_openrouter_disabled_uses_local_model_without_calling_cloud(monkeypatch):
+    import bot
+
+    calls = []
+    async def local(system, prompt):
+        calls.append(("local", prompt))
+        return "Ответ локальной модели"
+    async def cloud(*args, **kwargs):
+        calls.append(("cloud", args, kwargs))
+        return "Облачный ответ"
+
+    monkeypatch.setattr(bot, "OPENROUTER_ENABLED", False)
+    monkeypatch.setattr(bot, "_local_model_response_async", local)
+    monkeypatch.setattr(bot, "_ask_ai_locked", cloud)
+    answer = asyncio.run(bot.ask_ai("system", "привет"))
+
+    assert answer == "Ответ локальной модели"
+    assert calls == [("local", "привет")]
+
+
+def test_openrouter_disabled_does_not_fallback_to_cloud_when_local_missing(monkeypatch):
+    import bot
+
+    calls = []
+    async def local(system, prompt):
+        calls.append("local")
+        return ""
+    async def cloud(*args, **kwargs):
+        calls.append("cloud")
+        return "Облачный ответ"
+
+    monkeypatch.setattr(bot, "OPENROUTER_ENABLED", False)
+    monkeypatch.setattr(bot, "_local_model_response_async", local)
+    monkeypatch.setattr(bot, "_ask_ai_locked", cloud)
+
+    try:
+        asyncio.run(bot.ask_ai("system", "привет"))
+        assert False, "local-only mode must fail clearly when Qwen is unavailable"
+    except RuntimeError as error:
+        assert "OpenRouter отключён" in str(error)
+    assert calls == ["local"]
