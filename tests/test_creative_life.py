@@ -310,15 +310,19 @@ def test_key_chain_from_creative_folder_runs_as_multi_npc_story(tmp_path, monkey
 
     scene = next(item for item in story["scenes"] if item["scene_id"] == "key_on_board")
     choice = next(item for item in scene["choices"] if item["choice_id"] == "ask_who_left_key")
+    marker = (
+        '[[SKAZ_LIFE_EVENT {"story_id":"key_that_changed_hands",'
+        '"scene_id":"key_on_board","choice_id":"ask_who_left_key"}]]'
+    )
     answer, event = creative_life.extract_creative_life_event(
-        "Я спросил, кто оставил ключ.",
+        "Я спросил, кто оставил ключ. " + marker,
         offered,
     )
     assert answer == "Я спросил, кто оставил ключ."
+    assert event["choice"]["choice_id"] == "ask_who_left_key"
     # The validated branch is committed by the same runtime function used after delivery.
     result = creative_life.record_creative_life_event(
-        {"story": story, "scene": scene, "choice": choice, "summary": choice["outcome"]},
-        50, "2026-12-09T00:00:00+00:00",
+        event, 50, "2026-12-09T00:00:00+00:00",
     )
     assert result["created"] is True
     relations = {item["npc_id"]: item for item in storage.get_skaz_npc_relationships()}
