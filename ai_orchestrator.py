@@ -57,6 +57,9 @@ async def ask_ai(system, prompt, *, temperature=0.7, images=None, background=Fal
                 diagnostic("local_model_fallback", reason="openrouter_queue_timeout")
                 return local_answer
         raise RuntimeError("Очередь связи с ИИ занята. Попробуй ещё раз через несколько секунд.") from error
+    except BaseException:
+        breaker.abandon_probe()
+        raise
 
     try:
         try:
