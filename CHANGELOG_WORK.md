@@ -641,3 +641,11 @@
 - Added subprocess crash tests: one writer commits a WAL transaction and exits via `os._exit()` without connection cleanup; a second exits with an uncommitted write. The parent process reopens the same database and checks committed-data survival, rollback of the incomplete transaction, and `integrity_check`.
 - These tests simulate abrupt process termination on the CI host. They do not prove survival of physical power loss, flash-controller failure, Android force-stop behavior, or device-specific filesystem semantics.
 - CI for this change is pending; do not describe the new tests as passed until the normal push workflow completes. No APK was built and no Android service/device was touched.
+
+
+### Финальная проверка календаря и очереди, 2026-12-08
+- Исправлено вычисление дня будущего события: чтение существующего anchor не двигает путешествие Сказа в будущее.
+- Локальное время устройства сохраняется в тексте приглашения; backend хранит UTC, UI показывает дату/время в часовом поясе телефона.
+- Просроченное приглашение больше не отправляется; запись календаря переводится в expired даже если уже успела стать due. Отключение инициативных сообщений или отмена очереди согласованно меняют статус календарной записи.
+- Исправлен тест WAL crash-recovery: дочерний процесс и родитель теперь используют один и тот же файл БД.
+- Validate #1229 (run 48069021013) — success: **313 passed, 3 subtests**. Android Kotlin compile check #27 (run 48068394038) — success; APK packaging не запускался.
