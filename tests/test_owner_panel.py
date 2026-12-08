@@ -38,6 +38,37 @@ def test_private_recipient_list_excludes_owner_groups_and_quiet_contacts(tmp_pat
     ]
 
 
+def test_owner_contact_is_created_for_panel_without_resetting_opt_out(tmp_path, monkeypatch):
+    setup_database(tmp_path, monkeypatch)
+    storage.set_private_contact_enabled(900, False, "2026-12-08T10:00:00Z")
+
+    recipients = owner_panel._ensure_owner_contact(900)
+
+    owner = next(item for item in recipients if item["chat_id"] == 900)
+    assert owner["is_owner"] is True
+    assert owner["name"] == "Деменция (вы)"
+    with storage.connect() as db:
+        row = db.execute("SELECT enabled FROM private_contacts WHERE chat_id=900").fetchone()
+    assert row["enabled"] == 0
+
+
+def test_publish_state_contains_fresh_health_and_owner(tmp_path, monkeypatch):
+    import json
+
+    setup_database(tmp_path, monkeypatch)
+    owner_panel._ensure_owner_contact(900)
+    owner_panel._publish_state(tmp_path, 900, {"status": "idle"})
+
+    state = json.loads((tmp_path / "owner_panel" / "state.json").read_text(encoding="utf-8"))
+    assert state["schema_version"] == 2
+    assert state["running"] is True
+    assert state["health"]["database"] == "ok"
+    assert state["health"]["state_file"] == "ok"
+    assert any(item["is_owner"] for item in state["recipients"])
+    assert "heartbeat_at" in state
+    assert state["inbox_depth"] == 0
+
+
 def test_owner_panel_draft_requires_pinned_owner_and_known_private_chat(tmp_path, monkeypatch):
     setup_database(tmp_path, monkeypatch)
     storage.register_private_contact(101, "2026-12-08T10:00:00Z")
