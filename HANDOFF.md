@@ -321,9 +321,7 @@
 - CI for this change is pending; do not describe the new tests as passed until the normal push workflow completes. No APK was built and no Android service/device was touched.
 
 
-### Контрольная точка панели владельца — 2026-12-08
-- Владелец Android UI: календарь событий с выбором даты/времени и места, необязательная отложенная доставка; дата/время отображаются в часовом поясе устройства.
-- Backend: persistent SQLite event calendar, world-day index без изменения текущего маршрута, события отражаются в летописи с оговоркой, что участие собеседника не подтверждено.
-- Очередь: отмена до отправки, повторная проверка private_contacts/quiet, идемпотентный claim, просроченные приглашения не отправляются и переходят в expired.
-- Проверки: Validate #1229 (48069021013) — success, 313 passed + 3 subtests; Android Kotlin compile check #27 (48068394038) — success. APK не собирался, реальный телефон и Telegram-доставка не проверялись.
-- Последние исправления тестов/кода: 3b4f7457 — календарный lifecycle; 5a765987 — тест WAL использует тот же файл БД в дочернем процессе.
+## Crash-recovery test follow-up — 2026-12-08
+- Validate #1224 failed one new subprocess test because its child process resolved `SKAZ_DATA_DIR/group_chronicle.db` while the parent fixture inspected a different filename. The fixture was corrected to point both processes at the exact same app-data database path.
+- Validate #1228 exercised the corrected subprocess tests successfully, but the overall suite had one unrelated failure in the newly added owner-panel late-event test: it assumed the target event would be the first calendar row. The assertion now locates the event by its stable `action_id` before checking `expired`.
+- This test-only correction is awaiting the next normal push CI. No Actions rerun or manual dispatch was used.

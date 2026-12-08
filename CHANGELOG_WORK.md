@@ -643,9 +643,7 @@
 - CI for this change is pending; do not describe the new tests as passed until the normal push workflow completes. No APK was built and no Android service/device was touched.
 
 
-### Финальная проверка календаря и очереди, 2026-12-08
-- Исправлено вычисление дня будущего события: чтение существующего anchor не двигает путешествие Сказа в будущее.
-- Локальное время устройства сохраняется в тексте приглашения; backend хранит UTC, UI показывает дату/время в часовом поясе телефона.
-- Просроченное приглашение больше не отправляется; запись календаря переводится в expired даже если уже успела стать due. Отключение инициативных сообщений или отмена очереди согласованно меняют статус календарной записи.
-- Исправлен тест WAL crash-recovery: дочерний процесс и родитель теперь используют один и тот же файл БД.
-- Validate #1229 (run 48069021013) — success: **313 passed, 3 subtests**. Android Kotlin compile check #27 (run 48068394038) — success; APK packaging не запускался.
+## Crash-recovery test follow-up — 2026-12-08
+- Validate #1224 failed one new subprocess test because its child process resolved `SKAZ_DATA_DIR/group_chronicle.db` while the parent fixture inspected a different filename. The fixture was corrected to point both processes at the exact same app-data database path.
+- Validate #1228 exercised the corrected subprocess tests successfully, but the overall suite had one unrelated failure in the newly added owner-panel late-event test: it assumed the target event would be the first calendar row. The assertion now locates the event by its stable `action_id` before checking `expired`.
+- This test-only correction is awaiting the next normal push CI. No Actions rerun or manual dispatch was used.

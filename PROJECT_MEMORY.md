@@ -184,7 +184,7 @@
 - Поддержать три отдельных действия: инициировать личное сообщение от Сказа, отправить человеку сюжетное событие/приглашение, передать Сказу мысль владельца для ответа человеку.
 - Доступ только по неизменяемому ID владельца; журналировать административные команды и результат отправки. Сказ не становится марионеткой: он сохраняет характер, но ясно различает поручение владельца и собственное решение.
 - 2026-12-08: первый рабочий слой реализован в исходниках main: OwnerPanelActivity.java, owner_panel.py, app-private IPC, выбор только открытых личных чатов с включённой инициативой, генерация/предпросмотр/подтверждение/отмена и SQLite-статусы с защитой от повторной отправки. Владелец проверяется на стороне Python по SUPERADMIN_TELEGRAM_ID; успешная реплика записывается в личный дневник Сказа. APK и живое Android-устройство пока не проверялись.
-- 2026-12-08: следующий слой добавил persistent owner_panel_events, календарь с датой/временем и местом, учёт дня события в world_snapshot и дневной летописи без заявления, что встреча состоялась; добавлена очередь отложенной доставки с отменой и запретом отправки просроченного приглашения. Android получил нативные date/time pickers. Validate #1229 (313 passed, 3 subtests) прошёл; Android Kotlin compile check #27 прошёл и включает системные date/time pickers, локальное отображение времени и отмену отложенных отправок. APK и живое устройство не проверялись.
+- 2026-12-08: следующий слой добавил persistent owner_panel_events, календарь с датой/временем и местом, учёт дня события в world_snapshot и дневной летописи без заявления, что встреча состоялась; добавлена очередь отложенной доставки с отменой и запретом отправки просроченного приглашения. Android получил нативные date/time pickers. Validate #1206 (310 passed, 3 subtests) прошёл; Android compile check #24 прошёл и включает последнюю правку отображения локального времени. APK и живое устройство не проверялись.
 
 ### Эффективность разработки и перенос между чатами
 - Эти файлы — единая память разработки. Перед задачей сверять HEAD, TODO, CHANGELOG и HANDOFF; выполненное отмечать с SHA и CI, незакрытое переносить вперёд.
@@ -215,3 +215,9 @@ Android runtime path binding and post-initialization read-only database health c
 - Added subprocess crash tests: one writer commits a WAL transaction and exits via `os._exit()` without connection cleanup; a second exits with an uncommitted write. The parent process reopens the same database and checks committed-data survival, rollback of the incomplete transaction, and `integrity_check`.
 - These tests simulate abrupt process termination on the CI host. They do not prove survival of physical power loss, flash-controller failure, Android force-stop behavior, or device-specific filesystem semantics.
 - CI for this change is pending; do not describe the new tests as passed until the normal push workflow completes. No APK was built and no Android service/device was touched.
+
+
+## Crash-recovery test follow-up — 2026-12-08
+- Validate #1224 failed one new subprocess test because its child process resolved `SKAZ_DATA_DIR/group_chronicle.db` while the parent fixture inspected a different filename. The fixture was corrected to point both processes at the exact same app-data database path.
+- Validate #1228 exercised the corrected subprocess tests successfully, but the overall suite had one unrelated failure in the newly added owner-panel late-event test: it assumed the target event would be the first calendar row. The assertion now locates the event by its stable `action_id` before checking `expired`.
+- This test-only correction is awaiting the next normal push CI. No Actions rerun or manual dispatch was used.

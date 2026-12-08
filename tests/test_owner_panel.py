@@ -287,4 +287,6 @@ def test_late_event_delivery_expires_calendar_entry_without_sending(tmp_path, mo
     assert result["status"] == "cancelled"
     assert app.bot.sent == []
     assert owner_panel._action_row("late-event")["status"] == "cancelled"
-    assert owner_panel.get_owner_panel_calendar()[0]["status"] == "expired"
+    calendar = owner_panel.get_owner_panel_calendar()
+    event = next(item for item in calendar if item["action_id"] == "late-event")
+    assert event["status"] == "expired"
