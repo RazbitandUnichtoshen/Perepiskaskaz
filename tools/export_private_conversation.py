@@ -49,7 +49,7 @@ def render_transcript(records: list[dict]) -> str:
 
 def load_archive(path: Path) -> list[dict]:
     if (
-        not re.fullmatch(r"private_[0-9a-f]{64}\\.jsonl\\.gz", path.name)
+        not re.fullmatch(r"private_[0-9a-f]{64}\.jsonl\.gz", path.name)
         or path.parent.name != "v2"
         or path.parent.parent.name != "conversations"
     ):
