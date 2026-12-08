@@ -31,11 +31,16 @@ CATEGORIES = {
     "important_context": {"confirmed", "tentative", "superseded"},
 }
 
+SOURCE_KINDS = {
+    "direct_user", "skaz_reply", "explicit_correction",
+    "inference", "third_party_report", "legacy_unclassified",
+}
+
 
 
 def build_continuity_query(current_message, recent_context="", context_limit=1000):
     """Keep short follow-ups connected to the topic already being discussed."""
-    current = re.sub(r"\\s+", " ", str(current_message or "")).strip()
+    current = re.sub(r"\s+", " ", str(current_message or "")).strip()
     context = str(recent_context or "").strip()
     try:
         limit = max(0, min(int(context_limit), 2000))
@@ -48,7 +53,7 @@ def build_continuity_query(current_message, recent_context="", context_limit=100
     if not context:
         return current[:2400]
     # The current message stays last so downstream tokenizers always see it.
-    return f"{context}\\n{current}"[-2400:]
+    return f"{context}\n{current}"[-2400:]
 
 
 def empty_continuity():
@@ -82,9 +87,29 @@ def parse_continuity(value, valid_evidence_ids):
             # must not crash the background memory worker.
             if not isinstance(status, str) or status not in statuses:
                 status = "tentative"
+            source_kind = item.get("source_kind", "legacy_unclassified")
+            if not isinstance(source_kind, str) or source_kind not in SOURCE_KINDS:
+                source_kind = "legacy_unclassified"
+            if source_kind in {"direct_user", "explicit_correction", "third_party_report"}:
+                evidence = [value for value in evidence if value.startswith("db:")]
+            elif source_kind == "skaz_reply":
+                evidence = [value for value in evidence if value.startswith("reply:")]
+            if not evidence:
+                continue
+            if category == "corrections" and source_kind != "explicit_correction":
+                continue
+            if category == "important_context" and source_kind not in {"direct_user", "legacy_unclassified"}:
+                continue
+            if category == "preferences" and source_kind not in {"direct_user", "explicit_correction", "legacy_unclassified"}:
+                continue
+            if category == "unresolved_questions" and source_kind not in {"direct_user", "legacy_unclassified"}:
+                continue
+            if source_kind in {"inference", "third_party_report", "legacy_unclassified"}:
+                status = "tentative"
             result[category].append({
                 "text": text,
                 "status": status,
+                "source_kind": source_kind,
                 "evidence_ids": evidence,
             })
     return result
@@ -111,15 +136,25 @@ def merge_continuity(previous, incoming, per_category_limit=80):
                 status = item.get("status", "tentative")
                 if not isinstance(status, str) or status not in statuses:
                     status = "tentative"
+                source_kind = item.get("source_kind", "legacy_unclassified")
+                if not isinstance(source_kind, str) or source_kind not in SOURCE_KINDS:
+                    source_kind = "legacy_unclassified"
+                if source_kind in {"inference", "third_party_report", "legacy_unclassified"}:
+                    status = "tentative"
                 evidence = item.get("evidence_ids", [])
                 if not isinstance(evidence, list):
                     evidence = []
                 if key not in by_key:
-                    by_key[key] = {"text": text, "status": status, "evidence_ids": []}
+                    by_key[key] = {
+                        "text": text, "status": status,
+                        "source_kind": source_kind, "evidence_ids": [],
+                    }
                     order.append(key)
                 target = by_key[key]
                 if status in statuses:
                     target["status"] = status
+                if source_kind != "legacy_unclassified":
+                    target["source_kind"] = source_kind
                 for evidence_id in evidence:
                     evidence_id = str(evidence_id)
                     if evidence_id not in target["evidence_ids"] and len(target["evidence_ids"]) < 20:
@@ -157,9 +192,23 @@ def relevant_continuity(memory, query, limit=8):
             overlap = len(tokens & set(re.findall(r"[a-zа-яё0-9]{3,}", text.casefold())))
             priority = 3 if category == "important_context" else (2 if category in {"commitments", "open_threads", "unresolved_questions"} else 1)
             if overlap:
-                ranked.append((overlap * 3 + priority, category, text))
+                source_kind = item.get("source_kind", "legacy_unclassified")
+                if source_kind not in SOURCE_KINDS:
+                    source_kind = "legacy_unclassified"
+                provenance = {
+                    "direct_user": "со слов собеседника",
+                    "skaz_reply": "из прежнего ответа Сказа",
+                    "explicit_correction": "явная поправка собеседника",
+                    "inference": "предположение, не факт",
+                    "third_party_report": "пересказ, не подтверждённый напрямую",
+                    "legacy_unclassified": "старый источник не классифицирован; не утверждай как факт",
+                }[source_kind]
+                ranked.append((overlap * 3 + priority, category, text, provenance, status))
     ranked.sort(key=lambda row: (-row[0], row[1], row[2]))
-    return [f"[{category}] {text}" for _, category, text in ranked[:max(1, min(int(limit), 12))]]
+    return [
+        f"[{category}; {status}; {provenance}] {text}"
+        for _, category, text, provenance, status
+        in ranked[:max(1, min(int(limit), 12))]
 
 
 def format_continuity(memory, query, limit=8):

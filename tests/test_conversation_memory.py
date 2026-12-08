@@ -117,4 +117,57 @@ def test_continuity_query_keeps_current_message_and_bounds_context():
     query = build_continuity_query("И чем закончилось?", "x" * 5000, context_limit=2000)
 
     assert query.endswith("И чем закончилось?")
+    assert "\\nИ чем закончилось?" in query
     assert len(query) <= 2400
+
+
+def test_continuity_query_normalizes_whitespace_and_uses_real_newline():
+    from conversation_memory import build_continuity_query
+
+    query = build_continuity_query("  а\\n   что там?  ", "Тема: память\\nСказ: проверю")
+
+    assert query == "Тема: память\\nСказ: проверю\\nа что там?"
+
+
+def test_memory_provenance_separates_facts_promises_corrections_and_guesses():
+    parsed = parse_continuity({
+        "important_context": [
+            {"text": "Человек предпочитает спокойный разговор", "status": "confirmed",
+             "source_kind": "direct_user", "evidence_ids": ["db:10"]},
+            {"text": "Возможно, человеку нравится сарказм", "status": "confirmed",
+             "source_kind": "inference", "evidence_ids": ["db:11"]},
+        ],
+        "commitments": [
+            {"text": "Сказ обещал вернуться с результатом", "status": "open",
+             "source_kind": "skaz_reply", "evidence_ids": ["reply:12"]},
+            {"text": "Человек обещал прислать файл", "status": "open",
+             "source_kind": "direct_user", "evidence_ids": ["db:13"]},
+        ],
+        "corrections": [
+            {"text": "Человек уточнил, что имел в виду другой проект", "status": "confirmed",
+             "source_kind": "explicit_correction", "evidence_ids": ["db:14"]},
+            {"text": "Сказу показалось, что человек передумал", "status": "confirmed",
+             "source_kind": "inference", "evidence_ids": ["db:15"]},
+        ],
+    }, {"db:10", "db:11", "db:13", "db:14", "db:15", "reply:12"})
+
+    assert parsed["important_context"][0]["status"] == "confirmed"
+    assert parsed["important_context"][1]["status"] == "tentative"
+    assert parsed["commitments"][0]["source_kind"] == "skaz_reply"
+    assert parsed["commitments"][1]["source_kind"] == "direct_user"
+    assert len(parsed["corrections"]) == 1
+    assert parsed["corrections"][0]["source_kind"] == "explicit_correction"
+
+
+def test_old_memory_without_provenance_is_downgraded_and_labelled():
+    memory = empty_continuity()
+    memory["preferences"] = [
+        {"text": "Любит короткие ответы", "status": "confirmed", "evidence_ids": ["db:1"]}
+    ]
+    merged = merge_continuity({}, memory)
+    assert merged["preferences"][0]["status"] == "tentative"
+    assert merged["preferences"][0]["source_kind"] == "legacy_unclassified"
+
+    rendered = format_continuity(merged, "короткие ответы")
+    assert "не классифицирован" in rendered
+    assert "не утверждай как факт" in rendered
