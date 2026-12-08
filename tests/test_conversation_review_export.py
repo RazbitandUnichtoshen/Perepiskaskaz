@@ -32,3 +32,15 @@ def test_group_archive_is_rejected(tmp_path):
         handle.write("{}\\n")
     with pytest.raises(ValueError):
         load_archive(archive)
+
+
+
+def test_private_review_can_read_sanitized_technical_diagnostics(tmp_path):
+    archive = tmp_path / "diagnostics" / "android" / "latest.jsonl.gz"
+    archive.parent.mkdir(parents=True)
+    with gzip.open(archive, "wt", encoding="utf-8") as handle:
+        handle.write(json.dumps({"event": "telegram_connected", "stage": "startup"}) + "\\n")
+    from tools.export_private_conversation import load_diagnostics, render_diagnostics
+    rows = load_diagnostics(archive)
+    assert rows[0]["event"] == "telegram_connected"
+    assert '"stage":"startup"' in render_diagnostics(rows)
