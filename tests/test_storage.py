@@ -446,3 +446,15 @@ def test_chat_archive_excludes_messages_outside_current_memory_period(tmp_path, 
 
     records = storage.get_chat_archive_records(chat_id)
     assert [row["text"] for row in records] == ["Новая запись", "Новый ответ"]
+
+
+
+def test_chat_archive_upload_throttle_persists_between_restarts(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "chat_archive_throttle.db")
+    storage.init_db()
+    chat_id = -1009001
+    assert storage.get_chat_archive_last_upload(chat_id) == 0.0
+    storage.set_chat_archive_last_upload(chat_id, 1796724000.5)
+    assert storage.get_chat_archive_last_upload(chat_id) == 1796724000.5
+    storage.set_chat_archive_last_upload(chat_id, 1796724600.5)
+    assert storage.get_chat_archive_last_upload(chat_id) == 1796724600.5
