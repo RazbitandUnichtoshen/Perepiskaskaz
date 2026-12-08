@@ -188,3 +188,34 @@ def test_relevant_continuity_tolerates_malformed_provenance_types():
 
     assert "не классифицирован" in rendered
     assert "не утверждай как факт" in rendered
+
+
+
+def test_vague_followup_keeps_the_newest_active_thread_when_no_words_overlap():
+    memory = empty_continuity()
+    memory["open_threads"] = [
+        {"text": "Вернуться к настройке панели владельца", "status": "open",
+         "source_kind": "direct_user", "evidence_ids": ["db:201"]},
+        {"text": "Проверить, почему Сказ теряет нить разговора", "status": "open",
+         "source_kind": "direct_user", "evidence_ids": ["db:202"]},
+        {"text": "Старую завершённую задачу", "status": "resolved",
+         "source_kind": "direct_user", "evidence_ids": ["db:203"]},
+    ]
+
+    rendered = format_continuity(memory, "Ну и?")
+
+    assert "Проверить, почему Сказ теряет нить разговора" in rendered
+    assert "Вернуться к настройке панели владельца" in rendered
+    assert "Старую завершённую задачу" not in rendered
+
+
+def test_vague_followup_does_not_promote_unconfirmed_inference_to_fact():
+    memory = empty_continuity()
+    memory["open_threads"] = [
+        {"text": "Возможно, собеседник хочет сменить тему", "status": "tentative",
+         "source_kind": "inference", "evidence_ids": ["db:204"]},
+    ]
+
+    rendered = format_continuity(memory, "И что?")
+
+    assert "предположение, не факт" in rendered
