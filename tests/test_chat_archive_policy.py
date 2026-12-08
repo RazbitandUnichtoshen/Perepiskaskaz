@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 import bot
 
 
-class ChatArchivePolicyTests:
+class TestChatArchivePolicy:
     def setup_method(self):
         bot.archive_sync_tasks.clear()
         bot.archive_sync_dirty.clear()
