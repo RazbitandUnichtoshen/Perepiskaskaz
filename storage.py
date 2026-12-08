@@ -1017,13 +1017,14 @@ def record_skaz_creative_world_event(story_id, event_id, day_index, summary,
             })
     with connect() as db:
         _ensure_skaz_creative_story_tables(db)
-        db.execute(
+        cursor = db.execute(
             "INSERT OR IGNORE INTO skaz_creative_world_events"
             "(story_id,event_id,day_index,summary,participants_json,reveal_scene_id,created_at) "
             "VALUES(?,?,?,?,?,?,?)",
             (story_id,event_id,day,summary,
              json.dumps(safe_participants,ensure_ascii=False),reveal_scene,str(created_at)),
         )
+        created = cursor.rowcount == 1
         row = db.execute(
             "SELECT story_id,event_id,day_index,summary,participants_json,"
             "reveal_scene_id,heard_day,created_at FROM skaz_creative_world_events "
@@ -1033,7 +1034,7 @@ def record_skaz_creative_world_event(story_id, event_id, day_index, summary,
     if not row:
         return None
     result = dict(row)
-    result["created"] = int(result["day_index"]) == day
+    result["created"] = created
     return result
 
 
