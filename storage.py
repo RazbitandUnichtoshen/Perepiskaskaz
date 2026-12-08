@@ -920,6 +920,19 @@ def _ensure_skaz_creative_story_tables(connection):
         );
         CREATE INDEX IF NOT EXISTS idx_skaz_creative_npc_history
         ON skaz_creative_story_npc_effects(npc_id,day_index);
+        CREATE TABLE IF NOT EXISTS skaz_creative_world_events(
+            story_id TEXT NOT NULL,
+            event_id TEXT NOT NULL,
+            day_index INTEGER NOT NULL,
+            summary TEXT NOT NULL,
+            participants_json TEXT NOT NULL DEFAULT '[]',
+            reveal_scene_id TEXT,
+            heard_day INTEGER,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY(story_id,event_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_skaz_creative_world_reveal
+        ON skaz_creative_world_events(story_id,reveal_scene_id,heard_day,day_index);
     """)
 
 
@@ -950,9 +963,83 @@ def get_skaz_creative_story_events(story_id=None, limit=30):
     return [dict(row) for row in reversed(rows)]
 
 
+def get_skaz_creative_world_events(story_id=None, reveal_scene_id=None,
+                                      include_heard=False, limit=100):
+    """Return offscreen world events separately from Skaz's personal memories."""
+    query = (
+        "SELECT story_id,event_id,day_index,summary,participants_json,"
+        "reveal_scene_id,heard_day,created_at FROM skaz_creative_world_events"
+    )
+    clauses = []
+    args = []
+    if story_id:
+        clauses.append("story_id=?")
+        args.append(str(story_id))
+    if reveal_scene_id is not None:
+        clauses.append("reveal_scene_id=?")
+        args.append(str(reveal_scene_id))
+    if not include_heard:
+        clauses.append("heard_day IS NULL")
+    if clauses:
+        query += " WHERE " + " AND ".join(clauses)
+    query += " ORDER BY day_index,event_id LIMIT ?"
+    args.append(max(1, min(int(limit), 500)))
+    with connect() as db:
+        _ensure_skaz_creative_story_tables(db)
+        rows = db.execute(query, args).fetchall()
+    result = []
+    for row in rows:
+        item = dict(row)
+        try:
+            item["participants"] = json.loads(item.pop("participants_json") or "[]")
+        except (TypeError, ValueError):
+            item["participants"] = []
+        result.append(item)
+    return result
+
+
+def record_skaz_creative_world_event(story_id, event_id, day_index, summary,
+                                     participants, reveal_scene_id, created_at):
+    """Persist an NPC-only event without inserting it into Skaz's personal diary."""
+    story_id = str(story_id or "").strip()[:100]
+    event_id = str(event_id or "").strip()[:100]
+    summary = " ".join(str(summary or "").split())[:700]
+    day = int(day_index)
+    reveal_scene = str(reveal_scene_id or "").strip()[:100] or None
+    if not story_id or not event_id or not summary or day < 0:
+        return None
+    safe_participants = []
+    for item in participants or []:
+        if isinstance(item, dict) and item.get("id") and item.get("name"):
+            safe_participants.append({
+                "id": str(item["id"])[:100],
+                "name": str(item["name"])[:120],
+            })
+    with connect() as db:
+        _ensure_skaz_creative_story_tables(db)
+        db.execute(
+            "INSERT OR IGNORE INTO skaz_creative_world_events"
+            "(story_id,event_id,day_index,summary,participants_json,reveal_scene_id,created_at) "
+            "VALUES(?,?,?,?,?,?,?)",
+            (story_id,event_id,day,summary,
+             json.dumps(safe_participants,ensure_ascii=False),reveal_scene,str(created_at)),
+        )
+        row = db.execute(
+            "SELECT story_id,event_id,day_index,summary,participants_json,"
+            "reveal_scene_id,heard_day,created_at FROM skaz_creative_world_events "
+            "WHERE story_id=? AND event_id=?",
+            (story_id,event_id),
+        ).fetchone()
+    if not row:
+        return None
+    result = dict(row)
+    result["created"] = int(result["day_index"]) == day
+    return result
+
+
 def record_skaz_creative_story_event(story_id, scene_id, choice_id, summary,
                                      next_scene_id, day_index, created_at,
-                                     participants=None):
+                                     participants=None, heard_offscreen_event_ids=None):
     """Commit one authored story choice and its chronicle entry exactly once."""
     story_id = str(story_id)[:100]
     scene_id = str(scene_id)[:100]
@@ -1034,6 +1121,32 @@ def record_skaz_creative_story_event(story_id, scene_id, choice_id, summary,
                         "UPDATE skaz_npc_relationships SET trust=MAX(-100,MIN(100,trust+?)),"
                         "bond=CASE WHEN ?='' THEN bond ELSE ? END WHERE npc_id=?",
                         (trust_delta, bond, bond, npc_id),
+                    )
+        for event_id in sorted({str(value)[:100] for value in (heard_offscreen_event_ids or []) if str(value).strip()}):
+            offscreen = c.execute(
+                "SELECT summary,participants_json FROM skaz_creative_world_events "
+                "WHERE story_id=? AND event_id=? AND heard_day IS NULL",
+                (story_id,event_id),
+            ).fetchone()
+            if offscreen:
+                updated = c.execute(
+                    "UPDATE skaz_creative_world_events SET heard_day=? "
+                    "WHERE story_id=? AND event_id=? AND heard_day IS NULL",
+                    (day,story_id,event_id),
+                )
+                if updated.rowcount:
+                    try:
+                        sources = json.loads(offscreen["participants_json"] or "[]")
+                    except (TypeError, ValueError):
+                        sources = []
+                    source_names = ", ".join(
+                        str(item.get("name")) for item in sources
+                        if isinstance(item,dict) and item.get("name")
+                    )
+                    source_label = f" от {source_names}" if source_names else ""
+                    _append_skaz_life_ledger_entry(
+                        c, day, "heard_offscreen_story",
+                        f"Сказ узнал{source_label}: {offscreen['summary']}", str(created_at)
                     )
     result = dict(row) if row else None
     if result is not None:
