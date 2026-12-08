@@ -580,3 +580,8 @@
 - Добавлена повторная инициализация схемы с PRAGMA integrity_check и тест additive migration старой person_profiles с сохранением прежнего профиля.
 - Коммиты: ed0a04d1c36f5685b3c5f170ee3b0bde9a9ac739, 96201b331cb25d54db78444926791565962df443.
 - GitHub пока не вернул CI runs/status checks для этих SHA; результат тестирования остаётся неподтверждённым.
+
+
+## Дополнение — SQLite persistence CI checkpoint
+- Validate #1155 (run 48064725595) — success: 298 passed, 3 subtests passed.
+- Добавлен отдельный regression-тест миграции старой таблицы messages с сохранением сообщения и добавлением person_analysed: a0ce1eeae39ca4654875a92ab6379687bb2eb637. Проверка этого нового теста ожидает следующего штатного CI.
