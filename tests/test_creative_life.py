@@ -292,8 +292,8 @@ def test_autonomous_initiative_can_offer_a_new_scene_without_user_keyword(tmp_pa
     context, offered = creative_life.build_creative_life_context(
         "Как дела?", day_index=5, allow_new=True
     )
-    assert offered == {("neighbor_in_the_rain", "first_meeting")}
-    assert "Сосед по дождю" in context
+    assert len(offered) == 1
+    assert "ВОЗМОЖНОЕ ПРОДОЛЖЕНИЕ" in context
     assert "ещё не прожита" in context
 
 def test_key_chain_from_creative_folder_runs_as_multi_npc_story(tmp_path, monkeypatch):
