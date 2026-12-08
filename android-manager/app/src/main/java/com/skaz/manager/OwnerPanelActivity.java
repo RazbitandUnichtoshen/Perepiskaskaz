@@ -166,7 +166,7 @@ public class OwnerPanelActivity extends Activity {
         approveButton.setEnabled(false);
         root.addView(approveButton, buttonParams());
 
-        cancelButton = button("ОТМЕНИТЬ ЧЕРНОВИК", v -> cancelDraft());
+        cancelButton = button("ОТМЕНИТЬ ЧЕРНОВИК / ОТЛОЖЕННУЮ ОТПРАВКУ", v -> cancelDraft());
         cancelButton.setEnabled(false);
         root.addView(cancelButton, buttonParams());
 
