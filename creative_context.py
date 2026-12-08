@@ -61,6 +61,8 @@ def load_creative_docs(directory=None):
 def _chunks(docs):
     chunks = []
     for name, content in docs:
+        # Runtime JSON is consumed by creative_life.py, not pasted verbatim into dialogue prompts.
+        content = re.sub(r"<!--\\s*SKAZ_LIFE_STORY\\s*\\{.*?\\}\\s*SKAZ_LIFE_STORY\\s*-->", "", content, flags=re.S)
         for section in re.split(r"(?=^#{1,3} )", content, flags=re.M):
             section = section.strip()
             if not section:
