@@ -32,6 +32,25 @@ CATEGORIES = {
 }
 
 
+
+def build_continuity_query(current_message, recent_context="", context_limit=1000):
+    """Keep short follow-ups connected to the topic already being discussed."""
+    current = re.sub(r"\\s+", " ", str(current_message or "")).strip()
+    context = str(recent_context or "").strip()
+    try:
+        limit = max(0, min(int(context_limit), 2000))
+    except (TypeError, ValueError):
+        limit = 1000
+    if limit:
+        context = context[-limit:]
+    else:
+        context = ""
+    if not context:
+        return current[:2400]
+    # The current message stays last so downstream tokenizers always see it.
+    return f"{context}\\n{current}"[-2400:]
+
+
 def empty_continuity():
     return {key: [] for key in CATEGORIES}
 

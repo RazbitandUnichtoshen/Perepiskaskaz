@@ -31,7 +31,7 @@ from local_model import (
 from core_engine import analyze_message, respond as core_respond
 from fallback_responses import ordinary_fallback as _ordinary_fallback
 from conversation_memory import (
-    parse_continuity, merge_continuity, format_continuity,
+    parse_continuity, merge_continuity, format_continuity, build_continuity_query,
     PERSONAL_MEMORY_POLICY, GROUP_MEMORY_POLICY,
 )
 
@@ -1126,6 +1126,7 @@ async def respond(update,context):
     else:
         context_text="\n".join(f"{x['display_name']}: {x['message'][:400]}" for x in history[-18:])
     content=message_content(msg)
+    continuity_query = build_continuity_query(content, context_text)
     artifact_consultation = None
     if has_memory_consent(chat_id, update.effective_user.id):
         replied = getattr(msg, "reply_to_message", None)
@@ -1153,7 +1154,7 @@ async def respond(update,context):
             log.exception("photo download failed")
             await msg.reply_text("Не получилось получить изображение из Telegram. Попробуй отправить его ещё раз.")
             return
-    recalled=search_messages(chat_id,content,limit=12) if has_memory_consent(chat_id, update.effective_user.id) and (private_chat or is_enabled(chat_id)) else []
+    recalled=search_messages(chat_id,continuity_query,limit=12) if has_memory_consent(chat_id, update.effective_user.id) and (private_chat or is_enabled(chat_id)) else []
     living_state=advance_living_world()
     world_snapshot_now=living_state["snapshot"]
     world_state_context=format_world_context(world_snapshot_now)
@@ -1190,7 +1191,7 @@ async def respond(update,context):
         f"[{x.get('created_at') or 'дата неизвестна'}; msg:{x.get('telegram_message_id')}] {x['display_name']}: {x['message'][:650]}"
         for x in recalled
     )
-    memory_hits, evidence_rows = relevant_group_memory(chat_id, content) if (not private_chat and is_enabled(chat_id) and has_memory_consent(chat_id, update.effective_user.id)) else ([], [])
+    memory_hits, evidence_rows = relevant_group_memory(chat_id, continuity_query) if (not private_chat and is_enabled(chat_id) and has_memory_consent(chat_id, update.effective_user.id)) else ([], [])
     memory_text="\n".join(memory_hits)
     evidence_text="\n".join(
         f"[исходное сообщение; {x.get('created_at') or 'дата неизвестна'}; msg:{x.get('telegram_message_id')}] {x['display_name']}: {x['message'][:500]}"
@@ -1205,7 +1206,7 @@ async def respond(update,context):
         participant_profile = get_profile(chat_id, update.effective_user.id)
     participant_memory_text = participant_profile or "Личная память об этом собеседнике пока не сформирована."
     participant_continuity_text = (
-        format_continuity(get_person_continuity(update.effective_user.id), content)
+        format_continuity(get_person_continuity(update.effective_user.id), continuity_query)
         if private_chat and has_memory_consent(chat_id, update.effective_user.id)
         else "Личная непрерывность доступна только в личной переписке."
     )

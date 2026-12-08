@@ -86,3 +86,35 @@ def test_malformed_model_status_values_are_downgraded_instead_of_crashing():
     assert [item["status"] for item in merged["open_threads"]] == ["tentative", "tentative"]
     rendered = format_continuity(malformed, "незакрытую тему обещанию")
     assert rendered == "Подходящих незавершённых тем или устойчивых предпочтений пока нет."
+
+
+
+def test_short_followup_retrieves_the_open_thread_from_recent_context():
+    from conversation_memory import build_continuity_query
+
+    memory = empty_continuity()
+    memory["open_threads"] = [
+        {
+            "text": "Продолжить настройку долговременной памяти Сказа",
+            "status": "open",
+            "evidence_ids": ["db:77"],
+        }
+    ]
+    query = build_continuity_query(
+        "А что там?",
+        "Человек: Мы обсуждали долговременную память Сказа и восстановление после перезапуска.\\n"
+        "Сказ: Я проверю, сохраняются ли незакрытые темы.",
+    )
+
+    rendered = format_continuity(memory, query)
+
+    assert "Продолжить настройку долговременной памяти Сказа" in rendered
+
+
+def test_continuity_query_keeps_current_message_and_bounds_context():
+    from conversation_memory import build_continuity_query
+
+    query = build_continuity_query("И чем закончилось?", "x" * 5000, context_limit=2000)
+
+    assert query.endswith("И чем закончилось?")
+    assert len(query) <= 2400
