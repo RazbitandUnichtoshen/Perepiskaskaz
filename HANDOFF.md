@@ -27,8 +27,10 @@
 
 ## Текущая техническая точка — 2026-12-08
 - Последний подтверждённый кодовый этап до текущего пакета: `a656159863ed43166f1960ce5326b62ba87c4451` — выделение HTTP-шлюза OpenRouter.
-- Последний проверенный HEAD: `11ab2cfbfd970e676f2a3dff34cc04213cc2d597` — общий post-generation этап канон-истории теперь работает для offline и AI/fallback ответов.
-- Validate run `48084009579` — success: **344 passed, 3 subtests passed**; compileall прошёл.
+- Последний проверенный HEAD: `43d8edbba68c5583359da93f01b0c3370006e7ab` — receipts для Telegram updates, отдельный delivery helper, тесты книжного retrieval и mock handler.
+- Validate run `48086958189` — success: **353 passed, 3 subtests passed**; compileall прошёл.
+- `telegram_delivery.py` отправляет части ответа последовательно; Telegram API ошибки пробрасываются, дневник обновляется только после завершения отправки всех частей.
+- `storage.py` атомарно регистрирует `(chat_id, telegram_message_id)` в `telegram_message_receipts`; повторный update не вызывает повторную запись/ответ, receipts старых и импортированных сообщений учитываются.
 - Выделены `ai_orchestrator.py` (очередь/приоритеты/local fallback), `local_model.py` (Android LiteRT-LM) и `ai_runtime_state.py` (общие блокировки, уведомления о квоте, runtime-status); `bot.py` сохранил совместимые адаптеры.
 - `diagnostics.py` остаётся единственным владельцем технического журнала; события `dialogue_core_reply` теперь сохраняют только allowlisted classifier metadata (`intent`, `act`, `strategy`, `confidence`), без текста сообщений.
 - Validate run `48078770867` — success: **337 passed, 3 subtests passed**; compileall прошёл.
