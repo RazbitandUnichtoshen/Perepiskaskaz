@@ -99,7 +99,7 @@ class DiagnosticLogTests(unittest.TestCase):
              "time": "2026-12-08T10:05:00Z",
              "text": json.dumps({"open_threads": [{"text": "Настройка памяти", "evidence_ids": ["db:321", "reply:88"]}]})},
         ])
-        self.assertIn('"source_id":"321"', snapshot)
+        self.assertIn('"source_id":"db:321"', snapshot)
         self.assertIn('"source_id":"reply:88"', snapshot)
         self.assertIn("db:321", snapshot)
         self.assertIn("reply:88", snapshot)
