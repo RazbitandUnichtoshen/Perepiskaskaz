@@ -141,7 +141,7 @@ class DialogueHarness:
         scene = next((item for item in story["scenes"] if item["scene_id"] == next_scene), None)
         folded_query = str(query).casefold()
         generic_life = any(word in folded_query for word in ("как дела", "как ты", "чем занимаешься", "что делаешь", "что нового"))
-        if not scene or not generic_life and not any(word in folded_query for word in ("левен", "табурет", "дожд", "ящик", "мастерск")):
+        if not scene or (generic_life and not self.creative_events) or (not generic_life and not any(word in folded_query for word in ("левен", "табурет", "дожд", "ящик", "мастерск"))):
             return "", set()
         context = (
             "ВОЗМОЖНОЕ ПРОДОЛЖЕНИЕ ТВОЕЙ ЛИЧНОЙ ЖИЗНИ (не книжный канон): "
