@@ -186,3 +186,23 @@ class DialogueDirectorTests(unittest.TestCase):
         self.assertIn("шесть лап", answer)
         self.assertIn("два хвоста", answer)
         self.assertNotIn("Китан", answer)
+
+
+    def test_short_advice_with_conversation_context_is_delegated(self):
+        from core_engine import analyze_message
+        decision = analyze_message("Что мне делать?", context="Собеседник: Я поссорился с другом.\\nСказ: Расскажи, что произошло.")
+        self.assertEqual(decision["intent"], "advice")
+        self.assertFalse(decision["can_handle_offline"])
+        self.assertEqual(decision["strategy"], "contextual_ai")
+
+    def test_support_with_recent_context_is_delegated(self):
+        from core_engine import analyze_message
+        decision = analyze_message("Мне тревожно.", context="Собеседник: Завтра важный разговор.")
+        self.assertEqual(decision["intent"], "emotional_support")
+        self.assertFalse(decision["can_handle_offline"])
+        self.assertEqual(decision["reason"], "support_needs_recent_context")
+
+    def test_standalone_advice_remains_available_offline(self):
+        from core_engine import analyze_message
+        decision = analyze_message("Посоветуй, как выбрать между двумя вариантами")
+        self.assertTrue(decision["can_handle_offline"])
