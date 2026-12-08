@@ -779,3 +779,11 @@
 - Такие записи передаются в prompt только вместе с явной пометкой происхождения (например, «предположение, не факт»); завершённые темы по-прежнему исключаются.
 - Исправление закрывает регрессию `test_vague_followup_does_not_promote_unconfirmed_inference_to_fact`, обнаруженную в Validate run `48121620761` (до исправления: 377 passed, 1 failed, 3 subtests).
 - Кодовый коммит: `291d528c2aff3da00f68ef288c90211b86c07b83`. Validate run `48121852171` — success: **378 passed, 3 subtests passed**; compileall прошёл. Android/Kotlin compile и APK не запускались.
+
+## 2026-12-08 — Windows runtime parity
+
+- Replaced the first standalone Tkinter chat with a Windows control panel that launches the existing `bot.py` runtime, reusing Telegram handlers, AI orchestration, memory, lore, world/initiative loops, archives, diagnostics and owner-panel backend.
+- Added Windows DPAPI protection for Telegram/OpenRouter/GitHub credentials; secrets are not embedded in the EXE. The owner panel uses the same JSON inbox/state protocol as Android, including draft preview, explicit approval, cancellation, scheduled delivery and calendar.
+- Added native Ollama provider support to `local_model.py` for Windows Qwen fallback and tests for success/failure paths. Android LiteRT-LM bridge remains unchanged.
+- Added Windows polling guard: Android runtime must be stopped before Windows starts the same Telegram bot token. Local Windows SQLite remains separate from Android; GitHub archive upload works when configured, but two-way SQLite synchronization remains future work.
+- Windows EXE build and full pytest validation are pending CI; no live Telegram runtime was started.
