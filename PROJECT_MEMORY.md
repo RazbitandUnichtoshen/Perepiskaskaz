@@ -221,3 +221,9 @@ Android runtime path binding and post-initialization read-only database health c
 - Validate #1224 failed one new subprocess test because its child process resolved `SKAZ_DATA_DIR/group_chronicle.db` while the parent fixture inspected a different filename. The fixture was corrected to point both processes at the exact same app-data database path.
 - Validate #1228 exercised the corrected subprocess tests successfully, but the overall suite had one unrelated failure in the newly added owner-panel late-event test: it assumed the target event would be the first calendar row. The assertion now locates the event by its stable `action_id` before checking `expired`.
 - This test-only correction is awaiting the next normal push CI. No Actions rerun or manual dispatch was used.
+
+
+### SQLite connection lifecycle and legacy migrations — 2026-12-08
+- `_ClosingConnection` now preserves sqlite3 commit/rollback context-manager semantics and closes the handle in all exits. Tests cover explicit transactional DDL rollback, successful commit, closed-handle behavior and reopen.
+- Legacy migration fixtures now cover `memory_consents.explicit`, `skaz_npc_relationships.trust`, `skaz_npc_events.location`, `skaz_diary.user_id`, and all additive `skaz_artifact_consultations` fields. Existing records remain intact, defaults are checked, and repeated `init_db()` leaves `integrity_check=ok`.
+- Validate #1244 (`48070136043`) — success: **316 passed, 3 subtests passed**. This is Python/SQLite CI only; Android runtime persistence still requires a physical-device check.
