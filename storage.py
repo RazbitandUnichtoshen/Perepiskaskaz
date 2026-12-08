@@ -656,7 +656,7 @@ def get_person_skaz_replies(user_id, limit=40):
     """Return Skaz replies addressed to one person across opted-in private and group chats."""
     with connect() as c:
         rows = c.execute(
-            "SELECT d.chat_id,d.reply,d.created_at FROM skaz_diary d "
+            "SELECT d.id,d.chat_id,d.reply,d.created_at FROM skaz_diary d "
             "JOIN memory_consents mc ON mc.chat_id=d.chat_id "
             "AND mc.user_id=d.user_id AND mc.enabled=1 "
             "WHERE d.user_id=? AND d.created_at>=mc.updated_at "
