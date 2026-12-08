@@ -90,6 +90,7 @@ tasks.register('copySkazPython', Copy) {
     from("$rootDir/../canon_history.py")
     from("$rootDir/../interworld_research.py")
     from("$rootDir/../diagnostics.py")
+    from("$rootDir/../telegram_delivery.py")
     from("$rootDir/../owner_panel.py")
     from("$rootDir/../bot") {
         include 'SKAZ_PERSONA.md'
