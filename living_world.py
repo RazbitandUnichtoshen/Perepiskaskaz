@@ -69,6 +69,10 @@ def advance_living_world(now=None):
             artifact_actions = advance_interworld_artifact_actions(day, event_time.isoformat())
             maybe_create_skaz_life_choice(day, daily_event, daily_snapshot, event_time.isoformat())
             ledger_entries = [{"kind": "daily", "summary": daily_event["summary"]}]
+            # Owner-created calendar events become part of the immutable world ledger
+            # when their in-world day arrives; due does not mean attendance occurred.
+            from owner_panel import advance_owner_panel_events
+            ledger_entries.extend(advance_owner_panel_events(day, event_time.isoformat()))
             encounter = npc_result.get("encounter")
             if encounter:
                 ledger_entries.append({"kind": "meeting", "summary": (
