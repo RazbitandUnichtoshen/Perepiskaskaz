@@ -69,3 +69,22 @@ def test_generic_skaz_story_request_does_not_pull_unrelated_drafts():
          "# Реплики\n\nСказ может ответить сухой шуткой."),
     ]
     assert creative_context.relevant_creative("Сказ расскажи что-нибудь", docs) == ""
+
+
+def test_repository_workshop_retrieves_personal_hobbies_without_confirming_them():
+    result = creative_context.relevant_creative(
+        "Сказ чинит сломанную вещь, ремонт, Левен",
+        creative_context.CREATIVE_DOCS,
+    )
+    assert "SKAZ_PERSONAL_QUESTS_AND_HOBBIES.md" in result
+    assert "НЕУТВЕРЖДЁННЫЕ" in result
+    assert "не книжный канон" in result
+
+
+def test_relationship_reference_does_not_turn_proposed_friendship_into_fact():
+    result = creative_context.relevant_creative(
+        "Левен и Сказ дружба доверие отношения",
+        creative_context.CREATIVE_DOCS,
+    )
+    assert "RELATIONSHIPS_AND_SOCIAL_CIRCLE.md" in result
+    assert "возможные" in result.casefold() or "черновик" in result.casefold()
