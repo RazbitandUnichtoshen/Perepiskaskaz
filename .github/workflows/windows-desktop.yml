@@ -37,11 +37,13 @@ jobs:
       - name: Install build tools
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt pyinstaller
+          python -m pip install -r requirements.txt pyinstaller pillow
       - name: Syntax check
-        run: python -m py_compile desktop/skaz_desktop.py local_model.py bot.py
+        run: python -m py_compile desktop/skaz_desktop.py desktop/build_icon.py local_model.py bot.py
+      - name: Create Windows icon from Android app icon
+        run: python desktop/build_icon.py
       - name: Build standalone executable
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name Skaz desktop/skaz_desktop.py --hidden-import bot --collect-all telegram --collect-all aiohttp --hidden-import dotenv --add-data "bot;bot" --add-data "lore;lore"
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name Skaz --icon desktop/skaz.ico desktop/skaz_desktop.py --hidden-import bot --collect-all telegram --collect-all aiohttp --hidden-import dotenv --add-data "bot.py;." --add-data "lore;lore" --add-data "desktop/skaz.ico;."
       - name: Verify executable
         shell: pwsh
         run: |

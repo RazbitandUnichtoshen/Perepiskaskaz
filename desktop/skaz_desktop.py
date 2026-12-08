@@ -1,5 +1,5 @@
 from __future__ import annotations
-import base64, ctypes, json, os, sqlite3, subprocess, sys, uuid
+import asyncio, base64, ctypes, importlib.util, json, os, shutil, sqlite3, subprocess, sys, threading, uuid
 from ctypes import wintypes
 from datetime import datetime
 from pathlib import Path
@@ -8,7 +8,13 @@ from tkinter import ttk, messagebox
 
 FROZEN=bool(getattr(sys,"frozen",False))
 BASE=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1]))
-DATA=Path(os.getenv("LOCALAPPDATA",Path.home()))/"Skaz"; DATA.mkdir(parents=True,exist_ok=True)
+APP_DIR=Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parents[1]
+DATA=APP_DIR/"SkazData"
+LEGACY_DATA=Path(os.getenv("LOCALAPPDATA",Path.home()))/"Skaz"
+if not DATA.exists() and LEGACY_DATA.exists():
+    try: shutil.copytree(LEGACY_DATA,DATA)
+    except Exception: pass
+DATA.mkdir(parents=True,exist_ok=True)
 DB=DATA/"group_chronicle.db"; CONFIG=DATA/"desktop.json"; LOG=DATA/"bot.log"
 BG="#11151b"; PANEL="#1a2029"; PANEL2="#202833"; FG="#e9e5dc"; MUTED="#9ba7b4"; GOLD="#d8b979"; GREEN="#9cbd8f"; RED="#e18b82"
 OWNER_DEFAULT="270083159"
@@ -69,9 +75,27 @@ def run_runtime():
     fh=RotatingFileHandler(str(LOG),maxBytes=2*1024*1024,backupCount=2,encoding="utf-8")
     fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")); root.addHandler(fh)
     logging.getLogger("httpx").setLevel(logging.WARNING); logging.getLogger("httpcore").setLevel(logging.WARNING)
-    sys.path.insert(0,str(BASE))
-    import bot
-    bot.main()
+    # Load bot.py by its exact bundled path; plain import may resolve another module.
+    bot_file = BASE / "bot.py"
+    if not bot_file.is_file():
+        raise FileNotFoundError(
+            f"Не найден файл ядра Сказа: {bot_file}. "
+            "Переустанови приложение из полного ZIP-артефакта."
+        )
+    sys.path.insert(0, str(BASE))
+    spec = importlib.util.spec_from_file_location("_skaz_runtime_bot", bot_file)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Не удалось подготовить загрузчик ядра: {bot_file}")
+    bot_runtime = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = bot_runtime
+    spec.loader.exec_module(bot_runtime)
+    entrypoint = getattr(bot_runtime, "main", None)
+    if not callable(entrypoint):
+        raise RuntimeError(
+            f"Загружен неверный модуль ядра ({getattr(bot_runtime, '__file__', 'путь неизвестен')}): "
+            "функция main() отсутствует."
+        )
+    entrypoint()
 
 def write_ipc(payload):
     inbox=DATA/"owner_panel"/"inbox"; inbox.mkdir(parents=True,exist_ok=True); name=str(uuid.uuid4())
@@ -86,7 +110,12 @@ def read_json(path):
 class App(tk.Tk):
     def __init__(self):
         super().__init__(); self.title("Сказ — полноценный пульт Windows"); self.geometry("1180x820"); self.minsize(980,680); self.configure(bg=BG)
+        try:
+            if (BASE/"skaz.ico").exists(): self.iconbitmap(str(BASE/"skaz.ico"))
+        except Exception: pass
         self.cfg=read_config(); self.process=None; self.selected_action=""; self.recipients=[]; self.state={}
+        self.chat_loop=None; self.chat_thread=None; self.chat_bot=None; self.chat_ready=threading.Event()
+        self.chat_engine_error=None; self.chat_message_counter=-1; self.chat_pending=False; self.chat_window=None
         self.ui(); self.refresh_all(); self.after(1500,self.tick); self.protocol("WM_DELETE_WINDOW",self.on_close)
     def label(self,p,t,color=FG,size=10,bold=False):
         return tk.Label(p,text=t,bg=p.cget("bg"),fg=color,font=("Segoe UI"+(" Semibold" if bold else ""),size),anchor="w")
@@ -101,6 +130,7 @@ class App(tk.Tk):
         st.configure("Treeview",background=PANEL,fieldbackground=PANEL,foreground=FG,rowheight=27); st.configure("Treeview.Heading",background=PANEL2,foreground=GOLD)
         h=tk.Frame(self,bg=BG,padx=22,pady=16); h.pack(fill="x"); self.label(h,"СКАЗ",GOLD,23,True).pack(side="left")
         self.label(h,"  единое ядро · Windows + Telegram",MUTED).pack(side="left",pady=(8,0))
+        self.button(h,"ОТКРЫТЬ ЧАТ",self.open_chat_window,True).pack(side="right",padx=(8,0))
         self.runtime_status=self.label(h,"● остановлен",MUTED,10,True); self.runtime_status.pack(side="right",pady=(8,0))
         tabs=ttk.Notebook(self); tabs.pack(fill="both",expand=True,padx=18,pady=(0,16))
         self.pages={}
@@ -118,6 +148,153 @@ class App(tk.Tk):
         self.label(p,"Перед запуском останови службу на телефоне. Один Telegram Bot Token должен обслуживаться одним polling-процессом. После запуска на ПК Сказ продолжит отвечать людям в Telegram через тот же аккаунт.",MUTED).pack(anchor="w")
         self.section(p,"ВОЗМОЖНОСТИ")
         self.label(p,"Полный существующий runtime: Telegram-команды и ответы, личная и групповая память, канон и книги, мир и инициативность, фоновые задачи, архивы, диагностика, панель владельца. Маршрутизация ИИ использует OpenRouter, локальную Qwen через Ollama и автономное ядро. Секреты защищены Windows DPAPI.",FG).pack(anchor="w")
+
+    def open_chat_window(self):
+        if self.chat_window is not None and self.chat_window.winfo_exists():
+            self.chat_window.deiconify(); self.chat_window.lift(); self.chat_window.focus_force(); return
+        self.chat_window=tk.Toplevel(self)
+        self.chat_window.title("Сказ — личная беседа")
+        self.chat_window.geometry("820x700"); self.chat_window.minsize(620,480); self.chat_window.configure(bg=BG)
+        try:
+            if (BASE/"skaz.ico").exists(): self.chat_window.iconbitmap(str(BASE/"skaz.ico"))
+        except Exception: pass
+        self.chat_window.protocol("WM_DELETE_WINDOW",self.close_chat_window)
+        p=self.chat_window
+        self.section(p,"ЛИЧНАЯ БЕСЕДА СО СКАЗОМ")
+        self.label(p,"Сообщения проходят через то же ядро, характер, память, книги и маршрутизацию ИИ, что и Telegram. Переписка сохраняется в общей базе этого ПК.",MUTED).pack(anchor="w")
+        self.chat_status=self.label(p,"Готов к беседе. Telegram runtime можно не запускать.",GREEN); self.chat_status.pack(anchor="w",pady=(7,8))
+        self.chat_history=tk.Text(p,bg=PANEL,fg=FG,relief="flat",padx=14,pady=12,wrap="word",state="disabled")
+        self.chat_history.pack(fill="both",expand=True)
+        row=tk.Frame(p,bg=BG); row.pack(fill="x",pady=(10,0))
+        self.chat_input=tk.Text(row,height=3,bg=PANEL2,fg=FG,insertbackground=FG,relief="flat",padx=10,pady=8,wrap="word")
+        self.chat_input.pack(side="left",fill="both",expand=True)
+        self.chat_input.bind("<Control-Return>",lambda _e:(self.send_chat_message(),"break"))
+        self.button(row,"ОТПРАВИТЬ",self.send_chat_message,True).pack(side="left",padx=(10,0),fill="y")
+        self.load_chat_history()
+
+    def close_chat_window(self):
+        if self.chat_window is not None and self.chat_window.winfo_exists(): self.chat_window.destroy()
+        self.chat_window=None
+
+    def _chat_append(self,speaker,message):
+        if self.chat_window is None or not self.chat_window.winfo_exists(): return
+        self.chat_history.configure(state="normal")
+        self.chat_history.insert("end",f"{speaker}\\n{message.strip()}\\n\\n")
+        self.chat_history.see("end"); self.chat_history.configure(state="disabled")
+
+    def load_chat_history(self):
+        if not DB.exists(): return
+        try:
+            owner=int(self.cfg.get("owner_id") or OWNER_DEFAULT)
+            with sqlite3.connect(DB) as db:
+                rows=[]
+                tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                if "messages" in tables:
+                    rows.extend((stamp or "",name,msg) for name,msg,stamp in db.execute(
+                        "SELECT display_name,message,created_at FROM messages WHERE chat_id=? ORDER BY id DESC LIMIT 35",(owner,)).fetchall())
+                if "skaz_diary" in tables:
+                    rows.extend((stamp or "","Сказ",msg) for msg,stamp in db.execute(
+                        "SELECT reply,created_at FROM skaz_diary WHERE chat_id=? AND user_id=? ORDER BY id DESC LIMIT 35",(owner,owner)).fetchall())
+            self.chat_history.configure(state="normal"); self.chat_history.delete("1.0","end")
+            for _,speaker,msg in sorted(rows,key=lambda x:x[0])[-60:]:
+                self.chat_history.insert("end",f"{speaker}\\n{msg}\\n\\n")
+            self.chat_history.see("end"); self.chat_history.configure(state="disabled")
+        except Exception as e:
+            self.chat_status.configure(text=f"Не удалось загрузить историю: {type(e).__name__}: {e}",fg=RED)
+
+    def _chat_engine_worker(self):
+        asyncio.set_event_loop(self.chat_loop)
+        try:
+            cfg=read_config()
+            os.environ.update({"TELEGRAM_BOT_TOKEN":cfg.get("telegram_token",""),"OPENROUTER_API_KEY":cfg.get("openrouter_key",""),
+                "OPENROUTER_MODEL":cfg.get("model") or "openrouter/free","SKAZ_OPENROUTER_ENABLED":"1" if cfg.get("openrouter_enabled",True) else "0",
+                "SKAZ_SUPERADMIN_TELEGRAM_ID":str(cfg.get("owner_id") or OWNER_DEFAULT),"SKAZ_DATA_DIR":str(DATA),
+                "SKAZ_LORE_DIR":str(BASE/"lore"),"SKAZ_STATUS_FILE":str(DATA/"status.txt")})
+            if cfg.get("ollama_enabled"):
+                os.environ.update({"SKAZ_LOCAL_PROVIDER":"ollama","SKAZ_LOCAL_LLM_AVAILABLE":"1",
+                    "SKAZ_OLLAMA_URL":cfg.get("ollama_url","http://127.0.0.1:11434"),"SKAZ_OLLAMA_MODEL":cfg.get("ollama_model","qwen2.5:3b")})
+            else:
+                os.environ.pop("SKAZ_LOCAL_PROVIDER",None); os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE",None)
+            if cfg.get("github_sync_enabled") and cfg.get("github_token"): os.environ["SKAZ_GITHUB_TOKEN"]=cfg["github_token"]
+            else: os.environ.pop("SKAZ_GITHUB_TOKEN",None)
+            os.chdir(DATA)
+            from logging.handlers import RotatingFileHandler
+            import logging
+            root=logging.getLogger(); root.setLevel(logging.INFO)
+            if not any(isinstance(h,RotatingFileHandler) and getattr(h,"baseFilename","")==str(LOG) for h in root.handlers):
+                fh=RotatingFileHandler(str(LOG),maxBytes=2*1024*1024,backupCount=2,encoding="utf-8")
+                fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")); root.addHandler(fh)
+            bot_file=BASE/"bot.py"
+            if not bot_file.is_file(): raise FileNotFoundError(f"Не найдено ядро: {bot_file}")
+            sys.path.insert(0,str(BASE))
+            spec=importlib.util.spec_from_file_location("_skaz_desktop_chat_bot",bot_file)
+            if spec is None or spec.loader is None: raise ImportError("Не удалось загрузить bot.py")
+            self.chat_bot=importlib.util.module_from_spec(spec); sys.modules[spec.name]=self.chat_bot; spec.loader.exec_module(self.chat_bot)
+            from storage import init_db
+            init_db()
+        except Exception as e:
+            self.chat_engine_error=f"{type(e).__name__}: {e}"; self.chat_ready.set(); return
+        self.chat_ready.set(); self.chat_loop.run_forever()
+
+    def _ensure_chat_engine(self):
+        if self.chat_thread and self.chat_thread.is_alive(): return
+        self.chat_ready.clear(); self.chat_engine_error=None
+        self.chat_loop=asyncio.new_event_loop()
+        self.chat_thread=threading.Thread(target=self._chat_engine_worker,name="SkazDesktopChat",daemon=True)
+        self.chat_thread.start()
+
+    async def _process_desktop_message(self,content):
+        from types import SimpleNamespace
+        owner=int(self.cfg.get("owner_id") or OWNER_DEFAULT)
+        self.chat_message_counter-=1; message_id=self.chat_message_counter; replies=[]
+        class LocalMessage:
+            def __init__(self):
+                self.text=content; self.caption=None; self.message_id=message_id; self.reply_to_message=None
+                self.photo=None; self.video=None; self.voice=None; self.audio=None; self.document=None
+                self.sticker=None; self.animation=None; self.video_note=None; self.contact=None
+                self.location=None; self.poll=None; self.dice=None
+            async def reply_text(self,text):
+                replies.append(str(text)); return SimpleNamespace(message_id=abs(message_id)+1000000)
+        user=SimpleNamespace(id=owner,first_name="Деменция",last_name="",username=None,is_bot=False)
+        chat=SimpleNamespace(id=owner,type="private")
+        update=SimpleNamespace(effective_message=LocalMessage(),effective_user=user,effective_chat=chat)
+        class LocalBot:
+            id=0; username="skaz_desktop"
+            async def send_chat_action(self,*_args,**_kwargs): return None
+        context=SimpleNamespace(bot=LocalBot())
+        await self.chat_bot.on_message(update,context)
+        return replies
+
+    def send_chat_message(self):
+        if self.chat_pending or self.chat_window is None or not self.chat_window.winfo_exists(): return
+        content=self.chat_input.get("1.0","end").strip()
+        if not content: return
+        self.chat_input.delete("1.0","end"); self._chat_append("Вы",content)
+        self.chat_pending=True; self.chat_status.configure(text="Сказ обдумывает ответ…",fg=GOLD)
+        self._ensure_chat_engine(); self.after(150,self._dispatch_chat_when_ready,content)
+
+    def _dispatch_chat_when_ready(self,content):
+        if not self.chat_ready.is_set():
+            self.after(150,self._dispatch_chat_when_ready,content); return
+        if self.chat_engine_error:
+            if self.chat_window is not None and self.chat_window.winfo_exists():
+                self.chat_status.configure(text=f"Ошибка запуска ядра: {self.chat_engine_error}",fg=RED)
+            self.chat_pending=False; return
+        future=asyncio.run_coroutine_threadsafe(self._process_desktop_message(content),self.chat_loop)
+        future.add_done_callback(lambda f:self.after(0,self._finish_chat_message,f))
+
+    def _finish_chat_message(self,future):
+        try:
+            replies=future.result()
+            if self.chat_window is None or not self.chat_window.winfo_exists(): return
+            if replies:
+                for reply in replies: self._chat_append("Сказ",reply)
+                self.chat_status.configure(text="Ответ сохранён в общей памяти Сказа на этом ПК.",fg=GREEN)
+            else: self.chat_status.configure(text="Ядро не сформировало ответ. Загляни в журнал.",fg=RED)
+            self.refresh_memory()
+        except Exception as e: self.chat_status.configure(text=f"Ошибка диалога: {type(e).__name__}: {e}",fg=RED)
+        finally: self.chat_pending=False
+
     def build_settings(self):
         p=self.pages["settings"]; self.section(p,"СЕКРЕТЫ — WINDOWS DPAPI")
         self.label(p,"Telegram Bot Token (обязателен)").pack(anchor="w"); self.telegram=self.entry(p,self.cfg.get("telegram_token"),True); self.telegram.pack(fill="x",ipady=8,pady=4)
@@ -288,7 +465,8 @@ class App(tk.Tk):
             code=self.process.returncode;self.process=None;self.runtime_status.configure(text="● завершился",fg=RED);self.status_text.insert("end",f"\nПроцесс завершился с кодом {code}. Проверь журналы.")
         self.after(1500,self.tick)
     def on_close(self):
-        if self.process and self.process.poll() is None and messagebox.askyesno("Сказ","Остановить ядро перед закрытием?"):self.stop_bot()
+        if self.process and self.process.poll() is None and messagebox.askyesno("Сказ","Остановить Telegram runtime перед закрытием?"):self.stop_bot()
+        if self.chat_loop and self.chat_loop.is_running(): self.chat_loop.call_soon_threadsafe(self.chat_loop.stop)
         self.destroy()
 
 if __name__=="__main__":
