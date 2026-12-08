@@ -61,6 +61,25 @@ def init_db():
         CREATE TABLE IF NOT EXISTS skaz_world_state(state_key TEXT PRIMARY KEY,state_json TEXT NOT NULL,updated_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_adventures(day_index INTEGER PRIMARY KEY,event_json TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_life_ledger(day_index INTEGER PRIMARY KEY,entries_json TEXT NOT NULL,created_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS skaz_creative_story_state(
+            story_id TEXT PRIMARY KEY,
+            status TEXT NOT NULL DEFAULT 'available' CHECK(status IN ('available','active','completed')),
+            next_scene_id TEXT,
+            last_day INTEGER,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS skaz_creative_story_events(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            story_id TEXT NOT NULL,
+            scene_id TEXT NOT NULL,
+            choice_id TEXT NOT NULL,
+            summary TEXT NOT NULL,
+            next_scene_id TEXT,
+            day_index INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE(story_id,scene_id,day_index)
+        );
+        CREATE INDEX IF NOT EXISTS idx_skaz_creative_events_day ON skaz_creative_story_events(day_index,id);
         CREATE TABLE IF NOT EXISTS skaz_life_choices(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             day_index INTEGER NOT NULL UNIQUE,
@@ -847,6 +866,76 @@ def get_skaz_life_ledger(day_index=None, limit=12):
          "created_at": row["created_at"]}
         for row in reversed(rows)
     ]
+
+
+def get_skaz_creative_story_states():
+    """Return durable progress for authored creative-life stories."""
+    with connect() as c:
+        rows = c.execute(
+            "SELECT story_id,status,next_scene_id,last_day,updated_at "
+            "FROM skaz_creative_story_state ORDER BY story_id"
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_skaz_creative_story_events(story_id=None, limit=30):
+    query = (
+        "SELECT id,story_id,scene_id,choice_id,summary,next_scene_id,day_index,created_at "
+        "FROM skaz_creative_story_events"
+    )
+    args = []
+    if story_id:
+        query += " WHERE story_id=?"
+        args.append(str(story_id))
+    query += " ORDER BY id DESC LIMIT ?"
+    args.append(max(1, min(int(limit), 100)))
+    with connect() as c:
+        rows = c.execute(query, args).fetchall()
+    return [dict(row) for row in reversed(rows)]
+
+
+def record_skaz_creative_story_event(story_id, scene_id, choice_id, summary,
+                                     next_scene_id, day_index, created_at):
+    """Commit one authored story choice and its chronicle entry exactly once."""
+    story_id = str(story_id)[:100]
+    scene_id = str(scene_id)[:100]
+    choice_id = str(choice_id)[:100]
+    summary = " ".join(str(summary or "").split())[:700]
+    day = int(day_index)
+    if not all((story_id, scene_id, choice_id, summary)) or day < 0:
+        return None
+    next_scene = str(next_scene_id)[:100] if next_scene_id else None
+    with connect() as c:
+        c.execute("BEGIN IMMEDIATE")
+        cursor = c.execute(
+            "INSERT OR IGNORE INTO skaz_creative_story_events"
+            "(story_id,scene_id,choice_id,summary,next_scene_id,day_index,created_at) "
+            "VALUES(?,?,?,?,?,?,?)",
+            (story_id, scene_id, choice_id, summary, next_scene, day, str(created_at)),
+        )
+        created = cursor.rowcount == 1
+        row = c.execute(
+            "SELECT id,story_id,scene_id,choice_id,summary,next_scene_id,day_index,created_at "
+            "FROM skaz_creative_story_events WHERE story_id=? AND scene_id=? AND day_index=?",
+            (story_id, scene_id, day),
+        ).fetchone()
+        if created:
+            status = "active" if next_scene else "completed"
+            c.execute(
+                "INSERT INTO skaz_creative_story_state"
+                "(story_id,status,next_scene_id,last_day,updated_at) VALUES(?,?,?,?,?) "
+                "ON CONFLICT(story_id) DO UPDATE SET status=excluded.status,"
+                "next_scene_id=excluded.next_scene_id,last_day=excluded.last_day,"
+                "updated_at=excluded.updated_at",
+                (story_id, status, next_scene, day, str(created_at)),
+            )
+            _append_skaz_life_ledger_entry(
+                c, day, "creative_story", summary, str(created_at)
+            )
+    result = dict(row) if row else None
+    if result is not None:
+        result["created"] = created
+    return result
 
 
 def _append_skaz_life_ledger_entry(connection, day_index, kind, summary, created_at):
