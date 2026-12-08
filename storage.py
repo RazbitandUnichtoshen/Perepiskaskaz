@@ -33,6 +33,8 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_messages_pending ON messages(chat_id,analysed,id);
         CREATE TABLE IF NOT EXISTS profiles(chat_id INTEGER NOT NULL,user_id INTEGER NOT NULL,display_name TEXT NOT NULL,profile TEXT NOT NULL,PRIMARY KEY(chat_id,user_id));
         CREATE TABLE IF NOT EXISTS person_profiles(user_id INTEGER PRIMARY KEY,display_name TEXT NOT NULL,profile TEXT NOT NULL,group_profile TEXT NOT NULL DEFAULT '',updated_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS person_memory_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,memory_json TEXT NOT NULL,created_at TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS idx_person_memory_revisions_user ON person_memory_revisions(user_id,id);
         CREATE TABLE IF NOT EXISTS group_lore(chat_id INTEGER PRIMARY KEY,summary TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS group_memory(chat_id INTEGER PRIMARY KEY,memory_json TEXT NOT NULL,updated_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS skaz_diary(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,user_id INTEGER,reply TEXT NOT NULL,created_at TEXT NOT NULL);
@@ -98,6 +100,8 @@ def init_db():
         person_columns = {row['name'] for row in c.execute('PRAGMA table_info(person_profiles)')}
         if 'group_profile' not in person_columns:
             c.execute("ALTER TABLE person_profiles ADD COLUMN group_profile TEXT NOT NULL DEFAULT ''")
+        if 'continuity_json' not in person_columns:
+            c.execute("ALTER TABLE person_profiles ADD COLUMN continuity_json TEXT NOT NULL DEFAULT '{}'")
         columns = {row['name'] for row in c.execute('PRAGMA table_info(skaz_npc_relationships)')}
         if 'trust' not in columns:
             c.execute('ALTER TABLE skaz_npc_relationships ADD COLUMN trust INTEGER NOT NULL DEFAULT 0')
@@ -200,15 +204,20 @@ def count_person_unanalysed(user):
         ).fetchone()[0]
 
 
-def save_person_profile(user, display_name, profile, updated_at, group_profile=""):
+def save_person_profile(user, display_name, profile, updated_at, group_profile="", continuity=None):
+    encoded = json.dumps(continuity, ensure_ascii=False, sort_keys=True) if continuity is not None else None
     with connect() as c:
         c.execute(
-            "INSERT INTO person_profiles(user_id,display_name,profile,group_profile,updated_at) VALUES(?,?,?,?,?) "
+            "INSERT INTO person_profiles(user_id,display_name,profile,group_profile,updated_at,continuity_json) "
+            "VALUES(?,?,?,?,?,COALESCE(?, '{}')) "
             "ON CONFLICT(user_id) DO UPDATE SET display_name=excluded.display_name,"
-            "profile=excluded.profile,group_profile=excluded.group_profile,updated_at=excluded.updated_at",
+            "profile=excluded.profile,group_profile=excluded.group_profile,updated_at=excluded.updated_at,"
+            "continuity_json=CASE WHEN ? IS NULL THEN person_profiles.continuity_json ELSE excluded.continuity_json END",
             (int(user), str(display_name)[:120], str(profile)[:8000],
-             str(group_profile)[:4000], str(updated_at)),
+             str(group_profile)[:4000], str(updated_at), encoded, encoded),
         )
+    if continuity is not None:
+        save_person_memory_revision(user, continuity, updated_at)
 
 
 def get_person_profile(user, for_group=False):
@@ -218,6 +227,42 @@ def get_person_profile(user, for_group=False):
             f"SELECT {column} AS profile FROM person_profiles WHERE user_id=?", (int(user),)
         ).fetchone()
     return row["profile"] if row and row["profile"] else None
+
+
+def get_person_continuity(user):
+    """Return structured personal continuity memory without exposing it across chat boundaries."""
+    with connect() as c:
+        row = c.execute(
+            "SELECT continuity_json FROM person_profiles WHERE user_id=?", (int(user),)
+        ).fetchone()
+    if not row:
+        return {}
+    try:
+        value = json.loads(row["continuity_json"] or "{}")
+    except (TypeError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def save_person_memory_revision(user, memory, created_at):
+    encoded = json.dumps(memory, ensure_ascii=False, sort_keys=True)
+    with connect() as c:
+        row = c.execute(
+            "SELECT continuity_json FROM person_profiles WHERE user_id=?", (int(user),)
+        ).fetchone()
+        previous = row["continuity_json"] if row else "{}"
+        if previous != encoded:
+            c.execute(
+                "INSERT INTO person_memory_revisions(user_id,memory_json,created_at) VALUES(?,?,?)",
+                (int(user), encoded, str(created_at)),
+            )
+
+
+def get_person_memory_revision_count(user):
+    with connect() as c:
+        return c.execute(
+            "SELECT COUNT(*) FROM person_memory_revisions WHERE user_id=?", (int(user),)
+        ).fetchone()[0]
 
 
 def mark_person_messages_analysed(user):
@@ -245,6 +290,7 @@ def forget_person_data(user):
         # Deletion removes existing records; future messages start a fresh memory history.
         # It does not create a permanent opt-out switch.
         c.execute("DELETE FROM person_profiles WHERE user_id=?", (int(user),))
+        c.execute("DELETE FROM person_memory_revisions WHERE user_id=?", (int(user),))
         c.execute("DELETE FROM user_preferences WHERE user_id=?", (int(user),))
         for chat in chats:
             c.execute("DELETE FROM profiles WHERE chat_id=?", (chat,))
