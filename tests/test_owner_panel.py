@@ -10,7 +10,7 @@ def setup_database(tmp_path, monkeypatch):
     owner_panel._ensure_schema()
 
 
-def test_private_recipient_list_excludes_owner_groups_and_quiet_contacts(tmp_path, monkeypatch):
+def test_private_recipient_list_includes_owner_but_excludes_groups_and_quiet_contacts(tmp_path, monkeypatch):
     setup_database(tmp_path, monkeypatch)
     storage.register_private_contact(101, "2026-12-08T10:00:00Z")
     storage.register_private_contact(202, "2026-12-08T11:00:00Z")
