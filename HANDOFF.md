@@ -191,3 +191,10 @@
 - Новое архивирование переписки в GitHub выключено в коде, а не только настройкой окружения.
 - sync_chat_archive и schedule_chat_archive_sync возвращают False и не читают сообщения/профили; SKAZ_GITHUB_TOKEN не меняет это поведение.
 - Уже существующие архивы остаются нетронутыми. Отдельная загрузка обезличенной технической диагностики сохранена.
+
+## Межмировые консультации
+- Вопрос Сказа о находке связывается с конкретным Telegram-сообщением; совет фиксируется только если тот же человек отвечает reply на этот вопрос.
+- SQLite API: create_skaz_artifact_consultation_prompt, get_pending_skaz_artifact_consultation, record_skaz_artifact_advice, resolve_skaz_artifact_consultation, get_due_skaz_artifact_consultations, complete_skaz_artifact_consultation_outcome.
+- Всегда запрашивать консультации с точными chat_id и user_id. Не использовать групповой поиск для личного совета.
+- Решение Сказа сохраняется в decision_reply; followup_day = decision_day + 3. Поздний ответ записывается один раз в outcome_reply.
+- forget_person_data удаляет и эти консультации. Они не архивируются в GitHub.
