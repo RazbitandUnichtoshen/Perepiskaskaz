@@ -56,7 +56,7 @@ def evaluate_chain(chain):
     history = []
     failures = []
     for index, step in enumerate(chain.get("steps", []), start=1):
-        context = "\\n".join(history[-18:])
+        context = "\n".join(history[-18:])
         answer = respond(
             step.get("message", ""),
             context=context,
@@ -105,4 +105,4 @@ def run_suite(path=CASES_PATH, chains_path=CHAINS_PATH):
 if __name__ == "__main__":
     report = run_suite()
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    raise SystemExit(0 if not report["failed"] else 1)
+    raise SystemExit(0 if not report["failed"] and not report["chains"]["failed"] else 1)
