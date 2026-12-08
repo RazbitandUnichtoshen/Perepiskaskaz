@@ -366,9 +366,11 @@ class AndroidPanelDiagnosticUploadTests(unittest.TestCase):
                 "timestamp": "2026-12-08T19:59:00Z",
                 "event": "telegram_connected",
             }) + "\n", encoding="utf-8")
-            with patch.object(diagnostics, "DATA_DIR", directory), \\
-                 patch.object(diagnostics, "DIAGNOSTICS_FILE", core_log), \\
-                 patch.object(diagnostics.aiohttp, "ClientSession", FakeSession):
+            with (
+                patch.object(diagnostics, "DATA_DIR", directory),
+                patch.object(diagnostics, "DIAGNOSTICS_FILE", core_log),
+                patch.object(diagnostics.aiohttp, "ClientSession", FakeSession),
+            ):
                 result = asyncio.run(diagnostics.upload_diagnostics("test-token"))
 
         assert result is True
