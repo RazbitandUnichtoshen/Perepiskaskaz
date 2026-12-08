@@ -4,10 +4,12 @@ This module owns only local inference. Queue priority and provider routing live
 in ai_orchestrator.py; Android Java bridge and diagnostics are injected.
 """
 import asyncio
+import json
 import os
 import re
 import threading
 import time
+import urllib.request
 
 
 def _compact_markdown_sections(text, preferred_titles, per_section_chars, fallback_chars):
@@ -131,6 +133,30 @@ def build_local_model_system_prompt(system):
 
 
 
+def _ollama_generate(system, prompt):
+    """Native Windows/Linux local provider; Ollama owns the model runtime."""
+    base = os.getenv("SKAZ_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+    model = os.getenv("SKAZ_OLLAMA_MODEL", "qwen2.5:3b").strip()
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": build_local_model_system_prompt(system)},
+            {"role": "user", "content": str(prompt or "")[-6000:]},
+        ],
+        "stream": False,
+        "options": {"temperature": 0.7, "num_predict": 512},
+    }
+    request = urllib.request.Request(
+        base + "/api/chat",
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=75) as response:
+        data = json.loads(response.read().decode("utf-8"))
+    return str(data.get("message", {}).get("content", "") or "").strip()
+
+
 def local_model_response(system, prompt, *, available, call_lock, diagnostic, has_unexpected_script):
     """Call the optional Android LiteRT-LM bridge without queueing overlapping inference."""
     if not available():
@@ -141,11 +167,19 @@ def local_model_response(system, prompt, *, available, call_lock, diagnostic, ha
         diagnostic("local_model_busy", stage="previous_inference_still_running")
         return ""
     try:
-        from java import jclass
-        runtime = jclass("com.skaz.manager.LocalModelRuntime")
-        local_system = build_local_model_system_prompt(system)
         started = time.monotonic()
-        answer = runtime.generate(local_system, str(prompt or "")[-6000:])
+        if os.getenv("SKAZ_LOCAL_PROVIDER", "").strip().lower() == "ollama":
+            answer = _ollama_generate(system, prompt)
+            backend = "ollama:" + os.getenv("SKAZ_OLLAMA_MODEL", "qwen2.5:3b")
+        else:
+            from java import jclass
+            runtime = jclass("com.skaz.manager.LocalModelRuntime")
+            local_system = build_local_model_system_prompt(system)
+            answer = runtime.generate(local_system, str(prompt or "")[-6000:])
+            try:
+                backend = str(runtime.activeBackendName())
+            except Exception:
+                backend = "unreported"
         value = re.sub(r"<think>.*?</think>", "", str(answer or ""), flags=re.IGNORECASE | re.DOTALL).strip()
         elapsed = int((time.monotonic() - started) * 1000)
         if not value:
@@ -154,10 +188,6 @@ def local_model_response(system, prompt, *, available, call_lock, diagnostic, ha
         if has_unexpected_script(value):
             diagnostic("local_model_output_rejected", reason="unexpected_script", elapsed_ms=elapsed, response_chars=len(value))
             return ""
-        try:
-            backend = str(runtime.activeBackendName())
-        except Exception:
-            backend = "unreported"
         diagnostic(
             "local_model_success", backend=backend,
             elapsed_ms=elapsed, response_chars=len(value),
