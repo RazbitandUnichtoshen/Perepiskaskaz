@@ -695,8 +695,18 @@ def test_canon_history_recording_is_shared_by_offline_and_ai_reply_paths():
     ]
     assert len(call_statements) == 1
     call_statement = call_statements[0]
-    delivery_loops = [
+    response_try = next(
         node for node in ast.walk(function)
+        if isinstance(node, ast.Try) and any(
+            isinstance(statement, ast.Expr)
+            and isinstance(statement.value, ast.Call)
+            and isinstance(statement.value.func, ast.Name)
+            and statement.value.func.id == "record_canon_stories_from_reply"
+            for statement in node.body
+        )
+    )
+    delivery_loops = [
+        node for statement in response_try.body for node in ast.walk(statement)
         if isinstance(node, ast.For)
         and isinstance(node.iter, ast.Call)
         and isinstance(node.iter.func, ast.Name)
