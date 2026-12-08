@@ -375,7 +375,7 @@ def test_kagalot_small_talk_reports_only_grounded_local_state():
     assert decision["intent"] == "local_news"
     assert decision["can_handle_offline"] is True
     answer = respond("Что нового в Кагалоте?", life_state=state)
-    assert "без больших новостей" in answer
+    assert "больших новостей пока нет" in answer
     assert "Соляном ряду" in answer
     assert "следы старого посыльного" in answer
     assert "мелкий дождь" in answer
