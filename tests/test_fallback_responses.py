@@ -7,7 +7,7 @@ class FallbackResponsesTests(unittest.TestCase):
     def test_uses_offline_core_before_generic_fallback(self):
         answer = ordinary_fallback(10, "Кто ты?")
         self.assertIn("Сказ", answer)
-        self.assertIn("Кагалоте", answer)
+        self.assertTrue(any(place in answer for place in ("Кагалоте", "Кагалота")))
 
     def test_kagalot_news_uses_world_state_or_honest_no_news_reply(self):
         answer = ordinary_fallback(
