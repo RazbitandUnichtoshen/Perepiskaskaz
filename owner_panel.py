@@ -406,7 +406,7 @@ async def _deliver_action(action_id, app, owner_id, schedule_archive):
             _set_action(action_id, "cancelled", error="event_time_passed")
             with connect() as db:
                 db.execute(
-                    "UPDATE owner_panel_events SET status='expired',updated_at=? WHERE action_id=? AND status='planned'",
+                    "UPDATE owner_panel_events SET status='expired',updated_at=? WHERE action_id=? AND status IN ('planned','due')",
                     (_utc_now(), action_id),
                 )
             return {"status": "cancelled", "message": "Время события уже прошло; приглашение не отправлено."}
