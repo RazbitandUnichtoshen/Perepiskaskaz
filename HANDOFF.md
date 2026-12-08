@@ -26,7 +26,7 @@
 - Инициативные сообщения ограничены частотой и quiet hours; пользователь должен сам начать личный чат с ботом.
 
 ## Текущая техническая точка — 2026-12-08
-- Последний подтверждённый `main` HEAD: `23cc0a260ade255616007cb25c7648cf038fc32c`.
+- Последний проверенный кодовый HEAD `main`: `23cc0a260ade255616007cb25c7648cf038fc32c`; после него обновлялась только документация.
 - PR #5 (provider circuit breaker/local fallback) влит: `0a4fd68bdb600e1be798778c7446500327d41cdc`; Validate run `48123573120` — success, **384 passed, 3 subtests passed**.
 - PR #6 (optional SQLite FTS5/BM25 retrieval) влит: `9bf526188866b00dd1a027bb1ce05cc0f7a9818e`; Validate run `48124673239` — success, **385 passed, 3 subtests passed**.
 - PR #7 (recovery of deferred personal/group memory analysis) влит: `23cc0a260ade255616007cb25c7648cf038fc32c`; Validate run `48125435371` — success, **388 passed, 3 subtests passed**; compileall прошёл.
