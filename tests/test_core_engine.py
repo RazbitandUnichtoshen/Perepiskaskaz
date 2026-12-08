@@ -206,3 +206,38 @@ class DialogueDirectorTests(unittest.TestCase):
         from core_engine import analyze_message
         decision = analyze_message("Посоветуй, как выбрать между двумя вариантами")
         self.assertTrue(decision["can_handle_offline"])
+
+
+class ContextualDialogueActTests(unittest.TestCase):
+    def test_conditional_follow_up_stays_attached_to_previous_topic(self):
+        from core_engine import analyze_message
+        decision = analyze_message("А если он откажется?")
+        self.assertEqual(decision["intent"], "follow_up")
+        self.assertEqual(decision["act"], "continue_topic")
+        self.assertEqual(decision["strategy"], "contextual_ai")
+
+    def test_alternative_follow_up_phrasings_are_contextual(self):
+        from core_engine import analyze_message
+        for message in ("А что насчёт второго варианта?", "В таком случае что дальше?", "И тогда?"):
+            with self.subTest(message=message):
+                self.assertEqual(analyze_message(message)["intent"], "follow_up")
+
+    def test_correction_is_detected_without_requiring_comma(self):
+        from core_engine import analyze_message
+        decision = analyze_message("Ты меня не так понял")
+        self.assertEqual(decision["intent"], "correction")
+        self.assertEqual(decision["act"], "repair")
+        self.assertEqual(decision["strategy"], "contextual_ai")
+
+    def test_explicit_clarification_request_is_not_misclassified_as_generic_question(self):
+        from core_engine import analyze_message
+        decision = analyze_message("Объясни проще, я не понял")
+        self.assertEqual(decision["intent"], "clarification")
+        self.assertEqual(decision["act"], "clarify")
+        self.assertEqual(decision["reason"], "needs_contextual_explanation")
+
+    def test_request_to_explain_a_term_is_contextual(self):
+        from core_engine import analyze_message
+        decision = analyze_message("Что значит это слово?")
+        self.assertEqual(decision["intent"], "clarification")
+        self.assertFalse(decision["can_handle_offline"])
