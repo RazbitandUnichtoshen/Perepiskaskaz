@@ -47,7 +47,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS memory_consents(chat_id INTEGER NOT NULL,user_id INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,updated_at TEXT NOT NULL,explicit INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(chat_id,user_id));
         CREATE TABLE IF NOT EXISTS private_contacts(chat_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1, last_user_at TEXT NOT NULL, last_sent_at TEXT);
         CREATE TABLE IF NOT EXISTS user_preferences(user_id INTEGER PRIMARY KEY, preferred_name TEXT NOT NULL, updated_at TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, user_id INTEGER NOT NULL, display_name TEXT NOT NULL, message TEXT NOT NULL, telegram_message_id INTEGER, created_at TEXT, analysed INTEGER NOT NULL DEFAULT 0, person_analysed INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, user_id INTEGER NOT NULL, display_name TEXT NOT NULL, message TEXT NOT NULL, telegram_message_id INTEGER, created_at TEXT, analysed INTEGER NOT NULL DEFAULT 0, person_analysed INTEGER NOT NULL DEFAULT 0);\n        CREATE TABLE IF NOT EXISTS telegram_message_receipts(chat_id INTEGER NOT NULL, telegram_message_id INTEGER NOT NULL, recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(chat_id,telegram_message_id));
         CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id,id);
         CREATE INDEX IF NOT EXISTS idx_messages_pending ON messages(chat_id,analysed,id);
         CREATE TABLE IF NOT EXISTS profiles(chat_id INTEGER NOT NULL,user_id INTEGER NOT NULL,display_name TEXT NOT NULL,profile TEXT NOT NULL,PRIMARY KEY(chat_id,user_id));
@@ -105,7 +105,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS memory_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,memory_json TEXT NOT NULL,created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_memory_revisions_chat ON memory_revisions(chat_id,id);
         """)
-        consent_columns = {row["name"] for row in c.execute("PRAGMA table_info(memory_consents)")}
+        # Preserve old transcript rows, but seed receipts so Telegram replays cannot\n        # create another copy of a message already present in the legacy database.\n        c.execute(\n            "INSERT OR IGNORE INTO telegram_message_receipts(chat_id,telegram_message_id) "\n            "SELECT DISTINCT chat_id,telegram_message_id FROM messages WHERE telegram_message_id IS NOT NULL"\n        )\n        consent_columns = {row["name"] for row in c.execute("PRAGMA table_info(memory_consents)")}
         if "explicit" not in consent_columns:
             c.execute("ALTER TABLE memory_consents ADD COLUMN explicit INTEGER NOT NULL DEFAULT 0")
             # Older versions allowed disabling memory. The current bot uses automatic
@@ -386,12 +386,21 @@ def set_enabled(chat, value):
 
 
 def save_message(chat, user, name, message, msg_id, created):
+    """Persist one Telegram message once, even if Telegram replays its update."""
     with connect() as c:
+        if msg_id is not None:
+            receipt = c.execute(
+                "INSERT OR IGNORE INTO telegram_message_receipts(chat_id,telegram_message_id) VALUES(?,?)",
+                (int(chat), int(msg_id)),
+            )
+            if receipt.rowcount == 0:
+                return False
         c.execute(
             "INSERT INTO messages(chat_id,user_id,display_name,message,telegram_message_id,created_at) "
             "VALUES(?,?,?,?,?,?)",
             (chat, user, name, message, msg_id, created),
         )
+    return True
 
 
 def get_chat_archive_last_upload(chat):
@@ -546,6 +555,10 @@ def import_messages(chat, rows):
                 "VALUES(?,?,?,?,?,?,1)",
                 (chat, int(row["user_id"]), str(row["display_name"])[:120],
                  str(row["message"]), msg_id, str(row["created_at"])),
+            )
+            c.execute(
+                "INSERT OR IGNORE INTO telegram_message_receipts(chat_id,telegram_message_id) VALUES(?,?)",
+                (int(chat), msg_id),
             )
             existing.add(msg_id)
             inserted += 1
