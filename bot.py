@@ -17,6 +17,7 @@ from shop import is_shop_intent, process_purchase, format_shop_context, record_s
 from npc_life import format_npc_context, format_acquaintances, format_npc_profile, format_npc_meetings, accept_npc_meeting, decline_npc_meeting, NPCS
 from canon_history import record_canon_stories_from_reply
 from diagnostics import record_diagnostic, upload_diagnostics, upload_chat_conversation
+from owner_panel import owner_panel_loop
 from openrouter_policy import FreeModelQuota, is_daily_free_limit, is_free_model
 from core_engine import analyze_message, respond as core_respond
 from conversation_memory import (
@@ -2382,6 +2383,12 @@ async def start_background_loops(app):
     app.create_task(private_initiative_loop(app), name="skaz-private-initiative")
     app.create_task(group_initiative_loop(app), name="skaz-group-initiative")
     app.create_task(living_world_loop(app), name="skaz-living-world")
+    panel_data_dir = Path(os.getenv("SKAZ_DATA_DIR", str(Path(__file__).parent)))
+    app.create_task(
+        owner_panel_loop(app, panel_data_dir, SUPERADMIN_TELEGRAM_ID,
+                         build_skaz_system_prompt, ask_ai, schedule_chat_archive_sync),
+        name="skaz-owner-panel",
+    )
 
 
 def main():
