@@ -161,7 +161,7 @@ def _location_phrase(value: str) -> str:
 
 
 def _asks_about_other_weather_location(text: str) -> bool:
-    match = re.search(r"\\bпогод[аыеу]?\\s+(?:в|для)\\s+([а-яё-]+)", str(text or "").casefold())
+    match = re.search(r"\bпогод[аыеу]?\s+(?:в|для)\s+([а-яё-]+)", str(text or "").casefold())
     return bool(match and not match.group(1).startswith("кагалот"))
 
 
@@ -217,7 +217,7 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             "Обращайся, если снова понадобится.",
             "Да пустяки. Главное, что дело сдвинулось.",
         ), context=context, seed=text)
-    if re.search(r"\b(?:как(?:ая)? погода|что там с погодой|что у вас за окном|как там погода)\b", lower) and life_state:
+    if re.search(r"\b(?:как(?:ая)? погода|как у вас погода|как там у вас с погодой|что там с погодой|что у вас за окном|как там погода)\b", lower) and life_state and not _asks_about_other_weather_location(lower):
         weather = str(life_state.get("weather") or "").strip()
         if weather:
             location = str(life_state.get("location") or "").strip()
@@ -390,7 +390,7 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
                       mood="playful", strategy="offline", can_handle_offline=True,
                       reason="stable_self_description")
         return result
-    if re.search(r"\b(?:как(?:ая)? погода|что там с погодой|что у вас за окном|как там погода)\b", lower) and life_state and life_state.get("weather"):
+    if re.search(r"\b(?:как(?:ая)? погода|как у вас погода|как там у вас с погодой|что там с погодой|что у вас за окном|как там погода)\b", lower) and life_state and life_state.get("weather") and not _asks_about_other_weather_location(lower):
         result.update(intent="weather", act="share", confidence=0.96,
                       mood="casual", strategy="offline", can_handle_offline=True,
                       reason="grounded_current_world_state")
