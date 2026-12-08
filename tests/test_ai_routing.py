@@ -701,4 +701,4 @@ def test_canon_history_recording_is_shared_by_offline_and_ai_reply_paths():
         and isinstance(node.func, ast.Attribute)
         and node.func.attr == "reply_text"
     ]
-    assert reply_send_lines and call_statement.lineno < min(reply_send_lines)    )
+    assert reply_send_lines and call_statement.lineno < min(reply_send_lines)
