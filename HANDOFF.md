@@ -295,3 +295,13 @@
 - Added configure_runtime_paths() and a regression test that binds storage.DB to a simulated app-private files/skaz directory.
 - bot.main() now runs a read-only SQLite health snapshot immediately after init_db(). Only operational metadata is logged; no database path or conversation content is emitted.
 - Physical Android installation/restart and actual on-device database verification remain pending. No APK was built and no device service was started/stopped.
+
+
+## Панель владельца — календарь и отложенная доставка, 2026-12-08
+- В owner_panel_actions добавлены event_at, event_location и deliver_at с миграцией существующей SQLite-схемы.
+- Добавлена owner_panel_events: отдельная календарная запись события, связанная с адресатом, временем, местом, статусом приглашения и вычисленным днём мира.
+- Сюжетное приглашение содержит дату и место; после подтверждения событие сохраняется в календаре. При наступлении дня событие попадает в дневную летопись с явным уточнением, что факт встречи не подтверждён.
+- Отложенные сообщения переходят в status=scheduled и доставляются фоновым циклом; отправка атомарно claim-ится, quiet/доступность проверяется повторно, отмена возможна до отправки. Просроченное приглашение не отправляется.
+- Android OwnerPanelActivity получил системные date/time pickers для события и отложенной отправки; часовой пояс берётся с устройства, backend нормализует время в UTC.
+- Добавлены тесты на сохранение события, доставку отложенного сообщения ровно один раз и наступление календарного события.
+- CI для коммита 7e1c582d ещё выполнялся на момент записи; новый Android compile check для d553d4a0 и Validate для d553d4a0 ожидаются. APK не собирался и устройство не проверялось.
