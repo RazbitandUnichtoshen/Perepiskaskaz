@@ -30,7 +30,7 @@ from local_model import (
     local_model_response_async as run_local_model_async,
 )
 from core_engine import analyze_message, respond as core_respond
-from creative_context import CREATIVE_DOCS, relevant_creative
+from creative_context import relevant_creative
 from creative_life import build_creative_life_context, extract_creative_life_event, record_creative_life_event
 from fallback_responses import ordinary_fallback as _ordinary_fallback
 from conversation_memory import (
