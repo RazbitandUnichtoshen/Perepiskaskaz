@@ -115,7 +115,7 @@ class App(tk.Tk):
         except Exception: pass
         self.cfg=read_config(); self.process=None; self.selected_action=""; self.recipients=[]; self.state={}
         self.chat_loop=None; self.chat_thread=None; self.chat_bot=None; self.chat_ready=threading.Event()
-        self.chat_engine_error=None; self.chat_message_counter=-1; self.chat_pending=False
+        self.chat_engine_error=None; self.chat_message_counter=-1; self.chat_pending=False; self.chat_window=None
         self.ui(); self.refresh_all(); self.after(1500,self.tick); self.protocol("WM_DELETE_WINDOW",self.on_close)
     def label(self,p,t,color=FG,size=10,bold=False):
         return tk.Label(p,text=t,bg=p.cget("bg"),fg=color,font=("Segoe UI"+(" Semibold" if bold else ""),size),anchor="w")
@@ -130,12 +130,13 @@ class App(tk.Tk):
         st.configure("Treeview",background=PANEL,fieldbackground=PANEL,foreground=FG,rowheight=27); st.configure("Treeview.Heading",background=PANEL2,foreground=GOLD)
         h=tk.Frame(self,bg=BG,padx=22,pady=16); h.pack(fill="x"); self.label(h,"СКАЗ",GOLD,23,True).pack(side="left")
         self.label(h,"  единое ядро · Windows + Telegram",MUTED).pack(side="left",pady=(8,0))
+        self.button(h,"ОТКРЫТЬ ЧАТ",self.open_chat_window,True).pack(side="right",padx=(8,0))
         self.runtime_status=self.label(h,"● остановлен",MUTED,10,True); self.runtime_status.pack(side="right",pady=(8,0))
         tabs=ttk.Notebook(self); tabs.pack(fill="both",expand=True,padx=18,pady=(0,16))
         self.pages={}
-        for key,title in (("home","Главная"),("chat","Общение со Сказом"),("owner","Панель владельца"),("memory","Память"),("books","Книги и канон"),("logs","Журналы"),("settings","Настройки и API")):
+        for key,title in (("home","Главная"),("owner","Панель владельца"),("memory","Память"),("books","Книги и канон"),("logs","Журналы"),("settings","Настройки и API")):
             p=tk.Frame(tabs,bg=BG,padx=18,pady=16); tabs.add(p,text=title); self.pages[key]=p
-        self.build_home(); self.build_chat(); self.build_settings(); self.build_owner(); self.build_memory(); self.build_books(); self.build_logs()
+        self.build_home(); self.build_settings(); self.build_owner(); self.build_memory(); self.build_books(); self.build_logs()
     def build_home(self):
         p=self.pages["home"]; self.section(p,"СОСТОЯНИЕ ЯДРА")
         self.status_text=tk.Text(p,height=5,bg=PANEL,fg=FG,relief="flat",padx=12,pady=10,wrap="word"); self.status_text.pack(fill="x")
@@ -148,8 +149,17 @@ class App(tk.Tk):
         self.section(p,"ВОЗМОЖНОСТИ")
         self.label(p,"Полный существующий runtime: Telegram-команды и ответы, личная и групповая память, канон и книги, мир и инициативность, фоновые задачи, архивы, диагностика, панель владельца. Маршрутизация ИИ использует OpenRouter, локальную Qwen через Ollama и автономное ядро. Секреты защищены Windows DPAPI.",FG).pack(anchor="w")
 
-    def build_chat(self):
-        p=self.pages["chat"]
+    def open_chat_window(self):
+        if self.chat_window is not None and self.chat_window.winfo_exists():
+            self.chat_window.deiconify(); self.chat_window.lift(); self.chat_window.focus_force(); return
+        self.chat_window=tk.Toplevel(self)
+        self.chat_window.title("Сказ — личная беседа")
+        self.chat_window.geometry("820x700"); self.chat_window.minsize(620,480); self.chat_window.configure(bg=BG)
+        try:
+            if (BASE/"skaz.ico").exists(): self.chat_window.iconbitmap(str(BASE/"skaz.ico"))
+        except Exception: pass
+        self.chat_window.protocol("WM_DELETE_WINDOW",self.close_chat_window)
+        p=self.chat_window
         self.section(p,"ЛИЧНАЯ БЕСЕДА СО СКАЗОМ")
         self.label(p,"Сообщения проходят через то же ядро, характер, память, книги и маршрутизацию ИИ, что и Telegram. Переписка сохраняется в общей базе этого ПК.",MUTED).pack(anchor="w")
         self.chat_status=self.label(p,"Готов к беседе. Telegram runtime можно не запускать.",GREEN); self.chat_status.pack(anchor="w",pady=(7,8))
@@ -162,7 +172,12 @@ class App(tk.Tk):
         self.button(row,"ОТПРАВИТЬ",self.send_chat_message,True).pack(side="left",padx=(10,0),fill="y")
         self.load_chat_history()
 
+    def close_chat_window(self):
+        if self.chat_window is not None and self.chat_window.winfo_exists(): self.chat_window.destroy()
+        self.chat_window=None
+
     def _chat_append(self,speaker,message):
+        if self.chat_window is None or not self.chat_window.winfo_exists(): return
         self.chat_history.configure(state="normal")
         self.chat_history.insert("end",f"{speaker}\\n{message.strip()}\\n\\n")
         self.chat_history.see("end"); self.chat_history.configure(state="disabled")
@@ -251,7 +266,7 @@ class App(tk.Tk):
         return replies
 
     def send_chat_message(self):
-        if self.chat_pending: return
+        if self.chat_pending or self.chat_window is None or not self.chat_window.winfo_exists(): return
         content=self.chat_input.get("1.0","end").strip()
         if not content: return
         self.chat_input.delete("1.0","end"); self._chat_append("Вы",content)
@@ -262,7 +277,8 @@ class App(tk.Tk):
         if not self.chat_ready.is_set():
             self.after(150,self._dispatch_chat_when_ready,content); return
         if self.chat_engine_error:
-            self.chat_status.configure(text=f"Ошибка запуска ядра: {self.chat_engine_error}",fg=RED)
+            if self.chat_window is not None and self.chat_window.winfo_exists():
+                self.chat_status.configure(text=f"Ошибка запуска ядра: {self.chat_engine_error}",fg=RED)
             self.chat_pending=False; return
         future=asyncio.run_coroutine_threadsafe(self._process_desktop_message(content),self.chat_loop)
         future.add_done_callback(lambda f:self.after(0,self._finish_chat_message,f))
@@ -270,6 +286,7 @@ class App(tk.Tk):
     def _finish_chat_message(self,future):
         try:
             replies=future.result()
+            if self.chat_window is None or not self.chat_window.winfo_exists(): return
             if replies:
                 for reply in replies: self._chat_append("Сказ",reply)
                 self.chat_status.configure(text="Ответ сохранён в общей памяти Сказа на этом ПК.",fg=GREEN)
