@@ -596,3 +596,12 @@
 - Добавлены тесты tests/test_owner_panel.py на список адресатов, owner gate, генерацию черновика и идемпотентную отправку.
 - Планирование по времени и фактическое создание сюжетных событий в world-state оставлены следующим этапом. APK не собирался, ручная проверка Android не выполнялась.
 - Кодовые коммиты: d4ad343, f58df28, dbf817f, 9b2b913, dea97c0, 54c7ecb, b45034d, b161599. Validate #1168 (run 48065748784) — success: 302 passed, 3 subtests passed. Android Kotlin compile check #17 (run 48065693229) — success: Kotlin и Java compile tasks прошли; APK packaging не выполнялся. Python integration/tests commit: b1615992480b79258e0262d1784f23fe69ebad6b; Android source compile commit: b45034dcd81765a07b7917006fadec5bf3b38eab.
+
+
+
+## 2026-12-08 — SQLite migrations and safe diagnostics
+- Validate #1160 (run 48064946259) — success: 298 passed, 3 subtests. Подтверждена миграция legacy messages: исходная запись сохранена, person_analysed добавлен с безопасным default.
+- В diagnostics.py добавлена read-only проверка SQLite: размер, наличие WAL/SHM, quick_check и integrity_check. Отсутствующая база не создаётся; повреждённая не ремонтируется и не удаляется.
+- Добавлены тесты для отсутствующей БД, рабочей WAL-БД и повреждённого файла.
+- Validate #1176 (run 48066148162) — success: **302 passed, 3 subtests**; compileall прошёл.
+- Android runtime и физическое восстановление после перезапуска не проверялись.

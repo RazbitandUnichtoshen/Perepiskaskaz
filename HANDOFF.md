@@ -280,3 +280,11 @@
 - Добавлен tests/test_owner_panel.py для адресатов, owner gate, черновика и idempotent delivery.
 - Validate #1168 (run 48065748784) — success: 302 passed, 3 subtests; Android Kotlin compile check #17 (run 48065693229) — success. Первый слой ещё не собран в APK и не проверен на Android. Не запускать сборку APK без отдельной просьбы владельца.
 - Следующие этапы: реальные world-state events и планирование сообщений. Не утверждать, что они уже работают.
+
+
+
+## SQLite migration and diagnostics — 2026-12-08
+- Validate #1160 (48064946259): success, 298 passed, 3 subtests; legacy messages migration confirmed.
+- Added read-only SQLite inspection in diagnostics.py (quick_check, integrity_check, file size, WAL/SHM presence; no create/repair/delete).
+- Validate #1176 (48066148162): success, **302 passed, 3 subtests**. Added tests for missing, healthy WAL and corrupt DB cases.
+- Android runtime/physical DB state remains unverified. No APK build or live Telegram test was performed.

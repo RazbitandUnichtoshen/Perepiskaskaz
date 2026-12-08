@@ -261,3 +261,11 @@
 - [x] Добавлен тест legacy messages migration: исходная запись остаётся доступна, поле person_analysed появляется со значением по умолчанию.
 - [ ] Подтвердить последний тест штатным CI для коммита a0ce1eeae39ca4654875a92ab6379687bb2eb637.
 - [ ] После зелёного CI перейти к read-only диагностике повреждённой БД и плану восстановления без автоматического destructive repair.
+
+
+
+## SQLite migrations and diagnostics — 2026-12-08
+- [x] Validate #1160: 298 passed, 3 subtests; legacy messages migration passed.
+- [x] Added read-only SQLite health inspection: quick_check, integrity_check, size and WAL/SHM metadata; no automatic repair or deletion.
+- [x] Validate #1176: 302 passed, 3 subtests; missing/healthy-WAL/corrupt database cases passed.
+- [ ] Plan a user-controlled Android runtime check of the actual database after app restart; Python tests do not establish device state.

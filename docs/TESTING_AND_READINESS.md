@@ -92,3 +92,12 @@
 ### Результаты CI по SQLite persistence
 - Validate #1155, run 48064725595 — success: 298 passed, 3 subtests passed. Включает тест восстановления SQLite после reopen, integrity_check и миграцию legacy person_profiles.
 - Следом добавлен тест legacy messages migration: сохранность старой строки и добавление person_analysed без потери истории (коммит a0ce1eeae39ca4654875a92ab6379687bb2eb637). Для него CI ещё ожидается; не считать подтверждённым до следующего штатного прогона.
+
+
+
+### SQLite migration + read-only health diagnostics — 2026-12-08
+- Validate #1160 (run 48064946259) — success: 298 passed, 3 subtests passed. Подтверждена миграция legacy messages с сохранением записи и добавлением person_analysed.
+- Добавлена `diagnostics.inspect_sqlite_database()`: read-only открытие через SQLite URI `mode=ro`, `query_only`, проверка `quick_check` и `integrity_check`, размер БД и наличие WAL/SHM.
+- Отсутствующая база не создаётся; повреждённая не исправляется и не удаляется. Ошибка возвращается типом, без раскрытия пути или содержимого.
+- Тесты покрывают missing, healthy WAL database и corrupt file. Validate #1176 (run 48066148162) — success: **302 passed, 3 subtests passed**; compileall и SQLite storage job прошли.
+- Это тесты Python storage/diagnostics. Реальное состояние базы на Android-устройстве и восстановление процесса ими не проверялись.
