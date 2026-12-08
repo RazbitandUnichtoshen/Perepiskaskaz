@@ -155,9 +155,31 @@ def test_lived_choice_updates_state_relationship_and_ledger_once(tmp_path, monke
     relations = storage.get_skaz_npc_relationships()
     leven = next(item for item in relations if item["npc_id"] == "leven")
     assert leven["encounters"] == 1
+    assert leven["trust"] == 1
+    assert leven["bond"] == "знакомые"
     ledger = storage.get_skaz_life_ledger(day_index=12, limit=10)
     entries = [entry for row in ledger for entry in row["entries"]]
     assert sum(entry["kind"] == "creative_story" for entry in entries) == 1
+
+
+def test_story_choice_can_damage_trust_without_friendship_by_encounter_count(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    story = next(
+        item for item in creative_life.load_creative_life_stories()
+        if item["story_id"] == "neighbor_in_the_rain"
+    )
+    scene = story["scenes"][2]
+    choice = next(item for item in scene["choices"] if item["choice_id"] == "distort_message")
+    creative_life.record_creative_life_event(
+        {"story": story, "scene": scene, "choice": choice, "summary": choice["outcome"]},
+        30, "2026-12-09T00:00:00+00:00",
+    )
+    leven = next(
+        item for item in storage.get_skaz_npc_relationships()
+        if item["npc_id"] == "leven"
+    )
+    assert leven["trust"] == -3
+    assert leven["bond"] == "напряжённые отношения"
 
 
 def test_completed_story_is_not_offered_again(tmp_path, monkeypatch):
