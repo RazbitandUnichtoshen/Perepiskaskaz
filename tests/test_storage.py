@@ -670,8 +670,10 @@ def test_legacy_message_schema_migration_preserves_messages_and_adds_person_trac
 
 def test_committed_wal_transaction_survives_abrupt_process_exit(tmp_path, monkeypatch):
     """A committed write remains visible after its writer exits without cleanup."""
-    monkeypatch.setattr(storage, "DB", tmp_path / "crash_commit.db")
-    monkeypatch.setenv("SKAZ_DATA_DIR", str(tmp_path))
+    data_dir = tmp_path / "child-data"
+    data_dir.mkdir()
+    monkeypatch.setattr(storage, "DB", data_dir / "group_chronicle.db")
+    monkeypatch.setenv("SKAZ_DATA_DIR", str(data_dir))
     repository_root = Path(__file__).resolve().parents[1]
     script = """
 import os
@@ -710,8 +712,10 @@ os._exit(23)
 
 def test_uncommitted_wal_transaction_is_rolled_back_after_abrupt_process_exit(tmp_path, monkeypatch):
     """A killed writer must not expose a partially written transaction."""
-    monkeypatch.setattr(storage, "DB", tmp_path / "crash_rollback.db")
-    monkeypatch.setenv("SKAZ_DATA_DIR", str(tmp_path))
+    data_dir = tmp_path / "child-data"
+    data_dir.mkdir()
+    monkeypatch.setattr(storage, "DB", data_dir / "group_chronicle.db")
+    monkeypatch.setenv("SKAZ_DATA_DIR", str(data_dir))
     repository_root = Path(__file__).resolve().parents[1]
     script = """
 import os
