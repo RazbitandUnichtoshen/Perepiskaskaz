@@ -67,7 +67,10 @@ async def ask_ai(system, prompt, *, temperature=0.7, images=None, background=Fal
             breaker.record_success()
             return answer
         except Exception as error:
-            if not isinstance(error, quota_error_types):
+            if isinstance(error, quota_error_types):
+                # Quota/deferred work is not provider health; release a half-open probe.
+                breaker.abandon_probe()
+            else:
                 breaker.record_failure()
                 diagnostic("openrouter_circuit_failure", stage="provider_failure", failure_count=breaker.failure_count)
             if not background and not images:
