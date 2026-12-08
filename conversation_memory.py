@@ -111,7 +111,7 @@ def relevant_continuity(memory, query, limit=8):
             if overlap:
                 ranked.append((overlap * 3 + priority, category, text))
     ranked.sort(key=lambda row: (-row[0], row[1], row[2]))
-    return [f"[{category}] {text}" for _, category, text in ranked[:max(1, min(int(limit), 12))]
+    return [f"[{category}] {text}" for _, category, text in ranked[:max(1, min(int(limit), 12))]]
 
 
 def format_continuity(memory, query, limit=8):
