@@ -31,7 +31,10 @@ from local_model import (
 )
 from core_engine import analyze_message, respond as core_respond
 from creative_context import relevant_creative
-from creative_life import build_creative_life_context, extract_creative_life_event, record_creative_life_event
+from creative_life import (
+    build_creative_life_context, extract_creative_life_event, record_creative_life_event,
+    offered_offscreen_event_ids_for_scenes,
+)
 from fallback_responses import ordinary_fallback as _ordinary_fallback
 from conversation_memory import (
     parse_continuity, merge_continuity, format_continuity, build_continuity_query,
@@ -1205,6 +1208,9 @@ async def respond(update,context):
     creative_life_context, offered_creative_scene_ids = build_creative_life_context(
         content, int(world_snapshot_now["day_index"])
     )
+    offered_creative_offscreen_ids = offered_offscreen_event_ids_for_scenes(
+        offered_creative_scene_ids
+    )
     pending_creative_life_event = None
     if creative_materials:
         creative_sources = re.findall(r"^\[([^\]\n]+)\]", creative_materials, flags=re.MULTILINE)
@@ -1305,7 +1311,7 @@ async def respond(update,context):
             )
             answer=await ask_ai(system_prompt,prompt,images=image_bytes or None)
             answer, pending_creative_life_event = extract_creative_life_event(
-                answer, offered_creative_scene_ids
+                answer, offered_creative_scene_ids, offered_creative_offscreen_ids
             )
             artifact_decision_made = bool(artifact_consultation and artifact_consultation.get("status") == "advice_received")
         if not preferred_name and re.search(r"(?iu)как (?:тебя зовут|мне к тебе обращаться|мне тебя называть)", answer):
@@ -1934,6 +1940,9 @@ async def private_initiative_loop(app):
                 interworld_context=living_state.get("interworld_context") or format_interworld_context()
                 creative_life_context, offered_creative_scene_ids = build_creative_life_context(
                     "Как дела?", int(snapshot["day_index"]), allow_new=True
+                )
+                offered_creative_offscreen_ids = offered_offscreen_event_ids_for_scenes(
+                    offered_creative_scene_ids
                 )
                 diary=get_skaz_diary(contact["chat_id"],limit=12)
                 diary_text="\n".join(
