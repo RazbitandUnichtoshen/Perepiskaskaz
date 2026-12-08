@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import bot  # noqa: E402
+import creative_life  # noqa: E402
 
 SCENARIOS_PATH = ROOT / "eval" / "runtime_dialogue_scenarios.json"
 
@@ -51,6 +52,7 @@ class DialogueHarness:
         self.transcript = []
         self.prompts = []
         self.sent = []
+        self.creative_events = []
         self.turn_number = 0
         self._stack = None
 
@@ -90,6 +92,8 @@ class DialogueHarness:
             "record_diagnostic": lambda *a, **k: None,
             "send_reply_parts": self._send_reply_parts,
             "record_canon_stories_from_reply": lambda *a, **k: None,
+            "build_creative_life_context": self._creative_life_context,
+            "record_creative_life_event": self._record_creative_life_event,
             "save_skaz_diary": self._save_diary,
             "schedule_chat_archive_sync": lambda *a, **k: None,
             "ask_ai": self._ask_ai,
@@ -122,6 +126,39 @@ class DialogueHarness:
                 "построил мастер Орден."
             )
         return ""
+
+    def _creative_life_context(self, query, day_index=None):
+        stories = creative_life.load_creative_life_stories()
+        story = next((item for item in stories if item["story_id"] == "neighbor_in_the_rain"), None)
+        if not story:
+            return "", set()
+        next_scene = "first_meeting"
+        if self.creative_events:
+            last = self.creative_events[-1]
+            next_scene = last["choice"].get("next_scene_id")
+        if not next_scene:
+            return "", set()
+        scene = next((item for item in story["scenes"] if item["scene_id"] == next_scene), None)
+        if not scene or not any(word in str(query).casefold() for word in ("левен", "табурет", "дожд", "ящик", "мастерск")):
+            return "", set()
+        context = (
+            "ВОЗМОЖНОЕ ПРОДОЛЖЕНИЕ ТВОЕЙ ЛИЧНОЙ ЖИЗНИ (не книжный канон): "
+            f"{story['title']} [{story['story_id']}], сцена {scene['scene_id']}. "
+            "Это возможность, не свершившийся факт. "
+            + str(scene.get("prompt") or "")
+            + " Выбери сам, участвовать ли; можешь отказаться или уйти. "
+            "Если сцена реально произошла, добавь служебную метку в конце ответа."
+        )
+        return context, {story["story_id"]}
+
+    def _record_creative_life_event(self, event, day_index, created_at):
+        self.creative_events.append(event)
+        return {
+            "created": True,
+            "story_id": event["story"]["story_id"],
+            "scene_id": event["scene"]["scene_id"],
+            "choice_id": event["choice"]["choice_id"],
+        }
 
     async def _ask_ai(self, system_prompt, prompt, images=None):
         self.prompts.append({"system": system_prompt, "prompt": prompt})
@@ -238,6 +275,15 @@ def run_suite(path=SCENARIOS_PATH):
                         failures.append({"turn": index, "reason": "forbidden_signal:" + str(token)})
                 if turn.get("must_differ_from_previous") and answer == previous:
                     failures.append({"turn": index, "reason": "repeated_previous_reply"})
+                expected_event_count = turn.get("expected_creative_event_count")
+                if expected_event_count is not None and len(harness.creative_events) != expected_event_count:
+                    failures.append({"turn": index, "reason": "creative_event_count_mismatch"})
+                expected_choice = turn.get("expected_creative_choice")
+                if expected_choice and (
+                    not harness.creative_events
+                    or harness.creative_events[-1]["choice"]["choice_id"] != expected_choice
+                ):
+                    failures.append({"turn": index, "reason": "creative_choice_not_persisted"})
                 for token in turn.get("prompt_contains", []):
                     prompt = harness.prompts[-1]["prompt"] if harness.prompts else ""
                     if str(token).casefold() not in prompt.casefold():
