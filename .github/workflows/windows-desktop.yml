@@ -5,15 +5,24 @@ on:
     branches: [main]
     paths:
       - "desktop/**"
+      - "local_model.py"
+      - "bot.py"
+      - "owner_panel.py"
+      - "storage.py"
+      - "ai_*.py"
       - "core_engine.py"
-      - "bot/**"
       - "lore/**"
+      - ".github/workflows/windows-desktop.yml"
   push:
     branches: [main]
     paths:
       - "desktop/**"
+      - "local_model.py"
+      - "bot.py"
+      - "owner_panel.py"
+      - "storage.py"
+      - "ai_*.py"
       - "core_engine.py"
-      - "bot/**"
       - "lore/**"
 permissions:
   contents: read
@@ -29,20 +38,23 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pyinstaller
-      - name: Compile desktop entry point
-        run: python -m py_compile desktop/skaz_desktop.py
+      - name: Syntax check
+        run: python -m py_compile desktop/skaz_desktop.py local_model.py bot.py
       - name: Build standalone executable
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name Skaz desktop/skaz_desktop.py --add-data "bot;bot" --add-data "lore;lore"
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name Skaz desktop/skaz_desktop.py --hidden-import bot --collect-all telegram --collect-all aiohttp --hidden-import dotenv --add-data "bot;bot" --add-data "lore;lore"
       - name: Verify executable
         shell: pwsh
         run: |
           if (!(Test-Path "dist/Skaz.exe")) { throw "Skaz.exe was not created" }
           $size = (Get-Item "dist/Skaz.exe").Length
-          if ($size -lt 1000000) { throw "Executable unexpectedly small: $size bytes" }
+          if ($size -lt 5000000) { throw "Executable unexpectedly small: $size bytes" }
           Write-Host "Skaz.exe size: $size bytes"
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path "dist/Skaz.exe" -DestinationPath "dist/Skaz-Windows-x64.zip" -Force
       - uses: actions/upload-artifact@v4
         with:
           name: Skaz-Windows-x64
-          path: dist/Skaz.exe
+          path: dist/Skaz-Windows-x64.zip
           if-no-files-found: error
           retention-days: 30
