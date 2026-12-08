@@ -15,7 +15,7 @@ from interworld_research import format_interworld_context, format_interworld_not
 from shop import is_shop_intent, process_purchase, format_shop_context, record_shop_visit
 from npc_life import format_npc_context, format_acquaintances, format_npc_profile, format_npc_meetings, accept_npc_meeting, decline_npc_meeting, NPCS
 from canon_history import record_canon_stories_from_reply
-from diagnostics import record_diagnostic, upload_diagnostics, upload_chat_conversation
+from diagnostics import record_diagnostic, upload_diagnostics
 from openrouter_policy import FreeModelQuota, is_daily_free_limit, is_free_model
 from core_engine import analyze_message, respond as core_respond
 from conversation_memory import parse_continuity, merge_continuity, format_continuity
@@ -945,64 +945,16 @@ async def admin(update):
     return m.status in ("administrator","creator")
 
 async def sync_chat_archive(chat_id, user_id):
-    """Refresh the GitHub transcript from the locally consent-filtered conversation."""
-    if not has_memory_consent(chat_id, user_id):
-        return False
-    token = os.getenv("SKAZ_GITHUB_TOKEN", "").strip()
-    if not token:
-        record_diagnostic("conversation_upload_skipped", stage="missing_github_token")
-        return False
-    rows = get_recent_messages(chat_id, limit=100000)
-    diary = get_chat_diary(chat_id, limit=100000)
-    transcript = [
-        {"role": "user", "speaker": row.get("display_name", "Собеседник"),
-         "time": row.get("created_at"), "source_id": f"db:{row.get('id')}", "text": row.get("message", "")}
-        for row in rows
-    ]
-    transcript.extend(
-        {"role": "assistant", "time": row.get("created_at"),
-         "source_id": f"reply:{row.get('id')}", "text": row.get("reply", "")}
-        for row in diary
-    )
-    # Personal profile revisions belong only in the matching private-chat archive.
-    if int(chat_id) > 0 and int(chat_id) == int(user_id):
-        transcript.extend(
-            {"role": "memory", "speaker": "СТРУКТУРИРОВАННАЯ ПАМЯТЬ",
-             "time": revision.get("created_at"),
-             "text": json.dumps(revision.get("memory", {}), ensure_ascii=False)}
-            for revision in get_person_memory_revisions(user_id, limit=30)
-        )
-    transcript.sort(key=lambda row: str(row.get("time") or ""))
-    return await upload_chat_conversation(token, chat_id, transcript)
+    """Conversation transcript uploads are disabled; SQLite remains local and authoritative."""
+    return False
 
 
 archive_sync_tasks = {}
 
 
 def schedule_chat_archive_sync(chat_id, user_id):
-    """Debounce archive writes so a lively chat does not create one GitHub commit per message."""
-    key = int(chat_id)
-    previous = archive_sync_tasks.get(key)
-    if previous and not previous.done():
-        previous.cancel()
-
-    async def delayed_sync():
-        try:
-            await asyncio.sleep(12)
-            await sync_chat_archive(chat_id, user_id)
-        except asyncio.CancelledError:
-            return
-        except Exception:
-            log.exception("Automatic conversation archive refresh failed")
-            record_diagnostic("conversation_upload_failed", stage="background_sync")
-        finally:
-            if archive_sync_tasks.get(key) is asyncio.current_task():
-                archive_sync_tasks.pop(key, None)
-
-    try:
-        archive_sync_tasks[key] = asyncio.create_task(delayed_sync())
-    except RuntimeError:
-        log.warning("Could not schedule automatic conversation archive refresh")
+    """Compatibility no-op: never upload private or group conversation text to GitHub."""
+    return False
 
 
 async def owner_only_commands(update, context):

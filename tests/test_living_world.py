@@ -369,6 +369,25 @@ def test_world_snapshot_for_past_day_reconstructs_the_same_route(tmp_path, monke
         assert historical["event"] == expected["event"]
 
 
+
+def test_added_western_locations_are_reachable_from_the_road_network(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from world import LOCATIONS, _WORLD_ADJACENCY
+
+    reachable = {0}
+    frontier = [0]
+    while frontier:
+        current = frontier.pop()
+        for neighbor in _WORLD_ADJACENCY.get(current, ()):
+            if neighbor not in reachable:
+                reachable.add(neighbor)
+                frontier.append(neighbor)
+
+    assert len(LOCATIONS) == 17
+    assert {15, 16}.issubset(reachable)
+    assert 15 in _WORLD_ADJACENCY[11]
+    assert 16 in _WORLD_ADJACENCY[11]
+
 def test_living_world_catches_up_each_missed_day_once(tmp_path, monkeypatch):
     setup_db(tmp_path, monkeypatch)
     from living_world import advance_living_world
@@ -388,6 +407,49 @@ def test_living_world_catches_up_each_missed_day_once(tmp_path, monkeypatch):
     assert replay["advanced_days"] == 0
     assert replay["adventure"] == later["adventure"]
     assert get_skaz_world_state()["life_tick_day"] == 3
+
+
+
+def test_living_world_recovers_after_ledger_commit_before_day_checkpoint(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    import living_world
+    from storage import get_skaz_adventure, get_skaz_life_ledger, get_skaz_world_state
+
+    start = datetime(2026, 12, 3, 10, tzinfo=timezone.utc)
+    first = living_world.advance_living_world(start)
+    assert first["advanced_days"] == 1
+
+    original_save = living_world.save_skaz_world_state
+    failed = {"value": False}
+
+    def fail_once_after_ledger(state, updated_at, state_key="main"):
+        if int(state.get("life_tick_day", -1)) == 1 and not failed["value"]:
+            failed["value"] = True
+            raise RuntimeError("simulated process stop before daily checkpoint")
+        return original_save(state, updated_at, state_key)
+
+    monkeypatch.setattr(living_world, "save_skaz_world_state", fail_once_after_ledger)
+    try:
+        living_world.advance_living_world(start + timedelta(days=1))
+    except RuntimeError as error:
+        assert "simulated process stop" in str(error)
+    else:
+        raise AssertionError("the simulated crash should interrupt the day checkpoint")
+
+    assert get_skaz_adventure(1) is not None
+    ledger_before = get_skaz_life_ledger(day_index=1, limit=5)
+    assert len(ledger_before) == 1
+    assert get_skaz_world_state()["life_tick_day"] == 0
+
+    monkeypatch.setattr(living_world, "save_skaz_world_state", original_save)
+    resumed = living_world.advance_living_world(start + timedelta(days=1))
+    assert resumed["advanced_days"] == 1
+    assert get_skaz_world_state()["life_tick_day"] == 1
+    assert get_skaz_life_ledger(day_index=1, limit=5) == ledger_before
+
+    replay = living_world.advance_living_world(start + timedelta(days=1))
+    assert replay["advanced_days"] == 0
+    assert get_skaz_life_ledger(day_index=1, limit=5) == ledger_before
 
 
 def test_life_report_reads_calendar_and_recent_personal_events(tmp_path, monkeypatch):
