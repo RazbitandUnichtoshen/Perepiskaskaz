@@ -557,4 +557,4 @@
 - Та же политика передаётся облачному извлекателю и локальной Qwen3; групповой контекст отдельно запрещает перенос таких сведений.
 - Переписана документация архивов по фактической реализации: gzip plaintext snapshots в приватном GitHub, без шифрования; уточнены ограничения доступа и Git history.
 - Добавлен FEATURE_REGISTRY.md, чтобы не создавать повторно уже реализованные функции; README и Android README синхронизированы.
-- Добавлен tests/test_conversation_memory_policy.py. CI для PR #2 ожидается; живой Telegram-хост не обновлялся, APK не собирался.
+- Добавлен tests/test_conversation_memory_policy.py. Validate #1125 (run 48061871391) — success: 295 passed, 3 subtests passed. Живой Telegram-хост не обновлялся, APK не собирался.
