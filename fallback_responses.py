@@ -72,6 +72,19 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
                 details = [f"Я сейчас в {location}." if location else "", activity]
                 return " ".join(part for part in details if part)
         return "О всём городе сейчас достоверно не расскажу: у меня нет свежих сведений. Не хочу выдавать догадки за новости."
+    if "кагалот" in lowered and re.search(r"\b(?:что нов|новост|слух|происходит|расскажи|как там|что там)\w*", lowered):
+        if life_state:
+            location = str(life_state.get("location") or "").strip()
+            activity = str(life_state.get("adventure") or "").strip()
+            weather = str(life_state.get("weather") or "").strip()
+            details = [f"Я сейчас в {location}." if location else "", activity,
+                       f"Погода у нас {weather.lower()}." if weather else ""]
+            details = [part for part in details if part]
+            if details:
+                return "В Кагалоте пока вот что: " + " ".join(details)
+        return "Пока свежих вестей у меня нет. Не стану выдавать старый слух за сегодняшнюю новость — амулет и так любит приукрашивать дорогу."
+    if re.search(r"\bскандик\w*\b", lowered):
+        return "Про Скандика давно не доходило надёжных вестей. Не стану придумывать, будто видел его вчера. Если узнаю что-нибудь — расскажу."
     if re.search(r"\b(?:глажу|гладить|чешу|чешет|ласкаю|играю)\b.*\bкошк", lowered) or (
         "кошк" in lowered and re.search(r"\b(?:глажу|чешу|ласкаю|играю)\b", lowered)
     ):
@@ -97,7 +110,7 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
             "Я здесь. Просто связь через амулет сегодня идёт с перебоями — у вас уже успевают смениться дни, пока моя реплика добирается.",
             "Похоже, амулет застрял где-то между мирами. Я уже начал подозревать, что он делает это нарочно.",
         ))
-    if re.search(r"\b(как (твои|твоё|твое) дела|как дела|как ты|как поживаешь|как сам)\b", lowered):
+    if re.search(r"\b(как (твои|твоё|твое|у тебя) дела|как дела|как ты|как поживаешь|как сам)\b", lowered):
         return "Да жив-здоров. Подробности дня сейчас не под рукой — не хочу выдумывать. А ты как?"
     if re.search(r"\b(чем занимаешься|что делаешь|что поделываешь|как проводишь время)\b", lowered):
         return "Не стану сочинять занятие: сейчас не могу свериться с тем, чем занят в Кагалоте."
