@@ -389,6 +389,7 @@ def daily_npc_life(snapshot, created_at=None, adventure=None):
         item for item in relationships
         if item["last_day"] < day
         and item["npc_id"] in NPCS
+        and item["npc_id"] in NPC_ROUTINES
         and not NPCS[item["npc_id"]].get("canonical")
         and int(item.get("trust", 0)) > -5
         and item["npc_id"] not in pending_by_npc
