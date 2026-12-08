@@ -241,3 +241,40 @@ class ContextualDialogueActTests(unittest.TestCase):
         decision = analyze_message("Что значит это слово?")
         self.assertEqual(decision["intent"], "clarification")
         self.assertFalse(decision["can_handle_offline"])
+
+
+class EmotionalSupportSafetyTests(unittest.TestCase):
+    def test_broader_distress_signal_gets_in_character_support(self):
+        answer = respond("Мне пусто и я совсем не справляюсь.")
+        self.assertIn("не стану отмахиваться", answer)
+        self.assertIn("поддержка", answer)
+        self.assertNotIn("всё будет хорошо", answer.lower())
+
+    def test_suicidal_ideation_gets_direct_nonjudgmental_safety_response(self):
+        from core_engine import analyze_message
+        decision = analyze_message("Я не хочу жить.")
+        self.assertEqual(decision["intent"], "crisis_support")
+        self.assertTrue(decision["can_handle_offline"])
+        answer = respond("Я не хочу жить.")
+        self.assertIn("не стану спорить", answer)
+        self.assertIn("конкретный план", answer)
+
+    def test_immediate_self_harm_risk_prioritizes_emergency_help_even_with_image(self):
+        from core_engine import analyze_message
+        decision = analyze_message("Я уже принял таблетки.", has_image=True)
+        self.assertEqual(decision["intent"], "crisis_support")
+        answer = respond("Я уже принял таблетки.", has_image=True)
+        self.assertIn("112", answer)
+        self.assertIn("не оставайся один", answer)
+
+    def test_support_with_recent_context_is_still_delegated_to_contextual_ai(self):
+        from core_engine import analyze_message
+        decision = analyze_message("Мне очень тяжело.", context="Собеседник: Вчера умер близкий человек.")
+        self.assertEqual(decision["intent"], "emotional_support")
+        self.assertEqual(decision["strategy"], "contextual_ai")
+        self.assertFalse(decision["can_handle_offline"])
+
+    def test_negative_statement_is_not_misread_as_suicidal_ideation(self):
+        from core_engine import analyze_message
+        decision = analyze_message("Я не хочу умирать, мне просто страшно.")
+        self.assertEqual(decision["intent"], "emotional_support")
