@@ -455,6 +455,45 @@ class App(tk.Tk):
         if self.chat_loop and self.chat_loop.is_running(): self.chat_loop.call_soon_threadsafe(self.chat_loop.stop)
         self.destroy()
 
+def run_bundle_self_test():
+    """Import the real runtime from the frozen executable and persist a diagnostic."""
+    import traceback
+    report = DATA / "bundle-self-test.txt"
+    try:
+        os.environ.update({
+            "SKAZ_DATA_DIR": str(DATA),
+            "SKAZ_LORE_DIR": str(BASE / "lore"),
+            "SKAZ_OPENROUTER_ENABLED": "0",
+        })
+        import storage
+        import bot
+        import owner_panel
+        import ai_orchestrator
+        import core_engine
+        required = {
+            "storage": storage.__file__,
+            "bot": bot.__file__,
+            "owner_panel": owner_panel.__file__,
+            "ai_orchestrator": ai_orchestrator.__file__,
+            "core_engine": core_engine.__file__,
+        }
+        missing = [name for name, path in required.items() if not path]
+        if missing:
+            raise RuntimeError("Modules without import paths: " + ", ".join(missing))
+        report.write_text(
+            "OK\\n" + "\\n".join(f"{name}: {path}" for name, path in required.items()),
+            encoding="utf-8",
+        )
+        return 0
+    except Exception:
+        report.write_text("FAILED\\n" + traceback.format_exc(), encoding="utf-8")
+        return 2
+
+
 if __name__=="__main__":
-    if "--skaz-runtime" in sys.argv:run_runtime()
-    else:App().mainloop()
+    if "--skaz-self-test" in sys.argv:
+        raise SystemExit(run_bundle_self_test())
+    elif "--skaz-runtime" in sys.argv:
+        run_runtime()
+    else:
+        App().mainloop()
