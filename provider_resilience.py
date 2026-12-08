@@ -36,6 +36,10 @@ class ProviderCircuitBreaker:
             self._opened_at = self._clock()
         self._probe_in_flight = False
 
+    def abandon_probe(self):
+        """Release a half-open probe when no provider request was actually sent."""
+        self._probe_in_flight = False
+
     def snapshot(self):
         remaining = 0.0
         if self._opened_at is not None:
