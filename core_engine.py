@@ -165,7 +165,7 @@ def _asks_about_other_weather_location(text: str) -> bool:
     return bool(match and not match.group(1).startswith("кагалот"))
 
 
-def respond(message: str, *, context: str = "", has_image: bool = False, life_state: Optional[dict] = None) -> Optional[str]:
+def respond(message: str, *, context: str = "", has_image: bool = False, life_state: Optional[dict] = None, variant_seed: str = "") -> Optional[str]:
     """Return a grounded offline reply for a clear intent, else None."""
     text = _clean(message)
     lower = text.casefold()
@@ -190,7 +190,7 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             "Прости, амулет сегодня опять тянет время. Связь между мирами запаздывает, но я здесь.",
             "Я на месте. Похоже, твои слова добирались ко мне через особенно упрямый участок границы.",
             "Не пропал. Просто по ту сторону амулета время опять пошло не в ногу с вашим.",
-        ), context=context, seed=text)
+        ), context=context, seed=f"{variant_seed}:{text}")
     if re.fullmatch(r"(?:пока|до свидания|до встречи|увидимся|спокойной ночи|доброй ночи)[!. ]*", lower):
         return _choose_variant((
             "До встречи. Береги себя.",
@@ -260,7 +260,13 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             if weather:
                 details.append(f"У нас сейчас {weather.lower()}.")
             if details:
-                return "Да ничего, жив-здоров. " + " ".join(details)
+                detail_text = " ".join(details)
+                return _choose_variant((
+                    f"Да ничего, жив-здоров. {detail_text}",
+                    f"Жив-здоров, пока без серьёзных происшествий. {detail_text}",
+                    f"Всё терпимо — жив-здоров. {detail_text}",
+                    f"Не жалуюсь. Ну, почти. Жив-здоров, а это уже неплохое начало. {detail_text}",
+                ), context=context, seed=f"{variant_seed}:{text}")
         return None
     if re.search(r"\b(?:кто ты|ты кто|расскажи о себе|что ты такое)\b", lower):
         return _choose_variant((
