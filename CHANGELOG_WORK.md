@@ -654,3 +654,10 @@
 - Added a small connection subclass that preserves SQLite commit/rollback behavior and closes the handle in a `finally` block when the context exits. Direct callers of `connect()` still receive a normal connection-like object and may manage its lifetime explicitly.
 - Added a regression test that forces an exception inside a transaction, verifies the handle is closed, and verifies the uncommitted DDL/data did not persist.
 - This is a source-level fix with a CI regression test; Android runtime and device-specific lock behavior remain unverified.
+
+
+### SQLite lifecycle and migration coverage — 2026-12-08
+- Added explicit transaction setup to the rollback test because SQLite DDL is not automatically wrapped in the implicit DML transaction.
+- Added successful commit/close/reopen coverage for `_ClosingConnection`.
+- Added legacy fixtures for `memory_consents`, `skaz_npc_relationships`, `skaz_npc_events`, `skaz_diary`, and `skaz_artifact_consultations`; verifies data preservation, additive defaults, repeatable initialization and integrity.
+- Validate #1244 (`48070136043`) — success: **316 passed, 3 subtests passed**.
