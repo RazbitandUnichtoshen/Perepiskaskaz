@@ -7,21 +7,7 @@ on:
     paths:
       - "android-manager/**"
       - ".github/workflows/android-manager.yml"
-      - "android_entry.py"
-      - "bot.py"
-      - "core_engine.py"
-      - "storage.py"
-      - "world.py"
-      - "adventures.py"
-      - "living_world.py"
-      - "skaz_projects.py"
-      - "shop.py"
-      - "npc_life.py"
-      - "npc_goals.py"
-      - "canon_history.py"
-      - "interworld_research.py"
-      - "diagnostics.py"
-      - "openrouter_policy.py"
+      - "*.py"
       - "bot/**"
       - "lore/**"
       - "requirements.txt"
@@ -56,9 +42,8 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Check Python syntax
-        run: |
-          python -m py_compile android_entry.py bot.py core_engine.py storage.py world.py adventures.py living_world.py skaz_projects.py shop.py npc_life.py npc_goals.py canon_history.py interworld_research.py diagnostics.py openrouter_policy.py telegram_delivery.py
+      - name: Verify Android Python bundle and imports
+        run: python android-manager/scripts/check_python_bundle.py
 
       - name: Verify Android project inputs
         run: |
@@ -69,15 +54,12 @@ jobs:
           test -f android-manager/app/src/main/java/com/skaz/manager/LocalModelManager.java
           test -f android-manager/app/src/main/java/com/skaz/manager/BootReceiver.java
           test -f android_entry.py
-          test -f core_engine.py
-          test -f openrouter_policy.py
+          test -f ai_runtime_state.py
           test -f bot/SKAZ_PERSONA.md
           test -f bot/SKAZ_VOICE.md
-          test -f interworld_research.py
-          test -f diagnostics.py
-          test -f telegram_delivery.py
           test -d lore
           grep -q 'com.chaquo.python' android-manager/app/build.gradle
+          grep -Fq "include '*.py'" android-manager/app/build.gradle
 
       - name: Configure persistent signing key
         env:
