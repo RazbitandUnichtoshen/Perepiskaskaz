@@ -6,10 +6,10 @@
 Не начинай с повторного опроса владельца. Он разрешил прямую работу в main. Сначала сверяй документы, текущий код, последние коммиты и CI.
 
 ## Текущее состояние — 2026-12-08
-- Последний функциональный HEAD с зелёным Validate #1045: `0a80d39a05e57c3259c9f2374e46a4d649aacc76`. Последующие коммиты `4fa0256`, `4ba03dd` и `74a5ef0` меняли только документацию; все три Validate завершились успешно.
-- Добавлен синтетический replay-набор `eval/skaz_dialogue_cases.json` (13 случаев), запускатель `skaz_eval.py` и тесты `tests/test_skaz_eval_suite.py`. Validate #1045 (`48051095470`) — success: 283 passed, 3 subtests.
-- Исправлена устаревшая инструкция в `android-manager/README.md`: архивы переписок сейчас не загружаются; gzip-only helper не включать.
-- Архивирование остаётся no-op до реализации шифрования, восстановления ключа и контролируемого доступа ИИ к расшифрованным данным. APK не собирался, Telegram-служба не перезапускалась.
+- Текущий кодовый HEAD на момент последней записи: `acdaa4b0bb60b8b0155ff70f966bd02a88f2591b`; Validate #48053943625 — success, 283 passed, 3 subtests. После него обновлён тестовый класс архива; Validate #48054102113 ожидается.
+- Добавлен synthetic replay-набор `eval/skaz_dialogue_cases.json` (13 случаев), запускатель `skaz_eval.py` и тесты `tests/test_skaz_eval_suite.py`.
+- Архивы: plaintext gzip snapshots в приватный GitHub по решению владельца; отдельный файл на чат, без Telegram ID, debounce 15 секунд, не чаще раза в час. Проверить итоговый CI на текущем HEAD.
+- APK не собирался, Telegram-служба не перезапускалась.
 
 ## Репозиторий
 - GitHub: https://github.com/RazbitandUnichtoshen/Perepiskaskaz
