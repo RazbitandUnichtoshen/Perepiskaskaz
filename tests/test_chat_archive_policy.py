@@ -33,6 +33,8 @@ class TestChatArchivePolicy:
         async def scenario():
             with patch.object(bot, "ARCHIVE_SYNC_DEBOUNCE_SECONDS", 0.01), \
                  patch.object(bot, "ARCHIVE_SYNC_MIN_INTERVAL_SECONDS", 0.01), \
+                 patch.object(bot, "get_chat_archive_last_upload", return_value=0.0), \
+                 patch.object(bot, "set_chat_archive_last_upload") as save_upload, \
                  patch.object(bot, "sync_chat_archive", new_callable=AsyncMock, return_value=True) as sync:
                 assert bot.schedule_chat_archive_sync(12345, 12345) is True
                 first = bot.archive_sync_tasks[12345]
@@ -40,6 +42,7 @@ class TestChatArchivePolicy:
                 assert bot.archive_sync_tasks[12345] is first
                 await first
                 sync.assert_awaited_once_with(12345, 12345)
+                save_upload.assert_called_once()
             assert 12345 not in bot.archive_sync_tasks
             assert 12345 not in bot.archive_sync_dirty
         asyncio.run(scenario())
