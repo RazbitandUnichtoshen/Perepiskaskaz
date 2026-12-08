@@ -11,6 +11,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.security.MessageDigest
 import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 
 /**
@@ -56,7 +57,18 @@ object LocalModelRuntime {
 
     private fun <T> onEngineThread(action: () -> T): T {
         if (Thread.currentThread().name == "skaz-local-llm") return action()
-        return engineExecutor.submit(Callable { action() }).get()
+        try {
+            return engineExecutor.submit(Callable { action() }).get()
+        } catch (error: ExecutionException) {
+            // Future.get() wraps the useful native/LiteRT failure. Preserve the
+            // original type so Python diagnostics can identify OOM, backend,
+            // model and runtime failures instead of reporting only ExecutionException.
+            when (val cause = error.cause) {
+                is RuntimeException -> throw cause
+                is Error -> throw cause
+                else -> throw IllegalStateException("Local model worker failed", cause ?: error)
+            }
+        }
     }
 
     private fun sha256(file: File): String {
