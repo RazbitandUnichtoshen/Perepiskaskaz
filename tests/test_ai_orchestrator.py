@@ -133,3 +133,25 @@ def test_background_work_never_runs_local_model_in_local_only_mode():
     else:
         raise AssertionError("background work should be deferred")
     assert calls == []
+
+
+
+def test_quota_error_does_not_count_as_provider_failure():
+    class QuotaLimit(RuntimeError):
+        pass
+
+    async def quota_exhausted(*args, **kwargs):
+        raise QuotaLimit("daily quota exhausted")
+
+    from provider_resilience import ProviderCircuitBreaker
+    breaker = ProviderCircuitBreaker(failure_threshold=1)
+    events = []
+    options = common(
+        ask_cloud_locked=quota_exhausted,
+        diagnostic=lambda name, **kwargs: events.append(name),
+    )
+    options["provider_breaker"] = breaker
+    options["quota_error_types"] = (QuotaLimit,)
+    assert run(ask_ai("system", "hello", **options)) == "local answer"
+    assert breaker.failure_count == 0
+    assert events == ["local_model_fallback"]
