@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       models:
-        description: "Comma-separated Ollama models"
+        description: "JSON array of Ollama models to test"
         required: false
-        default: "qwen2.5:3b,qwen3:0.6b"
+        default: '["qwen2.5:3b","qwen3:0.6b"]'
 permissions:
   contents: read
 jobs:
@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        model: [qwen2.5:3b, qwen3:0.6b]
+        model: ${{ fromJSON(inputs.models) }}
     name: "Ollama ${{ matrix.model }}"
     steps:
       - uses: actions/checkout@v4
