@@ -612,3 +612,12 @@
 - Added record_sqlite_health() and called it immediately after init_db() in bot.main(). The check is read-only and records only operational metadata.
 - Added tests for app-private DB path binding and privacy-safe startup health logging.
 - No APK build, Android device test, or runtime service restart was performed.
+
+
+## 2026-12-08 — календарь панели владельца и отложенная доставка
+- SQLite-миграция owner_panel_actions: event_at, event_location, deliver_at; добавлена таблица owner_panel_events.
+- Сюжетное событие после явного подтверждения создаёт календарную запись с адресатом, временем, местом и днём мира. При наступлении дня запись отражается в дневной летописи; система не утверждает, что собеседник пришёл или встреча состоялась.
+- Добавлена очередь отложенной отправки и фоновая доставка, повторная проверка доступности/quiet, отмена до отправки и запрет на отправку приглашения после времени события.
+- Android UI получил системные DatePickerDialog/TimePickerDialog; время передаётся с локальным offset и нормализуется backend в UTC.
+- Добавлены три регрессионных теста: calendar persistence/invitation, scheduled delivery once, due event ledger.
+- Коммиты: e6bf76df, 67cbb555, c8c3cbcf, d621b710, 736f74a8, 6c457f6a, fdd64f83, 65346b0f, 7e1c582d, d553d4a0. Validate #1194 и Android Kotlin compile check #22 запущены; результаты ещё не подтверждены.
