@@ -983,15 +983,15 @@ async def owner_only_commands(update, context):
         # Ordinary users get a natural private introduction and controls for
         # their own proactive messages; every project/service command stays owner-only.
         command = (msg.text or "").split(maxsplit=1)[0].split("@", 1)[0].lower() if msg and msg.text else ""
-        if chat and chat.type == "private":
+        if command == "/privacy":
+            await privacy_cmd(update, context)
+        elif chat and chat.type == "private":
             if command == "/start":
                 await start(update, context)
             elif command == "/quiet":
                 await quiet_cmd(update, context)
             elif command == "/wake":
                 await wake_cmd(update, context)
-            elif command == "/privacy":
-                await privacy_cmd(update, context)
         raise ApplicationHandlerStop
 
 
