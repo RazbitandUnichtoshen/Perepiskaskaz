@@ -162,6 +162,7 @@ class DialogueDirectorTests(unittest.TestCase):
         decision = analyze_message("Да, именно.")
         self.assertEqual(decision["intent"], "agreement")
         self.assertEqual(decision["act"], "acknowledge")
+        self.assertFalse(decision["can_handle_offline"])
 
 
     def test_farewell_has_a_grounded_offline_response(self):
