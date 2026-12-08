@@ -156,6 +156,8 @@ def run_benchmark(model, base_url, scenarios_path=SCENARIOS):
 
 
 def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default=os.getenv("SKAZ_OLLAMA_MODEL", "qwen2.5:3b"))
     parser.add_argument("--base-url", default=os.getenv("SKAZ_OLLAMA_URL", "http://127.0.0.1:11434"))
@@ -165,10 +167,18 @@ def main():
     report = run_benchmark(args.model, args.base_url, args.scenarios)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({k: report[k] for k in (
+    summary = {k: report[k] for k in (
         "model", "system_prompt_source", "scenario_count", "turn_count",
-        "passed_scenarios", "unique_opening_phrases", "answer_count",
-    )}, ensure_ascii=False, indent=2))
+        "passed_scenarios", "unique_opening_phrases", "repeat_stress_turns",
+        "repeat_stress_identical_answers", "answer_count",
+    )}
+    summary["failed_scenarios"] = [
+        {"id": row["id"], "issues": sorted({
+            issue for turn in row["turns"] for issue in turn["issues"]
+        })}
+        for row in report["failed_scenarios"]
+    ]
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
     print("Полный отчёт:", args.output)
     return 0 if report["passed_scenarios"] == report["scenario_count"] else 1
 
