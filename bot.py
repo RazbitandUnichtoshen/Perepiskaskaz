@@ -1988,6 +1988,29 @@ async def stats_cmd(update,context):
 
 
 async def memory_cmd(update,context):
+    chat = update.effective_chat
+    user = update.effective_user
+    if chat and chat.type == "private" and user:
+        memory = get_person_continuity(user.id)
+        labels = {
+            "open_threads": ("Незакрытые темы", {"open", "tentative"}),
+            "commitments": ("Обещания", {"open", "tentative"}),
+            "unresolved_questions": ("Вопросы без ответа", {"open", "tentative"}),
+            "preferences": ("Предпочтения", {"confirmed", "tentative"}),
+            "corrections": ("Поправки, которые я учёл", {"confirmed", "tentative"}),
+        }
+        lines = []
+        for key, (label, active_statuses) in labels.items():
+            items = [item for item in memory.get(key, []) if isinstance(item, dict) and item.get("status") in active_statuses]
+            if items:
+                lines.append(label + ":")
+                lines.extend(f"• {item.get('text', '')}" for item in items[:6])
+        revisions = get_person_memory_revision_count(user.id)
+        if not lines:
+            lines.append("Пока не накопилось устойчивых личных записей. Я собираю их постепенно, не из каждой случайной фразы.")
+        lines.append(f"Снимков изменений памяти: {revisions}")
+        await update.effective_message.reply_text("\\n".join(lines))
+        return
     if not await admin(update):
         await update.effective_message.reply_text("Подробная память группы доступна только администраторам.")
         return
