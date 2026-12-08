@@ -1199,3 +1199,43 @@ def test_otherworld_artifact_schedule_adds_later_clues_in_order(tmp_path, monkey
     assert [item["id"] for item in artifacts] == [
         "black_glass_slab", "single_earpiece", "plastic_card", "instant_photo", "metal_lighter"
     ]
+
+
+
+def test_choices_and_npc_promises_append_durable_consequences_to_life_ledger(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    from storage import (
+        save_skaz_life_ledger, create_skaz_life_choice, resolve_skaz_life_choice,
+        record_skaz_npc_encounter, create_skaz_npc_event, create_skaz_npc_promise,
+        resolve_skaz_npc_promise, get_skaz_life_ledger,
+    )
+    save_skaz_life_ledger(4, [{"kind": "daily", "summary": "Обычный день Сказа."}], "day-4")
+
+    choice = create_skaz_life_choice(
+        4, "Чему уделить время?",
+        [
+            {"key": "1", "focus_project": "road_notebook", "label": "Составить атлас",
+             "consequence": "Дорожный атлас стал главным занятием."},
+            {"key": "2", "focus_project": "amulet_study", "label": "Изучать амулет",
+             "consequence": "Изучение амулета стало главным занятием."},
+        ],
+        "day-4",
+    )
+    selected = resolve_skaz_life_choice(choice["id"], "1", "choice-time")
+    assert selected["focus_project"] == "road_notebook"
+    assert resolve_skaz_life_choice(choice["id"], "2", "duplicate") is None
+
+    record_skaz_npc_encounter(4, "rem", "Рем", "Нижний край", "Познакомились", "day-4")
+    event = create_skaz_npc_event(
+        "rem", "Рем", 4, "request", "Просьба Рема", "Помочь с переплётом", "day-4"
+    )
+    promise = create_skaz_npc_promise(event["id"], "Принести крепкую нить", "promise-time")
+    assert resolve_skaz_npc_promise(promise["id"], "kept", "promise-kept") is True
+    assert resolve_skaz_npc_promise(promise["id"], "kept", "duplicate") is False
+
+    ledger = get_skaz_life_ledger(day_index=4, limit=10)
+    entries = ledger[-1]["entries"]
+    assert any(item["kind"] == "life_choice" and "Дорожный атлас стал главным" in item["summary"] for item in entries)
+    assert any(item["kind"] == "npc_promise_kept" and "Принести крепкую нить" in item["summary"] for item in entries)
+    assert len([item for item in entries if item["kind"] == "life_choice"]) == 1
+    assert len([item for item in entries if item["kind"] == "npc_promise_kept"]) == 1
