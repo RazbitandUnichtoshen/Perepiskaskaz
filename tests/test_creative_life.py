@@ -181,3 +181,9 @@ def test_story_only_npc_does_not_break_daily_npc_simulation(tmp_path, monkeypatc
     from npc_life import daily_npc_life
     result = daily_npc_life({"day_index": 13, "location": "Соляной ряд"})
     assert isinstance(result["relationships"], list)
+
+def test_unstarted_story_does_not_interrupt_ordinary_small_talk(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    context, offered = creative_life.build_creative_life_context("Как дела?")
+    assert context == ""
+    assert offered == set()
