@@ -378,3 +378,113 @@ def test_walking_away_without_contact_does_not_create_false_acquaintance(tmp_pat
     assert result["created"] is True
     assert storage.get_skaz_npc_relationships() == []
     assert storage.get_skaz_creative_story_states()[0]["status"] == "completed"
+
+
+def _start_olven_record_branch(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    story = next(
+        item for item in creative_life.load_creative_life_stories()
+        if item["story_id"] == "key_that_changed_hands"
+    )
+    scene = next(item for item in story["scenes"] if item["scene_id"] == "three_theories")
+    choice = next(item for item in scene["choices"] if item["choice_id"] == "ask_olven_for_records")
+    creative_life.record_creative_life_event(
+        {"story": story, "scene": scene, "choice": choice, "summary": choice["outcome"]},
+        10, "2026-12-09T12:00:00+00:00",
+    )
+    return story
+
+
+def test_offscreen_npc_event_advances_after_authored_delay_without_becoming_skaz_memory(tmp_path, monkeypatch):
+    _start_olven_record_branch(tmp_path, monkeypatch)
+    assert creative_life.advance_creative_life_offscreen(
+        10, "2026-12-09T12:00:00+00:00"
+    ) == []
+    advanced = creative_life.advance_creative_life_offscreen(
+        11, "2026-12-10T12:00:00+00:00"
+    )
+    assert len(advanced) == 1
+    assert advanced[0]["event_id"] == "olven_finds_smudged_register_note"
+    assert advanced[0]["day_index"] == 11
+    world_events = storage.get_skaz_creative_world_events(
+        story_id="key_that_changed_hands", include_heard=True
+    )
+    assert len(world_events) == 1
+    assert world_events[0]["heard_day"] is None
+    personal_rows = storage.get_skaz_life_ledger(day_index=11, limit=20)
+    assert not any(
+        entry["kind"] == "heard_offscreen_story"
+        for row in personal_rows for entry in row["entries"]
+    )
+
+
+def test_offscreen_event_is_only_offered_for_its_authored_reveal_scene(tmp_path, monkeypatch):
+    _start_olven_record_branch(tmp_path, monkeypatch)
+    creative_life.advance_creative_life_offscreen(11, "2026-12-10T12:00:00+00:00")
+    story = next(
+        item for item in creative_life.load_creative_life_stories()
+        if item["story_id"] == "key_that_changed_hands"
+    )
+    scene = next(item for item in story["scenes"] if item["scene_id"] == "marten_confession")
+    choice = next(item for item in scene["choices"] if item["choice_id"] == "let_marten_explain")
+    creative_life.record_creative_life_event(
+        {"story": story, "scene": scene, "choice": choice, "summary": choice["outcome"]},
+        12, "2026-12-11T12:00:00+00:00",
+    )
+    # The beat was only revealed for marten_confession, not an unrelated scene.
+    assert storage.get_skaz_creative_world_events(
+        story_id="key_that_changed_hands", reveal_scene_id="box_in_storehouse"
+    ) == []
+
+
+def test_skaz_can_learn_offscreen_event_only_through_offered_scene_marker(tmp_path, monkeypatch):
+    _start_olven_record_branch(tmp_path, monkeypatch)
+    creative_life.advance_creative_life_offscreen(11, "2026-12-10T12:00:00+00:00")
+    context, offered = creative_life.build_creative_life_context(
+        "Мартен и старые записи", day_index=12
+    )
+    event_ids = creative_life.offered_offscreen_event_ids_for_scenes(offered)
+    assert ("key_that_changed_hands", "marten_confession") in offered
+    assert ("key_that_changed_hands", "olven_finds_smudged_register_note") in event_ids
+    assert "Олвен" in context
+    marker = (
+        '[[SKAZ_LIFE_EVENT {"story_id":"key_that_changed_hands",'
+        '"scene_id":"marten_confession","choice_id":"let_marten_explain",'
+        '"heard_offscreen_event_ids":["olven_finds_smudged_register_note"]}]]'
+    )
+    answer, event = creative_life.extract_creative_life_event(
+        "Олвен показал мне выцветшую пометку, но сам не стал делать вывод.\\n" + marker,
+        offered, event_ids,
+    )
+    assert "SKAZ_LIFE_EVENT" not in answer
+    assert event["heard_offscreen_event_ids"] == ["olven_finds_smudged_register_note"]
+    saved = creative_life.record_creative_life_event(
+        event, 12, "2026-12-11T12:00:00+00:00"
+    )
+    assert saved and saved["created"]
+    world_events = storage.get_skaz_creative_world_events(
+        story_id="key_that_changed_hands", include_heard=True
+    )
+    assert world_events[0]["heard_day"] == 12
+    ledger = storage.get_skaz_life_ledger(day_index=12, limit=20)
+    heard = [
+        entry for row in ledger for entry in row["entries"]
+        if entry["kind"] == "heard_offscreen_story"
+    ]
+    assert len(heard) == 1
+    assert "Олвен" in heard[0]["summary"]
+
+
+def test_model_cannot_claim_unoffered_offscreen_event_as_heard():
+    marker = (
+        '[[SKAZ_LIFE_EVENT {"story_id":"key_that_changed_hands",'
+        '"scene_id":"marten_confession","choice_id":"let_marten_explain",'
+        '"heard_offscreen_event_ids":["olven_finds_smudged_register_note"]}]]'
+    )
+    _, event = creative_life.extract_creative_life_event(
+        "Ответ. " + marker,
+        {("key_that_changed_hands", "marten_confession")},
+        set(),
+    )
+    assert event is not None
+    assert event["heard_offscreen_event_ids"] == []
