@@ -377,3 +377,33 @@ def test_skaz_life_ledger_is_immutable_and_chronological(tmp_path, monkeypatch):
     assert first == repeated
     assert [row["day_index"] for row in rows] == [3, 4]
     assert rows[0]["entries"][0]["summary"] == "Сказ переждал дождь у старого моста"
+
+
+def test_person_continuity_is_versioned_and_deleted_with_person_data(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB", tmp_path / "person_continuity.db")
+    storage.init_db()
+    memory = {
+        "open_threads": [
+            {"text": "Проверить память на телефоне", "status": "open", "evidence_ids": ["12"]}
+        ],
+        "commitments": [],
+        "unresolved_questions": [],
+        "preferences": [],
+        "corrections": [],
+    }
+    storage.save_person_profile(42, "Путник", "Портрет", "2026-12-08T10:00:00Z", continuity=memory)
+    assert storage.get_person_continuity(42) == memory
+    assert storage.get_person_memory_revision_count(42) == 1
+
+    storage.save_person_profile(42, "Путник", "Обновлённый портрет", "2026-12-08T10:01:00Z", continuity=memory)
+    assert storage.get_person_memory_revision_count(42) == 1
+
+    updated = {**memory, "commitments": [
+        {"text": "Подготовить архив логов", "status": "open", "evidence_ids": ["13"]}
+    ]}
+    storage.save_person_profile(42, "Путник", "Обновлённый портрет", "2026-12-08T10:02:00Z", continuity=updated)
+    assert storage.get_person_memory_revision_count(42) == 2
+
+    assert storage.forget_person_data(42) == 0
+    assert storage.get_person_continuity(42) == {}
+    assert storage.get_person_memory_revision_count(42) == 0
