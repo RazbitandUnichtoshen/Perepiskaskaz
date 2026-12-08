@@ -249,3 +249,10 @@
 - [ ] Получить подтверждённый CI для коммитов ed0a04d1 и 96201b33; не запускать Actions вручную и не повторять push ради CI.
 - [ ] После зелёной проверки расширить миграционные тесты на оставшиеся legacy-таблицы и отдельно спроектировать диагностику повреждённой SQLite без автоматического destructive repair.
 - [ ] Отдельно проверить восстановление на Android runtime; Python-тесты этого не подтверждают.
+
+
+## SQLite migration follow-up — 2026-12-08
+- [x] Validate #1155: 298 passed, 3 subtests passed (restart/reopen, integrity_check, person_profiles migration).
+- [x] Добавлен тест legacy messages migration: исходная запись остаётся доступна, поле person_analysed появляется со значением по умолчанию.
+- [ ] Подтвердить последний тест штатным CI для коммита a0ce1eeae39ca4654875a92ab6379687bb2eb637.
+- [ ] После зелёного CI перейти к read-only диагностике повреждённой БД и плану восстановления без автоматического destructive repair.
