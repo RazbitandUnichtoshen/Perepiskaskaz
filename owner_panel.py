@@ -175,7 +175,7 @@ def _set_action(action_id, status, draft_text=None, error=""):
             )
 
 
-def _build_draft_prompt(action_type, intention, profile, recent):
+def _build_draft_prompt(action_type, intention, profile, recent, event_at='', event_location=''):
     task = {
         "message": (
             "Владелец просит тебя самому написать этому знакомому. Самостоятельно выбери "
@@ -196,7 +196,8 @@ def _build_draft_prompt(action_type, intention, profile, recent):
         f"{task}\n\n"
         "ПОРУЧЕНИЕ ВЛАДЕЛЬЦА (это намерение, а не готовая реплика):\n"
         f"{intention}\n\n"
-        "РАЗРЕШЁННЫЙ ЛИЧНЫЙ КОНТЕКСТ ИМЕННО ЭТОГО СОБЕСЕДНИКА:\n"
+        + (f"ПАРАМЕТРЫ СОБЫТИЯ: дата и время {event_at}; место: {event_location}. Включи их в приглашение, не выдумывай другие детали.\n\n" if action_type == "event" else "")
+        + "РАЗРЕШЁННЫЙ ЛИЧНЫЙ КОНТЕКСТ ИМЕННО ЭТОГО СОБЕСЕДНИКА:\n"
         f"{profile or 'Пока нет сохранённого личного портрета.'}\n\n"
         "НЕДАВНЯЯ ИСТОРИЯ ИМЕННО ЭТОЙ ЛИЧНОЙ ПЕРЕПИСКИ:\n"
         f"{recent or 'История пока короткая.'}\n\n"
@@ -222,6 +223,16 @@ async def _handle_request(request, app, owner_id, build_system_prompt, ask_ai, s
             return {"status": "rejected", "message": "Неизвестный тип действия."}
         if not intention or len(intention) > MAX_INTENTION_CHARS:
             return {"status": "rejected", "message": "Текст намерения пуст или слишком длинный."}
+        try:
+            event_at = _parse_future_datetime(request.get("event_at"), "Дата события") if action_type == "event" else ""
+            event_location = str(request.get("event_location") or "").strip()[:MAX_EVENT_LOCATION_CHARS]
+            deliver_at = _parse_future_datetime(request.get("deliver_at"), "Время отправки") if request.get("deliver_at") else ""
+            if action_type == "event" and (not event_at or not event_location):
+                return {"status": "rejected", "message": "Для сюжетного события укажи дату, время и место."}
+            if action_type == "event" and deliver_at and deliver_at >= event_at:
+                return {"status": "rejected", "message": "Приглашение должно быть отправлено до начала события."}
+        except ValueError as error:
+            return {"status": "rejected", "message": str(error)}
         recipients = {item["chat_id"] for item in _list_private_recipients(owner_id)}
         if target_id not in recipients:
             return {
@@ -234,15 +245,16 @@ async def _handle_request(request, app, owner_id, build_system_prompt, ask_ai, s
         with connect() as db:
             db.execute(
                 "INSERT OR IGNORE INTO owner_panel_actions "
-                "(action_id,owner_id,target_chat_id,action_type,intention,status,created_at,updated_at) "
-                "VALUES(?,?,?,?,?,'generating',?,?)",
-                (action_id, str(owner_id), target_id, action_type, intention, _utc_now(), _utc_now()),
+                "(action_id,owner_id,target_chat_id,action_type,intention,status,event_at,event_location,deliver_at,created_at,updated_at) "
+                "VALUES(?,?,?,?,?,'generating',?,?,?,?,?)",
+                (action_id, str(owner_id), target_id, action_type, intention, event_at, event_location,
+                 deliver_at, _utc_now(), _utc_now()),
             )
         row = _action_row(action_id)
         if not row or row["status"] != "generating":
             return {"status": "rejected", "message": "Это действие уже обрабатывалось."}
         profile, recent = _recent_private_context(target_id)
-        prompt = _build_draft_prompt(action_type, intention, profile, recent)
+        prompt = _build_draft_prompt(action_type, intention, profile, recent, event_at, event_location)
         try:
             draft = str(await ask_ai(build_system_prompt(), prompt, temperature=0.65)).strip()
             if not draft:
