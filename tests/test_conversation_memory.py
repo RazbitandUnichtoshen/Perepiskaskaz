@@ -65,3 +65,24 @@ def test_important_personal_context_is_preserved_and_ranked_for_private_support(
     assert "тяжело после утраты" in rendered
     assert "помогает спокойный разговор" in rendered
     assert "неактуальной" not in rendered
+
+
+
+def test_malformed_model_status_values_are_downgraded_instead_of_crashing():
+    malformed = {
+        "open_threads": [
+            {"text": "Сохранить незакрытую тему", "status": ["resolved"], "evidence_ids": ["1"]},
+            {"text": "Сохранить ещё одну тему", "status": {"state": "open"}, "evidence_ids": ["2"]},
+        ],
+        "commitments": [
+            {"text": "Вернуться к обещанию", "status": ["completed"], "evidence_ids": ["3"]},
+        ],
+    }
+    parsed = parse_continuity(malformed, {"1", "2", "3"})
+    assert [item["status"] for item in parsed["open_threads"]] == ["tentative", "tentative"]
+    assert parsed["commitments"][0]["status"] == "tentative"
+
+    merged = merge_continuity({}, malformed)
+    assert [item["status"] for item in merged["open_threads"]] == ["tentative", "tentative"]
+    rendered = format_continuity(malformed, "незакрытую тему обещанию")
+    assert "Сохранить незакрытую тему" in rendered
