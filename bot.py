@@ -956,7 +956,8 @@ archive_sync_last_upload = {}
 async def sync_chat_archive(chat_id, user_id=None):
     """Upload a gzip-compressed (not encrypted) transcript to the private repository."""
     token = os.getenv("SKAZ_GITHUB_TOKEN", "").strip()
-    if not token:
+    enabled = os.getenv("SKAZ_ARCHIVE_ENABLED", "1").strip().lower() not in {"0", "false", "no", "off"}
+    if not enabled or not token:
         return False
     records = get_chat_archive_records(chat_id)
     if not records:
@@ -973,6 +974,7 @@ async def _run_chat_archive_sync(chat_id):
             wait = ARCHIVE_SYNC_MIN_INTERVAL_SECONDS - (time.monotonic() - last_upload)
             if wait > 0:
                 await asyncio.sleep(wait)
+            archive_sync_dirty.discard(chat_id)
             try:
                 uploaded = await sync_chat_archive(chat_id, archive_sync_user_ids.get(chat_id))
                 if uploaded:
