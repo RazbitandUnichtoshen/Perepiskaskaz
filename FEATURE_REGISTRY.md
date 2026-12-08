@@ -12,7 +12,7 @@
 | Память здоровья | Прямо сообщённые сведения разрешены только в личной памяти; запрет переноса в группы — `conversation_memory.py`, `bot.py` |
 | История и ответы Сказа | Сохранение сообщений, поиск и связь прежних ответов с человеком — `storage.py`, `bot.py` |
 | Персона и голос | Канон личности, естественная русская речь, поддержка без роли психолога — `bot/SKAZ_PERSONA.md`, `bot/SKAZ_VOICE.md` |
-| Облачный ИИ и fallback | OpenRouter HTTP-транспорт/retry/failover — `ai_gateway.py`; приоритет очереди и локальный fallback — `ai_orchestrator.py`; Android LiteRT-LM и compact prompt — `local_model.py`; Telegram-контекст и интеграция — `bot.py`; лимиты — `openrouter_policy.py`; классификация и автономные ответы — `core_engine.py`; резерв после сбоя провайдера — `fallback_responses.py` |
+| Облачный ИИ и fallback | OpenRouter HTTP-транспорт/retry/failover — `ai_gateway.py`; приоритет очереди и локальный fallback — `ai_orchestrator.py`; Android LiteRT-LM и compact prompt — `local_model.py`; Telegram-контекст и интеграция — `bot.py`; состояние очереди/локальные блокировки и runtime-status — `ai_runtime_state.py`; лимиты — `openrouter_policy.py`; классификация и автономные ответы — `core_engine.py`; резерв после сбоя провайдера — `fallback_responses.py` |
 | Android runtime | Встроенная Python-среда, foreground service, локальная модель и управление — `android-manager/` |
 | Офлайн-ядро | Узкие ответы и приоритетная кризисная маршрутизация — `core_engine.py` |
 | Мир Сказа | Календарь, погода, путешествия, NPC, отношения, встречи, долги и обещания — `world.py`, `npc_life.py`, `living_world.py` и смежные модули |
@@ -21,7 +21,8 @@
 | Лавка | Посещения и покупки — `shop.py` |
 | Инициатива | Редкие личные/групповые сообщения с паузами и ограничителями — `bot.py`, настройки хранения |
 | Архив переписок | Отдельные gzip JSONL snapshots в приватном GitHub; без шифрования; debounce и ограничение частоты — `bot.py`, `diagnostics.py` |
-| Диагностика | Отдельный поток технических событий без текста переписок и секретов — `diagnostics.py` |
+| Диагностика | Отдельный поток технических событий без текста переписок и секретов — `diagnostics.py`; ограниченная телеметрия классификатора (intent/act/strategy/confidence) |
+| AI runtime state | Общие блокировки, дедупликация уведомлений о квоте и runtime-status — `ai_runtime_state.py` |
 
 ## Частично реализовано / требует живой проверки
 

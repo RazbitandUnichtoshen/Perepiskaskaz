@@ -27,8 +27,9 @@
 
 ## Текущая техническая точка — 2026-12-08
 - Последний подтверждённый кодовый этап до текущего пакета: `a656159863ed43166f1960ce5326b62ba87c4451` — выделение HTTP-шлюза OpenRouter.
-- Последний проверенный HEAD до этой записи: `c41a5b329c5cf9d6f15ba6fc72f40815053325b5`.
-- Выделены `ai_orchestrator.py` (очередь/приоритеты/local fallback) и `local_model.py` (Android LiteRT-LM); `bot.py` сохранил совместимые адаптеры.
+- Последний проверенный HEAD до этого пакета: `9f744ed16ae283503cf68f42d2b4c18cafb035b1`.
+- Выделены `ai_orchestrator.py` (очередь/приоритеты/local fallback), `local_model.py` (Android LiteRT-LM) и `ai_runtime_state.py` (общие блокировки, уведомления о квоте, runtime-status); `bot.py` сохранил совместимые адаптеры.
+- `diagnostics.py` остаётся единственным владельцем технического журнала; события `dialogue_core_reply` теперь сохраняют только allowlisted classifier metadata (`intent`, `act`, `strategy`, `confidence`), без текста сообщений.
 - Validate run `48078770867` — success: **337 passed, 3 subtests passed**; compileall прошёл.
 - Выделен `fallback_responses.py`: резервные ответы после отказа провайдера вынесены из `bot.py`; SQLite-зависимости передаются callback-функциями, поэтому модуль можно тестировать отдельно.
 - Добавлены `tests/test_fallback_responses.py` и `ARCHITECTURE.md`; workflow compileall проверяет новые runtime-модули.

@@ -105,9 +105,6 @@ class DiagnosticLogTests(unittest.TestCase):
         self.assertIn("db:321", snapshot)
         self.assertIn("reply:88", snapshot)
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 
 def test_conversation_archive_paths_are_versioned_and_do_not_expose_raw_chat_ids():
@@ -261,3 +258,25 @@ class SQLiteStartupDiagnosticTests(unittest.TestCase):
             else:
                 os.environ["SKAZ_DATA_DIR"] = previous
             importlib.reload(storage)
+
+
+def test_record_diagnostic_keeps_allowlisted_dialogue_classifier_metadata():
+    with tempfile.TemporaryDirectory() as tmp:
+        directory = Path(tmp)
+        target = directory / "diagnostics.jsonl"
+        with patch.object(diagnostics, "DATA_DIR", directory), patch.object(diagnostics, "DIAGNOSTICS_FILE", target):
+            diagnostics.record_diagnostic(
+                "dialogue_core_reply",
+                intent="greeting",
+                act="social",
+                strategy="offline",
+                confidence=0.94,
+                message="private dialogue must not be stored",
+            )
+        item = json.loads(target.read_text(encoding="utf-8").strip())
+        assert item["intent"] == "greeting"
+        assert item["act"] == "social"
+        assert item["strategy"] == "offline"
+        assert item["confidence"] == 0.94
+        assert "message" not in item
+        assert "private dialogue" not in target.read_text(encoding="utf-8")

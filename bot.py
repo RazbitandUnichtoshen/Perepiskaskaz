@@ -1,4 +1,4 @@
-import os, asyncio, logging, re, json, random, time, threading
+import os, asyncio, logging, re, json, random, time
 from pathlib import Path
 from datetime import datetime, timezone
 from datetime import timedelta
@@ -17,6 +17,7 @@ from shop import is_shop_intent, process_purchase, format_shop_context, record_s
 from npc_life import format_npc_context, format_acquaintances, format_npc_profile, format_npc_meetings, accept_npc_meeting, decline_npc_meeting, NPCS
 from canon_history import record_canon_stories_from_reply
 from diagnostics import record_diagnostic, upload_diagnostics, upload_chat_conversation, record_sqlite_health
+from ai_runtime_state import AIRuntimeState, write_status_file
 from owner_panel import owner_panel_loop
 from openrouter_policy import FreeModelQuota, is_daily_free_limit, is_free_model
 from ai_gateway import ask_openrouter_locked
@@ -70,9 +71,11 @@ logging.basicConfig(level=logging.INFO)
 
 # One shared gate for the account-wide OpenRouter free-model quota and AI queue.
 free_model_quota = FreeModelQuota()
-_AI_REQUEST_LOCK = asyncio.Lock()
-_LOCAL_MODEL_CALL_LOCK = threading.Lock()
-_daily_quota_notice_sent = set()
+ai_runtime_state = AIRuntimeState()
+# Compatibility aliases retained for existing adapters and deployment-side tests.
+_AI_REQUEST_LOCK = ai_runtime_state.request_lock
+_LOCAL_MODEL_CALL_LOCK = ai_runtime_state.local_model_lock
+_daily_quota_notice_sent = ai_runtime_state.daily_quota_notice_sent
 
 
 class OpenRouterDailyFreeLimit(RuntimeError):
@@ -1300,8 +1303,7 @@ async def respond(update,context):
             asyncio.create_task(upload_diagnostics(github_token))
         if isinstance(error, OpenRouterDailyFreeLimit):
             answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None),life_state={"location": world_snapshot_now.get("location"), "weather": world_snapshot_now.get("weather"), "adventure": adventure.get("summary")},user_id=update.effective_user.id)
-            if chat_id not in _daily_quota_notice_sent:
-                _daily_quota_notice_sent.add(chat_id)
+            if ai_runtime_state.mark_daily_quota_notice(chat_id):
                 notice="Внешняя связь сегодня на исходе, но я всё равно здесь."
                 answer=(notice+"\n\n"+answer) if answer else notice
         elif re.search(r"(?iu)\b(умер|умерла|погиб|погибла|убил|убили|страж|ворот|китан|сквозник|изнанк|оборот|топях|гарт|рик|мара|персонаж|артефакт|канон|книг|глав[аеуы])\b", content):
@@ -1933,13 +1935,12 @@ async def living_world_loop(app):
 
 
 def write_runtime_status(message):
-    status_path = os.getenv("SKAZ_STATUS_FILE", "").strip()
-    if not status_path:
-        return
-    try:
-        Path(status_path).write_text(str(message).strip() + "\n", encoding="utf-8")
-    except OSError:
-        log.exception("Cannot write Android runtime status")
+    """Compatibility adapter for the extracted AI runtime status writer."""
+    write_status_file(
+        message,
+        status_path=os.getenv("SKAZ_STATUS_FILE", "").strip(),
+        logger=log,
+    )
 
 
 async def diagnostics_upload_loop(app):

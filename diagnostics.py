@@ -56,7 +56,9 @@ def record_diagnostic(event, **fields):
         "retry_after", "fallback_count", "quota_reset_at",
         "database_exists", "database_size_bytes", "database_readable",
         "database_wal_present", "database_shm_present",
-        "sqlite_quick_check", "sqlite_integrity_check"
+        "sqlite_quick_check", "sqlite_integrity_check",
+        # Compact classifier telemetry; never include message text or prompts.
+        "intent", "act", "strategy", "confidence"
     }
     entry = {
         "timestamp": datetime.now(timezone.utc).isoformat(),

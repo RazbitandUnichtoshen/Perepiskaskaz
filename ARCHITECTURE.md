@@ -19,6 +19,7 @@
 |---|---|---|
 | `bot.py` | Telegram-адаптер и оркестратор: handlers, контекст, маршрутизация, вызовы доменов | Содержать длинные наборы fallback-фраз, SQL-схему или логику NPC |
 | `core_engine.py` | Чистое офлайн-ядро: классификация и детерминированные ответы | Читать БД, обращаться к Telegram/HTTP, менять мир |
+| `ai_runtime_state.py` | Состояние очереди AI, блокировка локального native inference, дедупликация уведомления о квоте и запись runtime-status | Не содержит Telegram handlers, сетевых вызовов, SQLite или Android UI |
 | `ai_orchestrator.py` | Арбитраж AI-запросов: приоритет ответов людям, defer фоновых задач, timeout ожидания очереди и выбор локального fallback | Владеть Telegram handlers, HTTP transport или Android Java bridge |
 | `ai_gateway.py` | HTTP-транспорт OpenRouter: payload, модельный failover, retry, timeout и обработка ответов провайдера; настройки и callbacks внедряются снаружи | Владеть Telegram-контекстом, очередью запросов, локальным Android runtime или SQLite |
 | `local_model.py` | Компактирование системного промпта и безопасный вызов Android LiteRT-LM; блокировка зависшего native inference, timeout и диагностика через callbacks | Владеть очередью запросов, Telegram, OpenRouter или SQLite |
@@ -30,7 +31,7 @@
 | `npc_life.py` | Распорядок NPC, инициативы, встречи, отношения и последствия | Владеть общим временем/географией или Telegram transport |
 | `adventures.py`, `skaz_projects.py`, `interworld_research.py`, `shop.py` | Отдельные игровые домены: приключения, проекты, находки, лавка | Дублировать друг друга или напрямую отправлять сообщения |
 | `owner_panel.py` | Панель владельца: запросы, черновики, подтверждение, очередь и календарь владельца | Подменять календарь/встречи NPC из `npc_life.py` |
-| `diagnostics.py` | Технические события и безопасная телеметрия | Записывать тексты переписок, промпты, токены и секреты |
+| `diagnostics.py` | Технические события и безопасная телеметрия; allowlist включает компактные intent/act/strategy/confidence | Записывать тексты переписок, промпты, токены и секреты |
 
 ## Почему некоторые файлы не объединяем
 
