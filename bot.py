@@ -672,7 +672,9 @@ async def owner_only_commands(update, context):
         ensure_memory_default(chat.id, user.id, True, stamp)
         content = message_content(msg)
         if content:
-            save_message(chat.id, user.id, display(user), content, msg.message_id, stamp)
+            saved = save_message(chat.id, user.id, display(user), content, msg.message_id, stamp)
+            if saved is False:
+                raise ApplicationHandlerStop
             schedule_chat_archive_sync(chat.id, user.id)
     if not is_superadmin_user(user):
         # Ordinary users get a natural private introduction and controls for
@@ -1043,7 +1045,10 @@ async def on_message(update,context):
     if chosen_name and has_memory_consent(chat.id, user.id):
         set_preferred_name(user.id, chosen_name, datetime.now(timezone.utc).isoformat())
     if has_memory_consent(chat.id, user.id):
-        save_message(chat.id,user.id,display(user),content,msg.message_id,datetime.now(timezone.utc).isoformat())
+        saved = save_message(chat.id,user.id,display(user),content,msg.message_id,datetime.now(timezone.utc).isoformat())
+        if saved is False:
+            # Telegram may replay an update after a timeout; do not answer it twice.
+            return
         schedule_chat_archive_sync(chat.id, user.id)
         if count_unanalysed(chat.id)>=ANALYZE_EVERY:
             schedule_analysis(chat.id)
