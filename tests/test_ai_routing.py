@@ -605,3 +605,16 @@ def test_local_model_prompt_selects_late_persona_and_voice_sections():
     assert "FILLER_PERSONA" not in compact
     assert "FILLER_VOICE" not in compact
     assert len(compact) < 8000
+
+
+def test_local_model_prompt_keeps_real_persona_and_voice_tail_sections():
+    from bot import build_local_model_system_prompt, build_skaz_system_prompt
+
+    compact = build_local_model_system_prompt(build_skaz_system_prompt())
+
+    assert "Единая память о знакомых в разных беседах" in compact
+    assert "Долгие личные дела и собственные планы" in compact
+    assert "Чистота русского языка" in compact
+    assert "Последняя проверка перед отправкой" in compact
+    assert "Советы и решения, меняющие твою жизнь" in compact
+    assert len(compact) < 8000
