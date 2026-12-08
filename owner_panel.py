@@ -14,7 +14,8 @@ import time
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
-from storage import connect, get_person_profile, get_chat_archive_records, save_skaz_diary
+from storage import connect, get_person_profile, get_chat_archive_records, save_skaz_diary, register_private_contact
+from diagnostics import record_diagnostic
 
 log = logging.getLogger("chronicle.owner_panel")
 ACTION_TYPES = {"message", "reply", "event"}
@@ -339,7 +340,7 @@ async def _handle_request(request, app, owner_id, build_system_prompt, ask_ai, s
 
 
 def _publish_state(data_dir, owner_id, last_result=None):
-    root, _, state_path = _panel_paths(data_dir)
+    root, inbox, state_path = _panel_paths(data_dir)
     _ensure_schema()
     with connect() as db:
         rows = db.execute(
@@ -353,12 +354,23 @@ def _publish_state(data_dir, owner_id, last_result=None):
         ).fetchall()
     actions = [dict(row) for row in rows]
     events = [dict(row) for row in event_rows]
+    recipients = _list_private_recipients(owner_id)
+    now = _utc_now()
     _write_json_atomic(state_path, {
-        "updated_at": _utc_now(),
+        "schema_version": 2,
+        "updated_at": now,
+        "heartbeat_at": now,
         "running": True,
-        "recipients": _list_private_recipients(owner_id),
+        "owner_configured": bool(owner_id),
+        "inbox_depth": sum(1 for item in inbox.glob("*.json")),
+        "recipients": recipients,
         "actions": actions,
         "events": events,
+        "health": {
+            "database": "ok",
+            "state_file": "ok",
+            "recipient_count": len(recipients),
+        },
         "last_result": last_result or {},
     })
 
@@ -367,19 +379,60 @@ async def owner_panel_loop(app, data_dir, owner_id, build_system_prompt, ask_ai,
     """Poll app-private requests; all Telegram operations stay on the bot event loop."""
     _, inbox, _ = _panel_paths(data_dir)
     _ensure_schema()
+    if owner_id and int(owner_id) > 0:
+        # Owner has already opened the bot; keep the owner visible in the panel
+        # even if this database predates private_contacts registration.
+        register_private_contact(int(owner_id), _utc_now())
+    started = time.monotonic()
+    last_heartbeat = 0.0
     log.info("Owner panel IPC started")
+    record_diagnostic(
+        "owner_panel_started", component="python_panel", operation="startup",
+        status="running", owner_match=bool(owner_id and int(owner_id) > 0),
+        recipients_count=len(_list_private_recipients(owner_id)) if owner_id else 0,
+    )
     while True:
         last_result = {}
         try:
-            for path in sorted(inbox.glob("*.json"))[:8]:
+            pending = sorted(inbox.glob("*.json"))[:8]
+            if time.monotonic() - last_heartbeat >= 60:
+                recipients_count = len(_list_private_recipients(owner_id)) if owner_id else 0
+                record_diagnostic(
+                    "owner_panel_heartbeat", component="python_panel", operation="poll",
+                    status="running", queue_depth=len(list(inbox.glob("*.json"))),
+                    recipients_count=recipients_count, uptime_seconds=int(time.monotonic() - started),
+                )
+                last_heartbeat = time.monotonic()
+            for request_path in pending:
                 try:
-                    request = json.loads(path.read_text(encoding="utf-8"))
-                except Exception:
-                    path.unlink(missing_ok=True)
+                    request = json.loads(request_path.read_text(encoding="utf-8"))
+                except Exception as error:
+                    record_diagnostic(
+                        "owner_panel_request_invalid", component="python_panel",
+                        operation="read_request", status="invalid",
+                        error_type=type(error).__name__,
+                    )
+                    request_path.unlink(missing_ok=True)
                     continue
-                path.unlink(missing_ok=True)
+                request_path.unlink(missing_ok=True)
                 if not isinstance(request, dict):
+                    record_diagnostic(
+                        "owner_panel_request_invalid", component="python_panel",
+                        operation="validate_request", status="invalid",
+                        error_type="not_object",
+                    )
                     continue
+                request_type = str(request.get("type") or "unknown")[:32]
+                action_type = str(request.get("action_type") or "")[:32]
+                request_started = time.monotonic()
+                record_diagnostic(
+                    "owner_panel_request_received", component="python_panel",
+                    operation="handle_request", status="received",
+                    request_type=request_type, action_type=action_type,
+                    queue_depth=len(list(inbox.glob("*.json"))),
+                    owner_match=str(request.get("owner_id") or "") == str(owner_id),
+                    target_is_owner=int(request.get("target_chat_id") or 0) == int(owner_id or 0),
+                )
                 try:
                     last_result = await _handle_request(
                         request, app, owner_id, build_system_prompt, ask_ai, schedule_archive
@@ -387,14 +440,29 @@ async def owner_panel_loop(app, data_dir, owner_id, build_system_prompt, ask_ai,
                 except Exception as error:
                     log.exception("Owner panel request failed (%s)", type(error).__name__)
                     last_result = {"status": "failed", "message": "Внутренняя ошибка панели."}
+                    record_diagnostic(
+                        "owner_panel_request_exception", component="python_panel",
+                        operation=request_type, status="failed",
+                        error_type=type(error).__name__, action_type=action_type,
+                    )
+                record_diagnostic(
+                    "owner_panel_request_finished", component="python_panel",
+                    operation=request_type, status=str(last_result.get("status") or "unknown"),
+                    action_type=action_type,
+                    elapsed_ms=int((time.monotonic() - request_started) * 1000),
+                )
             due_result = await _deliver_due_actions(app, owner_id, schedule_archive)
             if due_result:
                 last_result = due_result
             _publish_state(data_dir, owner_id, last_result)
         except asyncio.CancelledError:
             raise
-        except Exception:
+        except Exception as error:
             log.exception("Owner panel polling failed")
+            record_diagnostic(
+                "owner_panel_poll_failed", component="python_panel",
+                operation="poll", status="failed", error_type=type(error).__name__,
+            )
         await asyncio.sleep(POLL_SECONDS)
 
 
