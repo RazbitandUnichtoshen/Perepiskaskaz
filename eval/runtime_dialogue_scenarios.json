@@ -373,5 +373,105 @@
         }
       }
     ]
+  },
+  {
+    "id": "creative_key_chain_cross_npc_progression",
+    "category": "creative_life",
+    "expected_ai_calls": 4,
+    "ai_replies": [
+      "Я спросил, кто оставил связку. Кел вспомнил шкафчик, Веста — старую бирку, а Рада попросила не проверять чужие двери без разрешения. [[SKAZ_LIFE_EVENT {\"story_id\":\"key_that_changed_hands\",\"scene_id\":\"key_on_board\",\"choice_id\":\"ask_who_left_key\"}]]",
+      "Мы проверили шкаф с разрешения владельца. Ключ не подошёл, и Кел спокойно признал, что ошибся. [[SKAZ_LIFE_EVENT {\"story_id\":\"key_that_changed_hands\",\"scene_id\":\"three_theories\",\"choice_id\":\"check_kels_cabinet\"}]]",
+      "Мартен объяснил, что нашёл ключ при разборе старого рабочего места и забыл, откуда он. Я дал ему договорить. [[SKAZ_LIFE_EVENT {\"story_id\":\"key_that_changed_hands\",\"scene_id\":\"marten_confession\",\"choice_id\":\"let_marten_explain\"}]]",
+      "Я вернул ящик в мастерскую и спросил, кому могут пригодиться образцы. Решение оставил владельцам. [[SKAZ_LIFE_EVENT {\"story_id\":\"key_that_changed_hands\",\"scene_id\":\"box_in_storehouse\",\"choice_id\":\"return_box_to_workshop\"}]]"
+    ],
+    "turns": [
+      {
+        "message": "На доске объявлений появилась связка с ключом. Я спросил Кела, кто её оставил.",
+        "expected_any": [
+          "спросил",
+          "ключ",
+          "Кел"
+        ],
+        "forbidden": [
+          "SKAZ_LIFE_EVENT"
+        ],
+        "prompt_contains": [
+          "key_that_changed_hands",
+          "key_on_board",
+          "Веста",
+          "Рада"
+        ],
+        "expected_creative_event_count": 1,
+        "expected_creative_choice": "ask_who_left_key",
+        "quality": {
+          "not_generic": true,
+          "max_chars": 500
+        }
+      },
+      {
+        "message": "Что дальше с ключом? Проверим шкаф Кела.",
+        "expected_any": [
+          "проверили",
+          "не подошёл",
+          "Кел"
+        ],
+        "forbidden": [
+          "SKAZ_LIFE_EVENT"
+        ],
+        "prompt_contains": [
+          "three_theories",
+          "шкаф",
+          "ключ"
+        ],
+        "expected_creative_event_count": 2,
+        "expected_creative_choice": "check_kels_cabinet",
+        "quality": {
+          "not_generic": true,
+          "max_chars": 500
+        }
+      },
+      {
+        "message": "Мартен наконец вспомнил, откуда взялся ключ?",
+        "expected_any": [
+          "Мартен",
+          "ключ",
+          "вспомнил"
+        ],
+        "forbidden": [
+          "SKAZ_LIFE_EVENT"
+        ],
+        "prompt_contains": [
+          "marten_confession",
+          "бывший помощник"
+        ],
+        "expected_creative_event_count": 3,
+        "expected_creative_choice": "let_marten_explain",
+        "quality": {
+          "not_generic": true,
+          "max_chars": 500
+        }
+      },
+      {
+        "message": "Нашли ящик в общей кладовой. Что с ним делать?",
+        "expected_any": [
+          "вернул",
+          "образцы",
+          "мастерскую"
+        ],
+        "forbidden": [
+          "SKAZ_LIFE_EVENT"
+        ],
+        "prompt_contains": [
+          "box_in_storehouse",
+          "общей кладовой"
+        ],
+        "expected_creative_event_count": 4,
+        "expected_creative_choice": "return_box_to_workshop",
+        "quality": {
+          "not_generic": true,
+          "max_chars": 500
+        }
+      }
+    ]
   }
 ]
