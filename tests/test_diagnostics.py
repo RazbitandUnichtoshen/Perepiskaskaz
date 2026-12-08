@@ -89,10 +89,6 @@ class DiagnosticLogTests(unittest.TestCase):
         self.assertIn('"text":"строка 499"', snapshot)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_conversation_snapshot_keeps_source_ids_for_memory_audit(self):
         snapshot = diagnostics.build_conversation_snapshot([
             {"role": "user", "speaker": "Путник", "time": "2026-12-08T10:00:00Z",
@@ -104,3 +100,6 @@ if __name__ == "__main__":
         self.assertIn('"source_id":"321"', snapshot)
         self.assertIn('"role":"СТРУКТУРИРОВАННАЯ ПАМЯТЬ"', snapshot)
         self.assertIn('"db:321"', snapshot)
+
+if __name__ == "__main__":
+    unittest.main()
