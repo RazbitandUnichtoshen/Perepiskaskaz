@@ -26,9 +26,13 @@
 - Инициативные сообщения ограничены частотой и quiet hours; пользователь должен сам начать личный чат с ботом.
 
 ## Текущая техническая точка — 2026-12-08
-- Последний подтверждённый HEAD: `0d8aff8b307099b2f191a38f9d38b13720579a13`.
-- Validate run `48101375804` — success: **361 passed, 3 subtests passed**; compileall прошёл.
-- Validate run `48098976278` — success: **357 passed, 3 subtests passed**; compileall прошёл.
+- Последний подтверждённый `main` HEAD: `23cc0a260ade255616007cb25c7648cf038fc32c`.
+- PR #5 (provider circuit breaker/local fallback) влит: `0a4fd68bdb600e1be798778c7446500327d41cdc`; Validate run `48123573120` — success, **384 passed, 3 subtests passed**.
+- PR #6 (optional SQLite FTS5/BM25 retrieval) влит: `9bf526188866b00dd1a027bb1ce05cc0f7a9818e`; Validate run `48124673239` — success, **385 passed, 3 subtests passed**.
+- PR #7 (recovery of deferred personal/group memory analysis) влит: `23cc0a260ade255616007cb25c7648cf038fc32c`; Validate run `48125435371` — success, **388 passed, 3 subtests passed**; compileall прошёл.
+- `storage.py` теперь поддерживает FTS5/BM25 с русским prefix matching, триггерами и безопасным Python fallback при отсутствии FTS5; переписки не отправляются во внешние embedding-сервисы.
+- `bot.py` запускает SQLite-backed memory recovery loop: по умолчанию раз в 5 минут поднимает одну consent-разрешённую отложенную задачу, чередуя личную и групповую память; выключенный OpenRouter/дневная квота блокируют запуск до восстановления.
+- Аудит MIT-проектов и решения о заимствовании: `docs/OPEN_SOURCE_CORE_REVIEW.md`; в PR #5–#7 сторонние исходные файлы и новые runtime-зависимости не добавлялись.
 - В `lore/books/` лежат пять рукописей серии «Сломанный Сказ»; `lore/characters/` содержит карточки персонажей. `load_lore()` читает вложенные Markdown-файлы, а `relevant_lore()` выбирает до 12 фрагментов общим лимитом 16 000 символов.
 - `telegram_delivery.py` отправляет части ответа последовательно; Telegram API ошибки пробрасываются, дневник обновляется только после завершения отправки всех частей.
 - `storage.py` атомарно регистрирует `(chat_id, telegram_message_id)` в `telegram_message_receipts`; повторный update не вызывает повторную запись/ответ, receipts старых и импортированных сообщений учитываются.
