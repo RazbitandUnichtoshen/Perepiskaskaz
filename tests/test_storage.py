@@ -619,3 +619,47 @@ def test_person_profile_schema_migration_preserves_existing_profile(tmp_path, mo
     )
     assert storage.get_person_continuity(515) == continuity
     assert storage.get_person_profile(515, for_group=True) == "Безопасный общий контекст"
+
+
+def test_legacy_message_schema_migration_preserves_messages_and_adds_person_tracking(tmp_path, monkeypatch):
+    """Upgrade an older messages table without losing transcript rows."""
+    monkeypatch.setattr(storage, "DB", tmp_path / "legacy_messages.db")
+    with storage.connect() as connection:
+        connection.execute(
+            "CREATE TABLE memory_consents("
+            "chat_id INTEGER NOT NULL,user_id INTEGER NOT NULL,"
+            "enabled INTEGER NOT NULL DEFAULT 0,updated_at TEXT NOT NULL,"
+            "PRIMARY KEY(chat_id,user_id))"
+        )
+        connection.execute(
+            "INSERT INTO memory_consents(chat_id,user_id,enabled,updated_at) "
+            "VALUES(-100515,515,1,'2026-12-01T00:00:00Z')"
+        )
+        connection.execute(
+            "CREATE TABLE messages("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id INTEGER NOT NULL,"
+            "user_id INTEGER NOT NULL,display_name TEXT NOT NULL,message TEXT NOT NULL,"
+            "telegram_message_id INTEGER,created_at TEXT,analysed INTEGER NOT NULL DEFAULT 0)"
+        )
+        connection.execute(
+            "INSERT INTO messages(chat_id,user_id,display_name,message,telegram_message_id,created_at,analysed) "
+            "VALUES(-100515,515,'Старый знакомый','Сообщение до обновления',51501,"
+            "'2026-12-01T00:01:00Z',1)"
+        )
+
+    storage.init_db()
+
+    with storage.connect() as connection:
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(messages)")}
+        row = connection.execute(
+            "SELECT message,analysed,person_analysed FROM messages WHERE telegram_message_id=?",
+            (51501,),
+        ).fetchone()
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+
+    assert "person_analysed" in columns
+    assert row["message"] == "Сообщение до обновления"
+    assert row["analysed"] == 1
+    assert row["person_analysed"] == 0
+    restored = storage.get_person_messages(515, limit=10)
+    assert [item["telegram_message_id"] for item in restored] == [51501]
