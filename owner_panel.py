@@ -278,8 +278,16 @@ async def _handle_request(request, app, owner_id, build_system_prompt, ask_ai, s
 
         if row["action_type"] == "event":
             from world import world_snapshot
-            event_time = datetime.fromisoformat(row["event_at"])
-            world_day = int(world_snapshot(event_time)["day_index"])
+            from storage import get_skaz_world_state
+            event_time = datetime.fromisoformat(row["event_at"]).astimezone(timezone.utc)
+            # Ensure the current world anchor exists, but never call world_snapshot()
+            # with a future event timestamp: that function also advances persistent travel.
+            world_snapshot()
+            world_state = get_skaz_world_state() or {}
+            anchor = datetime.fromisoformat(world_state["anchor_utc"])
+            if anchor.tzinfo is None:
+                anchor = anchor.replace(tzinfo=timezone.utc)
+            world_day = max(0, int((event_time - anchor.astimezone(timezone.utc)).total_seconds() // 86400))
             with connect() as db:
                 db.execute(
                     "INSERT OR IGNORE INTO owner_panel_events "
@@ -474,7 +482,7 @@ def advance_owner_panel_events(day_index, created_at=None):
             )
     return [
         {"kind": "owner_calendar_event", "summary": (
-            f"Наступило время запланированного события «{row['title']}» в месте «{row['event_location']}». "
+            f"Наступил календарный день запланированного события «{row['title']}» в месте «{row['event_location']}». "
             "Это запись календаря; факт встречи с собеседником пока не подтверждён."
         )}
         for row in rows
