@@ -560,6 +560,7 @@ async def _ask_ai_locked(system,prompt,temperature=0.7,images=None,deadline_seco
         build_content=build_openrouter_content,
         has_unexpected_script=has_unexpected_script,
         safe_provider_code=_safe_provider_code,
+        daily_quota_error=OpenRouterDailyFreeLimit,
         http_client=aiohttp,
     )
 def _safe_provider_code(value):
