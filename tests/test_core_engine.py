@@ -162,3 +162,17 @@ class DialogueDirectorTests(unittest.TestCase):
         decision = analyze_message("Да, именно.")
         self.assertEqual(decision["intent"], "agreement")
         self.assertEqual(decision["act"], "acknowledge")
+
+
+    def test_farewell_has_a_grounded_offline_response(self):
+        from core_engine import analyze_message
+        decision = analyze_message("До встречи!")
+        self.assertEqual(decision["intent"], "farewell")
+        self.assertTrue(decision["can_handle_offline"])
+        self.assertTrue(respond("До встречи!"))
+
+    def test_context_dependent_agreement_is_not_answered_without_context(self):
+        from core_engine import analyze_message
+        decision = analyze_message("Да, именно.")
+        self.assertEqual(decision["intent"], "agreement")
+        self.assertFalse(decision["can_handle_offline"])
