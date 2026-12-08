@@ -216,7 +216,7 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
         weather = str(life_state.get("weather") or "").strip()
         if weather:
             location = str(life_state.get("location") or "").strip()
-            where = f"В {_location_phrase(location)} " if location else "В Кагалоте "
+            where = f"{_location_phrase(location).capitalize()} " if location else "В Кагалоте "
             return f"{where}сейчас {weather.lower()}. А у вас там как?"
     if re.search(r"\b(?:что нового в кагалоте|как там кагалот|что происходит в кагалоте|какие новости в кагалоте)\b", lower) and life_state:
         location = str(life_state.get("location") or "").strip()
