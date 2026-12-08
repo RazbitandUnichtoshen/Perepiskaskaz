@@ -151,6 +151,23 @@ class DialogueDirectorTests(unittest.TestCase):
         self.assertFalse(without_state["can_handle_offline"])
         self.assertTrue(with_state["can_handle_offline"])
 
+    def test_wellbeing_with_world_state_is_routed_to_offline_core(self):
+        from core_engine import analyze_message
+        state = {"location": "у старого моста", "weather": "густой туман",
+                 "adventure": "Пытаюсь починить сломанный фонарь."}
+        decision = analyze_message("Как дела?", life_state=state)
+        self.assertEqual(decision["intent"], "wellbeing")
+        self.assertTrue(decision["can_handle_offline"])
+        self.assertEqual(decision["reason"], "grounded_current_world_state")
+        answer = respond("Как дела?", life_state=state)
+        self.assertIn("Пытаюсь починить сломанный фонарь", answer)
+        self.assertIn("густой туман", answer)
+
+    def test_wellbeing_without_world_state_stays_with_ai(self):
+        from core_engine import analyze_message
+        decision = analyze_message("Как дела?")
+        self.assertFalse(decision["can_handle_offline"])
+
     def test_explicit_advice_request_is_classified_separately(self):
         from core_engine import analyze_message
         decision = analyze_message("Посоветуй, что делать после ссоры")
