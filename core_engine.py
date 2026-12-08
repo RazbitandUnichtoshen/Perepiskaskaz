@@ -3,6 +3,7 @@
 This deterministic, dependency-free layer handles a narrow set of high-confidence
 intents. Uncertain questions fall through to the history-aware fallback/LLM.
 """
+import hashlib
 import re
 from difflib import SequenceMatcher
 from typing import Optional
@@ -130,7 +131,8 @@ def _choose_variant(options, *, context="", seed=""):
     if not available:
         available = list(options)
     basis = str(seed or "") + "|" + str(context or "")[-180:]
-    offset = sum((index + 1) * ord(char) for index, char in enumerate(basis)) % len(available)
+    digest = hashlib.blake2b(basis.encode("utf-8"), digest_size=8).digest()
+    offset = int.from_bytes(digest, "big") % len(available)
     return available[offset]
 
 
