@@ -482,11 +482,11 @@ def test_living_world_applies_due_artifact_advice_and_records_ledger_event(tmp_p
     updated = next(item for item in research.get_interworld_artifacts() if item["id"] == artifact["id"])
     assert updated["last_action_key"] == "show_to_bookbinder"
     assert updated["research_log"]
-    day_three = [
+    day_three = next(
         row for row in get_skaz_life_ledger(day_index=3, limit=30)
         if row["day_index"] == 3
-    ]
-    assert any(row["kind"] == "interworld_consequence" for row in day_three)
+    )
+    assert any(entry["kind"] == "interworld_consequence" for entry in day_three["entries"])
 
 
 def test_life_report_reads_calendar_and_recent_personal_events(tmp_path, monkeypatch):
