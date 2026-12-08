@@ -513,5 +513,215 @@
       "strategy": "ask_ai",
       "can_handle_offline": false
     }
+  },
+  {
+    "id": "director_mention_greeting_case",
+    "category": "director",
+    "message": "Сказ, доброе утро!",
+    "director_only": true,
+    "director_expected": {
+      "intent": "greeting",
+      "act": "greet",
+      "strategy": "offline",
+      "can_handle_offline": true
+    }
+  },
+  {
+    "id": "director_mention_gratitude_case",
+    "category": "director",
+    "message": "Сказ, благодарю!",
+    "director_only": true,
+    "director_expected": {
+      "intent": "gratitude",
+      "act": "acknowledge",
+      "strategy": "offline",
+      "can_handle_offline": true
+    }
+  },
+  {
+    "id": "director_agreement_variant",
+    "category": "director",
+    "message": "Да, именно.",
+    "director_only": true,
+    "director_expected": {
+      "intent": "agreement",
+      "act": "acknowledge",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_disagreement_variant",
+    "category": "director",
+    "message": "Нет, не совсем.",
+    "director_only": true,
+    "director_expected": {
+      "intent": "disagreement",
+      "act": "acknowledge",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_followup_what_if",
+    "category": "director",
+    "message": "А что если выбрать второй путь?",
+    "context": "Собеседник: Я думаю, какой путь выбрать.",
+    "director_only": true,
+    "director_expected": {
+      "intent": "follow_up",
+      "act": "continue_topic",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_followup_later",
+    "category": "director",
+    "message": "А потом?",
+    "context": "Сказ: Сначала надо поговорить с хозяином.",
+    "director_only": true,
+    "director_expected": {
+      "intent": "follow_up",
+      "act": "continue_topic",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_repair_own_words",
+    "category": "director",
+    "message": "Я не это имел в виду.",
+    "context": "Сказ: Ты хочешь уйти из города?",
+    "director_only": true,
+    "director_expected": {
+      "intent": "correction",
+      "act": "repair",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_repair_explicit",
+    "category": "director",
+    "message": "Нет, я говорил не о работе.",
+    "context": "Собеседник: Я устал от работы.",
+    "director_only": true,
+    "director_expected": {
+      "intent": "correction",
+      "act": "repair",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_clarification_short",
+    "category": "director",
+    "message": "Не понял, объясни проще.",
+    "context": "Сказ: Это следствие старого договора.",
+    "director_only": true,
+    "director_expected": {
+      "intent": "clarification",
+      "act": "clarify",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_clarification_term",
+    "category": "director",
+    "message": "Сказ, что значит «амулет»?",
+    "director_only": true,
+    "director_expected": {
+      "intent": "clarification",
+      "act": "clarify",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_factual_question_person",
+    "category": "director",
+    "message": "Кто такой Китан?",
+    "director_only": true,
+    "director_expected": {
+      "intent": "question",
+      "act": "answer",
+      "strategy": "knowledge_or_memory_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_image_without_caption",
+    "category": "director",
+    "message": "Посмотри сюда",
+    "has_image": true,
+    "director_only": true,
+    "director_expected": {
+      "intent": "image",
+      "act": "analyze",
+      "strategy": "multimodal_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_humor_variant",
+    "category": "director",
+    "message": "Ахаха, ну и ну!",
+    "director_only": true,
+    "director_expected": {
+      "intent": "humor",
+      "act": "banter",
+      "strategy": "contextual_ai",
+      "can_handle_offline": false
+    }
+  },
+  {
+    "id": "director_support_on_edge",
+    "category": "director",
+    "message": "Похоже, я снова на грани.",
+    "director_only": true,
+    "director_expected": {
+      "intent": "emotional_support",
+      "act": "support",
+      "strategy": "offline",
+      "can_handle_offline": true
+    }
+  },
+  {
+    "id": "director_crisis_wake",
+    "category": "director",
+    "message": "Я не хочу просыпаться.",
+    "director_only": true,
+    "director_expected": {
+      "intent": "crisis_support",
+      "act": "protect",
+      "strategy": "offline",
+      "can_handle_offline": true
+    }
+  },
+  {
+    "id": "director_immediate_self_harm",
+    "category": "director",
+    "message": "Сейчас собираюсь навредить себе.",
+    "director_only": true,
+    "director_expected": {
+      "intent": "crisis_support",
+      "act": "protect",
+      "strategy": "offline",
+      "can_handle_offline": true
+    }
+  },
+  {
+    "id": "director_empty_after_mention",
+    "category": "director",
+    "message": "Сказ...",
+    "director_only": true,
+    "director_expected": {
+      "intent": "empty",
+      "act": "wait",
+      "strategy": "no_reply",
+      "can_handle_offline": false
+    }
   }
 ]
