@@ -752,3 +752,17 @@ def test_reply_pipeline_includes_retrieved_book_canon_in_ai_prompt():
     source = inspect.getsource(bot.respond)
     assert "КАНОНИЧЕСКИЕ МАТЕРИАЛЫ МИРА" in source
     assert "{canon}" in source
+
+
+def test_load_lore_reads_nested_markdown_documents(tmp_path, monkeypatch):
+    import bot
+
+    books = tmp_path / "books"
+    books.mkdir()
+    (books / "chapter.md").write_text("# Первая глава\n\nКитан вошёл в Кагалот.", encoding="utf-8")
+    (tmp_path / "notes.txt").write_text("Это не книжный Markdown.", encoding="utf-8")
+    monkeypatch.setattr(bot, "LORE_DIR", tmp_path)
+
+    documents = bot.load_lore()
+
+    assert documents == [("books/chapter.md", "# Первая глава\n\nКитан вошёл в Кагалот.")]
