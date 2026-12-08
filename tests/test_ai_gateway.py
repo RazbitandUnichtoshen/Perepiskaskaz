@@ -38,8 +38,8 @@ class FakeSession:
         return self.response
 
 
-def gateway_kwargs(calls, events, statuses):
-    response = FakeResponse(statuses[0], {"choices": [{"message": {"content": "Готовый ответ"}}]})
+def gateway_kwargs(calls, events, statuses, http_status=200):
+    response = FakeResponse(http_status, {"choices": [{"message": {"content": "Готовый ответ"}}]})
     client = SimpleNamespace(
         ClientTimeout=lambda **kwargs: kwargs,
         ClientSession=lambda **kwargs: FakeSession(response, calls),
@@ -86,7 +86,7 @@ def test_gateway_auth_failure_does_not_try_other_models():
     calls = []
     events = []
     statuses = []
-    kwargs = gateway_kwargs(calls, events, statuses)
+    kwargs = gateway_kwargs(calls, events, statuses, http_status=401)
     kwargs["http_client"].ClientSession = lambda **opts: FakeSession(
         FakeResponse(401, {"error": {"code": 401, "message": "invalid key"}}), calls
     )
