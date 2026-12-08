@@ -787,3 +787,14 @@
 - Added native Ollama provider support to `local_model.py` for Windows Qwen fallback and tests for success/failure paths. Android LiteRT-LM bridge remains unchanged.
 - Added Windows polling guard: Android runtime must be stopped before Windows starts the same Telegram bot token. Local Windows SQLite remains separate from Android; GitHub archive upload works when configured, but two-way SQLite synchronization remains future work.
 - Windows EXE build and full pytest validation are pending CI; no live Telegram runtime was started.
+
+
+## 2026-12-09 — разнообразие повседневных ответов и параллельная лаборатория
+
+- Офлайн-ядро получило отдельный `variant_seed`: Telegram передаёт идентификатор чата, чтобы разные собеседники не выбирали одинаковый вариант только из-за одинаковой стартовой фразы. Выбор остаётся воспроизводимым, а недавние реплики используются для защиты от немедленных повторов.
+- Ответ «как дела?» теперь имеет несколько формулировок, но каждая сохраняет подтверждённые детали текущей жизни Сказа (занятие/погода), без случайного выдумывания биографии.
+- В `tools/skaz_parallel_dialogue_lab.py` добавлен запуск независимых сценариев в отдельных Python-процессах. Это сознательно сделано не потоками: существующие тестовые подмены на уровне модуля иначе могли бы смешать состояния.
+- `tools/skaz_dialogue_lab.py` теперь принимает отдельный JSON-набор через `--scenarios`; документация описывает запуск `python tools/skaz_parallel_dialogue_lab.py --workers 8`.
+- Добавлен интеграционный тест параллельного запуска двух синтетических бесед. Он не использует Telegram, пользовательскую SQLite, OpenRouter или настоящую Qwen.
+- Первый Validate run `48145764047` обнаружил две проблемы в новых тестах вариативности: слабый алгоритм выбора на сумме символов и неверно сформированный перенос строки в тесте. Сумма заменена стабильным BLAKE2-хешем, строка теста исправлена через `chr(10)`. Повторная CI-проверка после последних коммитов ожидается; до неё пакет не считается завершённым.
+- Сборка APK/Windows не запускалась; живой Telegram-хост не перезапускался, реальные сообщения не отправлялись.
