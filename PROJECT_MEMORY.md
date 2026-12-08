@@ -227,3 +227,9 @@ Android runtime path binding and post-initialization read-only database health c
 - `_ClosingConnection` now preserves sqlite3 commit/rollback context-manager semantics and closes the handle in all exits. Tests cover explicit transactional DDL rollback, successful commit, closed-handle behavior and reopen.
 - Legacy migration fixtures now cover `memory_consents.explicit`, `skaz_npc_relationships.trust`, `skaz_npc_events.location`, `skaz_diary.user_id`, and all additive `skaz_artifact_consultations` fields. Existing records remain intact, defaults are checked, and repeated `init_db()` leaves `integrity_check=ok`.
 - Validate #1244 (`48070136043`) — success: **316 passed, 3 subtests passed**. This is Python/SQLite CI only; Android runtime persistence still requires a physical-device check.
+
+### Personal continuity hardening — 2026-12-08
+- Fixed a data-loss edge case in `update_person_profile`: only message IDs included in the successfully persisted summary are marked `person_analysed`; messages outside the 100-row batch remain pending. Empty batches mark nothing.
+- Added a fresh-interpreter restart test: private profile, separate group-safe profile, structured continuity and revision snapshots all survive process restart and repeated `init_db()`.
+- Hardened continuity parsing/ranking against malformed array/object status values from model JSON; malformed entries become tentative on parse/merge and are ignored safely when reading untrusted persisted data.
+- Validate #1264 (`48071998571`) — success: **320 passed, 3 subtests passed**; runtime Python compile passed.
