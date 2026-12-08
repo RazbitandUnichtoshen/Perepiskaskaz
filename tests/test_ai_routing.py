@@ -714,3 +714,41 @@ def test_canon_history_recording_is_shared_by_offline_and_ai_reply_paths():
     ]
     assert len(delivery_loops) == 1
     assert call_statement.lineno < delivery_loops[0].lineno
+
+
+def test_book_lore_retrieval_returns_matching_source_passages(monkeypatch):
+    import bot
+
+    monkeypatch.setattr(bot, "LORE_DOCS", [
+        ("books/book1.md", "# Китан и Сквозник\n\nКитан встретил Сквозника у старых ворот Кагалота."),
+        ("characters/kitan.md", "# Китан\n\nКитан носит дорожный плащ."),
+        ("books/other.md", "# Другая глава\n\nВ главе говорится о дальнем море."),
+    ])
+
+    result = bot.relevant_lore("Что известно о встрече Китана со Сквозником?")
+
+    assert "books/book1.md" in result
+    assert "Китан встретил Сквозника" in result
+    assert "characters/kitan.md" in result
+
+
+def test_reply_pipeline_includes_retrieved_book_canon_in_ai_prompt():
+    import ast
+    import inspect
+    import bot
+
+    tree = ast.parse(inspect.getsource(bot.respond))
+    function = next(
+        node for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "respond"
+    )
+    lore_calls = [
+        node for node in ast.walk(function)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "relevant_lore"
+    ]
+    assert len(lore_calls) == 1
+    source = inspect.getsource(bot.respond)
+    assert "КАНОНИЧЕСКИЕ МАТЕРИАЛЫ МИРА" in source
+    assert "{canon}" in source
