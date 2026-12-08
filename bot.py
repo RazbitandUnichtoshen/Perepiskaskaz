@@ -20,7 +20,7 @@ from diagnostics import record_diagnostic, upload_diagnostics, upload_chat_conve
 from owner_panel import owner_panel_loop
 from openrouter_policy import FreeModelQuota, is_daily_free_limit, is_free_model
 from core_engine import analyze_message, respond as core_respond
-from fallback_responses import ordinary_fallback
+from fallback_responses import ordinary_fallback as _ordinary_fallback
 from conversation_memory import (
     parse_continuity, merge_continuity, format_continuity,
     PERSONAL_MEMORY_POLICY, GROUP_MEMORY_POLICY,
@@ -673,6 +673,17 @@ def _safe_provider_code(value):
     return re.sub(r"[^a-zA-Z0-9_.-]","",str(value or ""))[:50]
 
 
+
+
+def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentioned=True, seed=None, life_state=None, user_id=None):
+    """Keep the bot-level API stable while injecting its storage adapters."""
+    return _ordinary_fallback(
+        chat_id, content, has_image=has_image, context_text=context_text,
+        mentioned=mentioned, seed=seed, life_state=life_state, user_id=user_id,
+        get_skaz_diary_fn=get_skaz_diary,
+        search_messages_fn=search_messages,
+        is_enabled_fn=is_enabled,
+    )
 
 
 def split_telegram_message(text,limit=3900):
@@ -1566,7 +1577,7 @@ async def respond(update,context):
         if github_token:
             asyncio.create_task(upload_diagnostics(github_token))
         if isinstance(error, OpenRouterDailyFreeLimit):
-            answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None),life_state={"location": world_snapshot_now.get("location"), "weather": world_snapshot_now.get("weather"), "adventure": adventure.get("summary")},user_id=update.effective_user.id,get_skaz_diary_fn=get_skaz_diary,search_messages_fn=search_messages,is_enabled_fn=is_enabled)
+            answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None),life_state={"location": world_snapshot_now.get("location"), "weather": world_snapshot_now.get("weather"), "adventure": adventure.get("summary")},user_id=update.effective_user.id)
             if chat_id not in _daily_quota_notice_sent:
                 _daily_quota_notice_sent.add(chat_id)
                 notice="Внешняя связь сегодня на исходе, но я всё равно здесь."
