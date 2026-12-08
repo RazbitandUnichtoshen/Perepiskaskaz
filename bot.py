@@ -956,13 +956,22 @@ async def sync_chat_archive(chat_id, user_id):
     diary = get_chat_diary(chat_id, limit=100000)
     transcript = [
         {"role": "user", "speaker": row.get("display_name", "Собеседник"),
-         "time": row.get("created_at"), "text": row.get("message", "")}
+         "time": row.get("created_at"), "source_id": row.get("id"), "text": row.get("message", "")}
         for row in rows
     ]
     transcript.extend(
-        {"role": "assistant", "time": row.get("created_at"), "source_id": f"reply:{row.get('id')}", "text": row.get("reply", "")}
+        {"role": "assistant", "time": row.get("created_at"),
+         "source_id": f"reply:{row.get('id')}", "text": row.get("reply", "")}
         for row in diary
     )
+    # Personal profile revisions belong only in the matching private-chat archive.
+    if int(chat_id) > 0 and int(chat_id) == int(user_id):
+        transcript.extend(
+            {"role": "memory", "speaker": "СТРУКТУРИРОВАННАЯ ПАМЯТЬ",
+             "time": revision.get("created_at"),
+             "text": json.dumps(revision.get("memory", {}), ensure_ascii=False)}
+            for revision in get_person_memory_revisions(user_id, limit=30)
+        )
     transcript.sort(key=lambda row: str(row.get("time") or ""))
     return await upload_chat_conversation(token, chat_id, transcript)
 
