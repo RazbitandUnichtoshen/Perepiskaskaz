@@ -82,6 +82,7 @@ public class OwnerPanelActivity extends Activity {
         getWindow().setStatusBarColor(0xFF11151B);
         getWindow().setNavigationBarColor(0xFF11151B);
         buildUi();
+        recordPanelEvent("activity_opened", "on_create", "ok", "", -1, -1);
         readState();
     }
 
@@ -258,7 +259,6 @@ public class OwnerPanelActivity extends Activity {
             cancelButton.setEnabled(false);
             previewView.setText("Сказ обдумывает поручение и подбирает слова…");
             statusView.setText("Запрос передан Сказу. Жду черновик.");
-            recordPanelEvent("request_queued", selectedActionType(), "ok", "", recipientItems.size(), -1);
             draftButton.setEnabled(false);
             handler.postDelayed(() -> draftButton.setEnabled(true), 5000);
         } catch (Exception error) {
@@ -313,6 +313,8 @@ public class OwnerPanelActivity extends Activity {
             temporary.delete();
             throw new IllegalStateException("Не удалось передать запрос ядру");
         }
+        recordPanelEvent("request_queued", request.optString("type", "unknown"),
+                "ok", "", -1, -1);
     }
 
     private void readState() {
