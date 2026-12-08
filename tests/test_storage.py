@@ -1105,15 +1105,15 @@ def test_message_search_uses_optional_fts5_and_preserves_consent_and_delete_rule
     storage.init_db()
     chat_id = -100880
     opted_in = 880
-    opted_out = 881
+    pre_consent_user = 881
     storage.set_memory_consent(chat_id, opted_in, True, "2026-12-08T09:00:00Z")
-    storage.set_memory_consent(chat_id, opted_out, False, "2026-12-08T09:00:00Z")
+    storage.set_memory_consent(chat_id, pre_consent_user, True, "2026-12-08T11:00:00Z")
     storage.save_message(
         chat_id, opted_in, "Путник", "Я видел Сквозника возле старого амулета",
         88001, "2026-12-08T10:00:00Z",
     )
     storage.save_message(
-        chat_id, opted_out, "Другой", "Сквозник спрятал амулет",
+        chat_id, pre_consent_user, "Другой", "Сквозник спрятал амулет",
         88002, "2026-12-08T10:01:00Z",
     )
 
