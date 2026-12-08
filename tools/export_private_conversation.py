@@ -69,15 +69,45 @@ def load_archive(path: Path) -> list[dict]:
     return records
 
 
+def load_diagnostics(path: Path) -> list[dict]:
+    if path.as_posix() != "diagnostics/android/latest.jsonl.gz":
+        raise ValueError("Разрешён только актуальный файл технической диагностики.")
+    records = []
+    with gzip.open(path, "rt", encoding="utf-8") as handle:
+        for number, line in enumerate(handle, 1):
+            if not line.strip():
+                continue
+            try:
+                item = json.loads(line)
+            except json.JSONDecodeError as error:
+                raise ValueError(f"Некорректная запись диагностики в строке {number}") from error
+            if not isinstance(item, dict):
+                raise ValueError(f"Запись диагностики {number} должна быть объектом")
+            records.append(item)
+    return records
+
+
+def render_diagnostics(records: list[dict]) -> str:
+    return "\\n".join(json.dumps(item, ensure_ascii=False, separators=(",", ":")) for item in records) + ("\\n" if records else "")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--archive", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--diagnostics", type=Path)
+    parser.add_argument("--diagnostics-output", type=Path)
     args = parser.parse_args()
     records = load_archive(args.archive)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(render_transcript(records), encoding="utf-8")
     print(f"Conversation review export ready: {len(records)} records")
+    if args.diagnostics:
+        diagnostic_records = load_diagnostics(args.diagnostics)
+        diagnostic_output = args.diagnostics_output or args.output.with_name("technical-diagnostics.jsonl")
+        diagnostic_output.parent.mkdir(parents=True, exist_ok=True)
+        diagnostic_output.write_text(render_diagnostics(diagnostic_records), encoding="utf-8")
+        print(f"Technical diagnostics export ready: {len(diagnostic_records)} events")
 
 
 if __name__ == "__main__":
