@@ -287,7 +287,8 @@
         ],
         "prompt_contains": [
           "second_meeting",
-          "ящик"
+          "ящик",
+          "Сказ пошутил о табурете"
         ],
         "expected_creative_event_count": 2,
         "expected_creative_choice": "respect_boundary",
