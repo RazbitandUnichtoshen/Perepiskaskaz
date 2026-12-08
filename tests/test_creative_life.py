@@ -53,10 +53,34 @@ def test_generic_daily_question_can_surface_active_branch_only(tmp_path, monkeyp
         {"story": story, "scene": scene, "choice": choice, "summary": choice["outcome"]},
         10, "2026-12-09T00:00:00+00:00",
     )
-    context, offered = creative_life.build_creative_life_context("Как у тебя дела?")
+    context, offered = creative_life.build_creative_life_context("Как у тебя дела?", day_index=11)
     assert offered == {("neighbor_in_the_rain", "second_meeting")}
     assert "second_meeting" in context
     assert "уже начатая ветка" in context
+
+
+def test_active_story_waits_for_a_later_world_day(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    story = next(
+        item for item in creative_life.load_creative_life_stories()
+        if item["story_id"] == "neighbor_in_the_rain"
+    )
+    scene = story["scenes"][0]
+    choice = scene["choices"][0]
+    creative_life.record_creative_life_event(
+        {"story": story, "scene": scene, "choice": choice, "summary": choice["outcome"]},
+        10, "2026-12-09T00:00:00+00:00",
+    )
+    same_day, same_day_offered = creative_life.build_creative_life_context(
+        "Левен и ящик", day_index=10
+    )
+    next_day, next_day_offered = creative_life.build_creative_life_context(
+        "Левен и ящик", day_index=11
+    )
+    assert same_day == ""
+    assert same_day_offered == set()
+    assert "second_meeting" in next_day
+    assert next_day_offered == {("neighbor_in_the_rain", "second_meeting")}
 
 
 def test_event_marker_is_removed_and_only_offered_valid_choice_is_accepted():
