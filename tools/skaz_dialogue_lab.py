@@ -116,7 +116,7 @@ class DialogueHarness:
     def _advance_living_world(self):
         state = _world_state()
         state["snapshot"]["day_index"] = self.world_day
-        state["life_ledger_context"] = "\\n".join(
+        state["life_ledger_context"] = "\n".join(
             "- Прожитое событие: " + str(event.get("summary") or "")
             for event in self.creative_events
         )
