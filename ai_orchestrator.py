@@ -49,6 +49,7 @@ async def ask_ai(system, prompt, *, temperature=0.7, images=None, background=Fal
     try:
         await asyncio.wait_for(request_lock.acquire(), timeout=13)
     except asyncio.TimeoutError as error:
+        breaker.abandon_probe()
         diagnostic("openrouter_queue_timeout", elapsed_ms=int((time.monotonic() - wait_started) * 1000), stage="user_queue")
         if not background and not images:
             local_answer = await local_response_async(system, prompt)
@@ -63,7 +64,6 @@ async def ask_ai(system, prompt, *, temperature=0.7, images=None, background=Fal
             breaker.record_success()
             return answer
         except Exception as error:
-            # Daily free quota is a routing condition, not provider health.
             if type(error).__name__ not in {"DailyQuotaError", "BackgroundDeferredError"}:
                 breaker.record_failure()
                 diagnostic("openrouter_circuit_failure", stage="provider_failure", failure_count=breaker.failure_count)
@@ -72,6 +72,9 @@ async def ask_ai(system, prompt, *, temperature=0.7, images=None, background=Fal
                 if local_answer:
                     diagnostic("local_model_fallback", reason=type(error).__name__)
                     return local_answer
+            raise
+        except BaseException:
+            breaker.abandon_probe()
             raise
     finally:
         request_lock.release()
