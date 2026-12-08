@@ -52,3 +52,5 @@
 3. Переносить статус в другой раздел только после проверки кода и тестов.
 4. Не считать документ, план, prompt или успешную компиляцию доказательством работы функции на живом устройстве.
 5. Новое решение владельца имеет приоритет над устаревшими историческими записями; историю решений не стирать, а помечать как superseded.
+
+| Windows desktop runtime | PR pending: native Windows control panel runs the same `bot.py` runtime as Android, reusing Telegram handlers, memory, canon, AI orchestration, initiative/world loops, diagnostics and owner-panel IPC. Credentials use current-user DPAPI; local Qwen is provided through Ollama. Requires Android polling to be stopped before PC runtime starts. Windows/Android SQLite stores remain separate; GitHub archive upload is available, bidirectional DB merge is not yet implemented. Awaiting Windows build and validation CI. |

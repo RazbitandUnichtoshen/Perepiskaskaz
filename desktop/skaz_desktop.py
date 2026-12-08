@@ -1,206 +1,296 @@
 from __future__ import annotations
-import json, os, queue, re, sqlite3, sys, threading, urllib.request
+import base64, ctypes, json, os, sqlite3, subprocess, sys, uuid
+from ctypes import wintypes
 from datetime import datetime
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, messagebox
 
+FROZEN=bool(getattr(sys,"frozen",False))
 BASE=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parents[1]))
-sys.path.insert(0,str(BASE))
-DATA=Path(os.getenv("SKAZ_DATA_DIR",Path(os.getenv("LOCALAPPDATA",Path.home()))/"Skaz"))
-DATA.mkdir(parents=True,exist_ok=True)
-os.environ["SKAZ_DATA_DIR"]=str(DATA)
-DB=DATA/"group_chronicle.db"
-CFG=DATA/"desktop.json"
-BG="#17191d"; PANEL="#202329"; PANEL2="#292e36"; FG="#e9e5dc"; MUTED="#a5a9b0"; GOLD="#c69b58"
-try:
-    from core_engine import respond as offline_respond
-except Exception:
-    offline_respond=None
+DATA=Path(os.getenv("LOCALAPPDATA",Path.home()))/"Skaz"; DATA.mkdir(parents=True,exist_ok=True)
+DB=DATA/"group_chronicle.db"; CONFIG=DATA/"desktop.json"; LOG=DATA/"bot.log"
+BG="#11151b"; PANEL="#1a2029"; PANEL2="#202833"; FG="#e9e5dc"; MUTED="#9ba7b4"; GOLD="#d8b979"; GREEN="#9cbd8f"; RED="#e18b82"
+OWNER_DEFAULT="270083159"
+SECRET_FIELDS=("telegram_token","openrouter_key","github_token")
 
-def config_read():
-    try: return json.loads(CFG.read_text(encoding="utf-8"))
-    except Exception: return {"model":"openai/gpt-4o-mini","cloud":False}
+def _dpapi(data:bytes,protect:bool)->bytes:
+    if os.name!="nt": raise RuntimeError("DPAPI доступен только в Windows")
+    class BLOB(ctypes.Structure):
+        _fields_=[("cbData",wintypes.DWORD),("pbData",ctypes.POINTER(ctypes.c_byte))]
+    source=ctypes.create_string_buffer(data); inp=BLOB(len(data),ctypes.cast(source,ctypes.POINTER(ctypes.c_byte))); out=BLOB()
+    crypt=ctypes.windll.crypt32; kernel=ctypes.windll.kernel32
+    ok=(crypt.CryptProtectData(ctypes.byref(inp),"Skaz desktop secret",None,None,None,1,ctypes.byref(out))
+        if protect else crypt.CryptUnprotectData(ctypes.byref(inp),None,None,None,None,1,ctypes.byref(out)))
+    if not ok: raise ctypes.WinError()
+    try: return ctypes.string_at(out.pbData,out.cbData)
+    finally: kernel.LocalFree(out.pbData)
 
-def db_init():
-    with sqlite3.connect(DB) as c:
-        c.execute("CREATE TABLE IF NOT EXISTS desktop_messages(id INTEGER PRIMARY KEY,role TEXT,content TEXT,created_at TEXT)")
-        c.execute("CREATE INDEX IF NOT EXISTS idx_desktop_messages_id ON desktop_messages(id)")
+def read_config():
+    try: raw=json.loads(CONFIG.read_text(encoding="utf-8"))
+    except Exception: raw={}
+    cfg={"model":raw.get("model","openrouter/free"),"openrouter_enabled":bool(raw.get("openrouter_enabled",True)),
+         "ollama_enabled":bool(raw.get("ollama_enabled",False)),"ollama_url":raw.get("ollama_url","http://127.0.0.1:11434"),
+         "ollama_model":raw.get("ollama_model","qwen2.5:3b"),"owner_id":str(raw.get("owner_id",OWNER_DEFAULT)),
+         "github_sync_enabled":bool(raw.get("github_sync_enabled",False))}
+    for key in SECRET_FIELDS:
+        try: cfg[key]=_dpapi(base64.b64decode(raw.get(key+"_dpapi","")),False).decode() if raw.get(key+"_dpapi") else ""
+        except Exception: cfg[key]=""; cfg[key+"_error"]=True
+    return cfg
 
-def save(role,text):
-    with sqlite3.connect(DB) as c:
-        c.execute("INSERT INTO desktop_messages(role,content,created_at) VALUES(?,?,?)",(role,text,datetime.now().isoformat(timespec="seconds")))
+def write_config(cfg):
+    raw={k:cfg[k] for k in ("model","openrouter_enabled","ollama_enabled","ollama_url","ollama_model","owner_id","github_sync_enabled")}
+    for key in SECRET_FIELDS:
+        raw[key+"_dpapi"]=base64.b64encode(_dpapi(str(cfg.get(key,"")).encode(),True)).decode() if cfg.get(key) else ""
+    tmp=CONFIG.with_suffix(".tmp"); tmp.write_text(json.dumps(raw,ensure_ascii=False,indent=2),encoding="utf-8"); os.replace(tmp,CONFIG)
 
-def history():
-    with sqlite3.connect(DB) as c:
-        return c.execute("SELECT role,content FROM desktop_messages ORDER BY id DESC LIMIT 50").fetchall()[::-1]
+def run_runtime():
+    cfg=read_config()
+    if not cfg.get("telegram_token"): raise SystemExit("В настройках не задан Telegram Bot Token.")
+    os.environ.update({"TELEGRAM_BOT_TOKEN":cfg["telegram_token"],"OPENROUTER_API_KEY":cfg.get("openrouter_key",""),
+        "OPENROUTER_MODEL":cfg.get("model") or "openrouter/free","SKAZ_OPENROUTER_ENABLED":"1" if cfg["openrouter_enabled"] else "0",
+        "SKAZ_SUPERADMIN_TELEGRAM_ID":str(cfg.get("owner_id") or OWNER_DEFAULT),"SKAZ_DATA_DIR":str(DATA),
+        "SKAZ_LORE_DIR":str(BASE/"lore"),"SKAZ_STATUS_FILE":str(DATA/"status.txt")})
+    if cfg.get("github_sync_enabled") and cfg.get("github_token"): os.environ["SKAZ_GITHUB_TOKEN"]=cfg["github_token"]
+    else: os.environ.pop("SKAZ_GITHUB_TOKEN",None)
+    if cfg.get("ollama_enabled"):
+        os.environ.update({"SKAZ_LOCAL_PROVIDER":"ollama","SKAZ_LOCAL_LLM_AVAILABLE":"1",
+            "SKAZ_OLLAMA_URL":cfg["ollama_url"],"SKAZ_OLLAMA_MODEL":cfg["ollama_model"]})
+    else:
+        os.environ.pop("SKAZ_LOCAL_PROVIDER",None); os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE",None)
+    os.chdir(DATA)
+    from logging.handlers import RotatingFileHandler
+    import logging
+    root=logging.getLogger(); root.setLevel(logging.INFO)
+    for h in list(root.handlers):
+        root.removeHandler(h)
+        try: h.close()
+        except Exception: pass
+    fh=RotatingFileHandler(str(LOG),maxBytes=2*1024*1024,backupCount=2,encoding="utf-8")
+    fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")); root.addHandler(fh)
+    logging.getLogger("httpx").setLevel(logging.WARNING); logging.getLogger("httpcore").setLevel(logging.WARNING)
+    sys.path.insert(0,str(BASE))
+    import bot
+    bot.main()
 
-def persona():
-    parts=[]
-    for p in (BASE/"bot"/"SKAZ_PERSONA.md",BASE/"bot"/"SKAZ_VOICE.md"):
-        if p.exists(): parts.append(p.read_text(encoding="utf-8")[:18000])
-    return "\n\n".join(parts) or "Ты — Сказ из мира «Сломанный сказ». Самостоятельный, наблюдательный, ехидный и любопытный. Говори естественно по-русски, не выдумывай книжный канон."
+def write_ipc(payload):
+    inbox=DATA/"owner_panel"/"inbox"; inbox.mkdir(parents=True,exist_ok=True); name=str(uuid.uuid4())
+    tmp=inbox/(name+".tmp"); dst=inbox/(name+".json")
+    with tmp.open("w",encoding="utf-8") as f: json.dump(payload,f,ensure_ascii=False); f.flush(); os.fsync(f.fileno())
+    os.replace(tmp,dst)
 
-def lore(query):
-    root=BASE/"lore"
-    if not root.exists(): return ""
-    terms=[x.casefold() for x in re.findall(r"[а-яёa-z0-9]{4,}",query)]
-    found=[]
-    for p in root.rglob("*.md"):
-        try: lines=p.read_text(encoding="utf-8").splitlines()
-        except Exception: continue
-        low="\n".join(lines).casefold()
-        score=sum(low.count(t) for t in terms)
-        if score:
-            for i,line in enumerate(lines):
-                if any(t in line.casefold() for t in terms):
-                    found.append((score,p.name," ".join(lines[max(0,i-2):i+3])[:800])); break
-    found.sort(reverse=True)
-    return "\n".join(f"[{n}] {x}" for _,n,x in found[:5])
-
-def ask_local(msgs,model,url,canon):
-    system=persona()
-    if canon: system+="\n\nФРАГМЕНТЫ КНИЖНОГО КАНОНА:\n"+canon+"\nНе дополняй факты догадками."
-    body=json.dumps({"model":model,"messages":[{"role":"system","content":system}]+msgs[-16:],"stream":False}).encode()
-    req=urllib.request.Request(url.rstrip("/")+"/api/chat",data=body,headers={"Content-Type":"application/json"})
-    with urllib.request.urlopen(req,timeout=90) as r: data=json.loads(r.read().decode())
-    return data["message"]["content"].strip()
-
-def ask_cloud(msgs,model,key,canon):
-    system=persona()
-    if canon: system+="\n\nФРАГМЕНТЫ КНИЖНОГО КАНОНА:\n"+canon+"\nНе дополняй факты догадками."
-    body=json.dumps({"model":model,"messages":[{"role":"system","content":system}]+msgs[-16:],"temperature":0.75}).encode()
-    req=urllib.request.Request("https://openrouter.ai/api/v1/chat/completions",data=body,headers={"Authorization":"Bearer "+key,"Content-Type":"application/json","X-Title":"Skaz Desktop"})
-    with urllib.request.urlopen(req,timeout=60) as r: data=json.loads(r.read().decode())
-    return data["choices"][0]["message"]["content"].strip()
+def read_json(path):
+    try:return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:return {}
 
 class App(tk.Tk):
     def __init__(self):
-        super().__init__(); self.title("Сказ — настольная версия"); self.geometry("1120x760"); self.minsize(900,620); self.configure(bg=BG)
-        self.cfg=config_read(); self.key=os.getenv("OPENROUTER_API_KEY",""); self.bus=queue.Queue(); self.busy=False; self.messages=[]
-        self.style(); self.ui(); db_init(); self.load_chat(); self.after(120,self.poll)
-    def style(self):
-        s=ttk.Style(self); s.theme_use("clam"); s.configure("TNotebook",background=BG,borderwidth=0)
-        s.configure("TNotebook.Tab",background=PANEL2,foreground=FG,padding=(18,10),font=("Segoe UI",10))
-        s.map("TNotebook.Tab",background=[("selected",PANEL)],foreground=[("selected",GOLD)])
-        s.configure("Treeview",background=PANEL,fieldbackground=PANEL,foreground=FG,rowheight=28)
-        s.configure("Treeview.Heading",background=PANEL2,foreground=GOLD)
+        super().__init__(); self.title("Сказ — полноценный пульт Windows"); self.geometry("1180x820"); self.minsize(980,680); self.configure(bg=BG)
+        self.cfg=read_config(); self.process=None; self.selected_action=""; self.recipients=[]; self.state={}
+        self.ui(); self.refresh_all(); self.after(1500,self.tick); self.protocol("WM_DELETE_WINDOW",self.on_close)
+    def label(self,p,t,color=FG,size=10,bold=False):
+        return tk.Label(p,text=t,bg=p.cget("bg"),fg=color,font=("Segoe UI"+(" Semibold" if bold else ""),size),anchor="w")
+    def button(self,p,t,fn,primary=False):
+        return tk.Button(p,text=t,command=fn,bg=GOLD if primary else PANEL2,fg=BG if primary else FG,activebackground=GOLD,relief="flat",padx=14,pady=9,cursor="hand2")
+    def entry(self,p,value="",secret=False):
+        e=tk.Entry(p,bg=PANEL2,fg=FG,insertbackground=FG,relief="flat",show="●" if secret else "",font=("Segoe UI",10)); e.insert(0,value or ""); return e
+    def section(self,p,t): self.label(p,t,GOLD,11,True).pack(anchor="w",pady=(14,5))
     def ui(self):
-        h=tk.Frame(self,bg=BG,padx=22,pady=16); h.pack(fill="x")
-        tk.Label(h,text="СКАЗ",bg=BG,fg=GOLD,font=("Segoe UI Semibold",22)).pack(side="left")
-        tk.Label(h,text="  настольная версия · локальное ядро + облачный ИИ",bg=BG,fg=MUTED).pack(side="left",pady=(8,0))
-        self.status=tk.Label(h,text="● офлайн-режим",bg=BG,fg="#9cbd8f"); self.status.pack(side="right",pady=(8,0))
+        st=ttk.Style(self); st.theme_use("clam"); st.configure("TNotebook",background=BG,borderwidth=0); st.configure("TNotebook.Tab",background=PANEL2,foreground=FG,padding=(18,10))
+        st.map("TNotebook.Tab",background=[("selected",PANEL)],foreground=[("selected",GOLD)])
+        st.configure("Treeview",background=PANEL,fieldbackground=PANEL,foreground=FG,rowheight=27); st.configure("Treeview.Heading",background=PANEL2,foreground=GOLD)
+        h=tk.Frame(self,bg=BG,padx=22,pady=16); h.pack(fill="x"); self.label(h,"СКАЗ",GOLD,23,True).pack(side="left")
+        self.label(h,"  единое ядро · Windows + Telegram",MUTED).pack(side="left",pady=(8,0))
+        self.runtime_status=self.label(h,"● остановлен",MUTED,10,True); self.runtime_status.pack(side="right",pady=(8,0))
         tabs=ttk.Notebook(self); tabs.pack(fill="both",expand=True,padx=18,pady=(0,16))
-        chat=tk.Frame(tabs,bg=BG); mem=tk.Frame(tabs,bg=BG); books=tk.Frame(tabs,bg=BG); settings=tk.Frame(tabs,bg=BG)
-        for frame,label in ((chat,"Диалог"),(mem,"Память"),(books,"Книги"),(settings,"Настройки")): tabs.add(frame,text=label)
-        self.out=tk.Text(chat,bg=PANEL,fg=FG,insertbackground=FG,relief="flat",wrap="word",padx=18,pady=16,font=("Segoe UI",11))
-        self.out.pack(fill="both",expand=True,padx=8,pady=8); self.out.tag_configure("user",foreground="#9fc4e8"); self.out.tag_configure("skaz",foreground=GOLD); self.out.tag_configure("body",lmargin1=10,lmargin2=10,spacing3=12)
-        row=tk.Frame(chat,bg=BG,padx=8,pady=8); row.pack(fill="x")
-        self.entry=tk.Text(row,height=3,bg=PANEL2,fg=FG,insertbackground=FG,relief="flat",wrap="word",padx=12,pady=10,font=("Segoe UI",11)); self.entry.pack(side="left",fill="x",expand=True)
-        self.entry.bind("<Control-Return>",lambda e:self.send())
-        tk.Button(row,text="Отправить",command=self.send,bg=GOLD,fg=BG,relief="flat",padx=22,pady=12).pack(side="right",padx=(10,0))
-        mh=tk.Frame(mem,bg=BG,padx=12,pady=12); mh.pack(fill="x")
-        tk.Label(mh,text="Общая база Сказа",bg=BG,fg=FG,font=("Segoe UI Semibold",14)).pack(side="left")
-        tk.Button(mh,text="Обновить",command=self.refresh_memory,bg=PANEL2,fg=FG,relief="flat",padx=14,pady=7).pack(side="right")
-        self.memtext=tk.Text(mem,bg=PANEL,fg=FG,relief="flat",padx=16,pady=14,font=("Consolas",10)); self.memtext.pack(fill="both",expand=True,padx=12,pady=(0,12)); self.refresh_memory()
-        bh=tk.Frame(books,bg=BG,padx=12,pady=12); bh.pack(fill="x")
-        tk.Label(bh,text="Поиск по книжному канону",bg=BG,fg=FG,font=("Segoe UI Semibold",14)).pack(side="left")
-        self.query=tk.Entry(bh,bg=PANEL2,fg=FG,insertbackground=FG,relief="flat"); self.query.pack(side="left",fill="x",expand=True,padx=14,ipady=8)
-        tk.Button(bh,text="Найти",command=self.search_books,bg=GOLD,fg=BG,relief="flat",padx=18,pady=7).pack(side="right")
-        self.bookout=tk.Text(books,bg=PANEL,fg=FG,relief="flat",wrap="word",padx=16,pady=14); self.bookout.pack(fill="both",expand=True,padx=12,pady=(0,12))
-        self.settings_ui(settings)
-    def settings_ui(self,parent):
-        w=tk.Frame(parent,bg=BG,padx=28,pady=24); w.pack(fill="both",expand=True)
-        tk.Label(w,text="Параметры подключения",bg=BG,fg=GOLD,font=("Segoe UI Semibold",16)).pack(anchor="w",pady=(0,18))
-        self.local=tk.BooleanVar(value=bool(self.cfg.get("local",False)))
-        tk.Checkbutton(w,text="Использовать локальную модель Ollama",variable=self.local,bg=BG,fg=FG,selectcolor=PANEL2,activebackground=BG).pack(anchor="w",pady=6)
-        tk.Label(w,text="Адрес Ollama",bg=BG,fg=MUTED).pack(anchor="w",pady=(12,4))
-        self.ollama_url=tk.Entry(w,bg=PANEL2,fg=FG,insertbackground=FG,relief="flat"); self.ollama_url.pack(fill="x",ipady=8); self.ollama_url.insert(0,self.cfg.get("ollama_url","http://127.0.0.1:11434"))
-        tk.Label(w,text="Локальная модель (например qwen2.5:3b)",bg=BG,fg=MUTED).pack(anchor="w",pady=(12,4))
-        self.local_model=tk.Entry(w,bg=PANEL2,fg=FG,insertbackground=FG,relief="flat"); self.local_model.pack(fill="x",ipady=8); self.local_model.insert(0,self.cfg.get("local_model","qwen2.5:3b"))
-        self.cloud=tk.BooleanVar(value=bool(self.cfg.get("cloud",False)))
-        tk.Checkbutton(w,text="Разрешить OpenRouter для сложных вопросов",variable=self.cloud,bg=BG,fg=FG,selectcolor=PANEL2,activebackground=BG).pack(anchor="w",pady=6)
-        tk.Label(w,text="Модель OpenRouter",bg=BG,fg=MUTED).pack(anchor="w",pady=(18,4))
-        self.model=tk.Entry(w,bg=PANEL2,fg=FG,insertbackground=FG,relief="flat"); self.model.pack(fill="x",ipady=9); self.model.insert(0,self.cfg.get("model","openai/gpt-4o-mini"))
-        tk.Label(w,text="API-ключ (только в памяти приложения, не сохраняется)",bg=BG,fg=MUTED).pack(anchor="w",pady=(18,4))
-        self.keyentry=tk.Entry(w,bg=PANEL2,fg=FG,insertbackground=FG,relief="flat",show="•"); self.keyentry.pack(fill="x",ipady=9)
-        if self.key: self.keyentry.insert(0,self.key)
-        tk.Button(w,text="Сохранить настройки",command=self.save_settings,bg=GOLD,fg=BG,relief="flat",padx=18,pady=10).pack(anchor="w",pady=20)
-        tk.Label(w,text="База данных по умолчанию: %LOCALAPPDATA%\\Skaz. Для общей базы укажи SKAZ_DATA_DIR до запуска. Не запускай два процесса на одной базе во время миграций.",bg=BG,fg=MUTED,wraplength=760,justify="left").pack(anchor="w")
+        self.pages={}
+        for key,title in (("home","Главная"),("owner","Панель владельца"),("memory","Память"),("books","Книги и канон"),("logs","Журналы"),("settings","Настройки и API")):
+            p=tk.Frame(tabs,bg=BG,padx=18,pady=16); tabs.add(p,text=title); self.pages[key]=p
+        self.build_home(); self.build_settings(); self.build_owner(); self.build_memory(); self.build_books(); self.build_logs()
+    def build_home(self):
+        p=self.pages["home"]; self.section(p,"СОСТОЯНИЕ ЯДРА")
+        self.status_text=tk.Text(p,height=5,bg=PANEL,fg=FG,relief="flat",padx=12,pady=10,wrap="word"); self.status_text.pack(fill="x")
+        row=tk.Frame(p,bg=BG); row.pack(fill="x",pady=12)
+        self.button(row,"ЗАПУСТИТЬ СКАЗА В TELEGRAM",self.start_bot,True).pack(side="left")
+        self.button(row,"ОСТАНОВИТЬ",self.stop_bot).pack(side="left",padx=8); self.button(row,"ПЕРЕЗАПУСТИТЬ",self.restart_bot).pack(side="left")
+        self.android_stopped=tk.BooleanVar(value=False)
+        tk.Checkbutton(p,text="Я остановил Сказа на Android (нельзя запускать два polling-процесса)",variable=self.android_stopped,bg=BG,fg=GOLD,selectcolor=PANEL2,activebackground=BG).pack(anchor="w",pady=8)
+        self.label(p,"Перед запуском останови службу на телефоне. Один Telegram Bot Token должен обслуживаться одним polling-процессом. После запуска на ПК Сказ продолжит отвечать людям в Telegram через тот же аккаунт.",MUTED).pack(anchor="w")
+        self.section(p,"ВОЗМОЖНОСТИ")
+        self.label(p,"Полный существующий runtime: Telegram-команды и ответы, личная и групповая память, канон и книги, мир и инициативность, фоновые задачи, архивы, диагностика, панель владельца. Маршрутизация ИИ использует OpenRouter, локальную Qwen через Ollama и автономное ядро. Секреты защищены Windows DPAPI.",FG).pack(anchor="w")
+    def build_settings(self):
+        p=self.pages["settings"]; self.section(p,"СЕКРЕТЫ — WINDOWS DPAPI")
+        self.label(p,"Telegram Bot Token (обязателен)").pack(anchor="w"); self.telegram=self.entry(p,self.cfg.get("telegram_token"),True); self.telegram.pack(fill="x",ipady=8,pady=4)
+        self.label(p,"OpenRouter API Key (необязательно)").pack(anchor="w",pady=(7,0)); self.openrouter=self.entry(p,self.cfg.get("openrouter_key"),True); self.openrouter.pack(fill="x",ipady=8,pady=4)
+        self.label(p,"Модель OpenRouter").pack(anchor="w",pady=(7,0)); self.model=self.entry(p,self.cfg.get("model","openrouter/free")); self.model.pack(fill="x",ipady=8,pady=4)
+        self.openrouter_enabled=tk.BooleanVar(value=self.cfg.get("openrouter_enabled",True))
+        tk.Checkbutton(p,text="Разрешить OpenRouter",variable=self.openrouter_enabled,bg=BG,fg=FG,selectcolor=PANEL2,activebackground=BG).pack(anchor="w",pady=4)
+        self.section(p,"ЛОКАЛЬНАЯ QWEN ЧЕРЕЗ OLLAMA")
+        self.ollama_enabled=tk.BooleanVar(value=self.cfg.get("ollama_enabled",False))
+        tk.Checkbutton(p,text="Использовать локальную модель при недоступности облака",variable=self.ollama_enabled,bg=BG,fg=FG,selectcolor=PANEL2,activebackground=BG).pack(anchor="w")
+        self.label(p,"Адрес Ollama").pack(anchor="w",pady=(7,0)); self.ollama_url=self.entry(p,self.cfg.get("ollama_url","http://127.0.0.1:11434")); self.ollama_url.pack(fill="x",ipady=8,pady=4)
+        self.label(p,"Локальная модель (например qwen2.5:3b)").pack(anchor="w",pady=(7,0)); self.ollama_model=self.entry(p,self.cfg.get("ollama_model","qwen2.5:3b")); self.ollama_model.pack(fill="x",ipady=8,pady=4)
+        self.section(p,"ВЛАДЕЛЕЦ И СИНХРОНИЗАЦИЯ")
+        self.label(p,"Telegram ID владельца").pack(anchor="w"); self.owner_id=self.entry(p,self.cfg.get("owner_id",OWNER_DEFAULT)); self.owner_id.pack(fill="x",ipady=8,pady=4)
+        self.label(p,"Fine-grained GitHub token (необязательно)").pack(anchor="w",pady=(7,0)); self.github=self.entry(p,self.cfg.get("github_token"),True); self.github.pack(fill="x",ipady=8,pady=4)
+        self.github_enabled=tk.BooleanVar(value=self.cfg.get("github_sync_enabled",False))
+        tk.Checkbutton(p,text="Включить архивы переписок и диагностику в приватный GitHub",variable=self.github_enabled,bg=BG,fg=FG,selectcolor=PANEL2,activebackground=BG).pack(anchor="w",pady=4)
+        self.button(p,"СОХРАНИТЬ НАСТРОЙКИ И ЗАЩИТИТЬ КЛЮЧИ",self.save_settings,True).pack(anchor="w",pady=14)
+        self.label(p,"Android Keystore и GitHub Actions Secrets не позволяют автоматически извлечь ключи. Каждый секрет нужно ввести один раз на ПК. Пустое поле при сохранении удаляет этот секрет.",MUTED,9).pack(anchor="w")
+    def collect_settings(self):
+        return {"telegram_token":self.telegram.get().strip(),"openrouter_key":self.openrouter.get().strip(),
+            "model":self.model.get().strip() or "openrouter/free","openrouter_enabled":self.openrouter_enabled.get(),
+            "ollama_enabled":self.ollama_enabled.get(),"ollama_url":self.ollama_url.get().strip() or "http://127.0.0.1:11434",
+            "ollama_model":self.ollama_model.get().strip() or "qwen2.5:3b","owner_id":self.owner_id.get().strip() or OWNER_DEFAULT,
+            "github_token":self.github.get().strip(),"github_sync_enabled":self.github_enabled.get()}
     def save_settings(self):
-        self.key=self.keyentry.get().strip(); self.cfg={"model":self.model.get().strip() or "openai/gpt-4o-mini","cloud":self.cloud.get(),"local":self.local.get(),"ollama_url":self.ollama_url.get().strip() or "http://127.0.0.1:11434","local_model":self.local_model.get().strip() or "qwen2.5:3b"}
-        CFG.write_text(json.dumps(self.cfg,ensure_ascii=False,indent=2),encoding="utf-8"); self.set_status()
-        messagebox.showinfo("Сказ","Настройки сохранены. API-ключ останется только в памяти до закрытия.")
-    def set_status(self):
-        active=self.cloud.get() and bool(self.key); self.status.configure(text="● OpenRouter включён" if active else "● офлайн-режим",fg="#9cbd8f" if active else "#d2ae75")
-    def append(self,label,text,role):
-        self.out.insert("end",label+"\n","user" if role=="user" else "skaz"); self.out.insert("end",text+"\n\n","body"); self.out.see("end")
-    def load_chat(self):
-        for role,text in history():
-            self.append("Ты" if role=="user" else "Сказ",text,role); self.messages.append({"role":role,"content":text})
-    def send(self):
-        if self.busy:return
-        text=self.entry.get("1.0","end").strip()
-        if not text:return
-        self.entry.delete("1.0","end"); self.append("Ты",text,"user"); self.messages.append({"role":"user","content":text}); save("user",text)
-        self.busy=True; self.status.configure(text="● думаю…",fg=GOLD)
-        cloud_enabled=self.cloud.get(); model=self.model.get().strip(); api_key=self.key
-        local_enabled=self.local.get(); local_model=self.local_model.get().strip(); ollama_url=self.ollama_url.get().strip()
-        threading.Thread(target=self.worker,args=(text,cloud_enabled,model,api_key,local_enabled,local_model,ollama_url),daemon=True).start()
-    def worker(self,text,cloud_enabled,model,api_key,local_enabled,local_model,ollama_url):
+        cfg=self.collect_settings()
+        if not cfg["telegram_token"]: messagebox.showwarning("Сказ","Нужен Telegram Bot Token."); return
+        if not cfg["owner_id"].isdigit(): messagebox.showwarning("Сказ","Telegram ID владельца должен состоять из цифр."); return
+        try: write_config(cfg); self.cfg=cfg; messagebox.showinfo("Сказ","Настройки сохранены. Секреты защищены Windows DPAPI.")
+        except Exception as e: messagebox.showerror("Сказ",f"Ошибка сохранения: {type(e).__name__}: {e}")
+    def build_owner(self):
+        p=self.pages["owner"]; self.section(p,"СВЯЗЬ С ЯДРОМ")
+        self.owner_status=self.label(p,"Ожидание работающего runtime.",MUTED); self.owner_status.pack(anchor="w")
+        self.section(p,"АДРЕСАТ"); self.recipient_combo=ttk.Combobox(p,state="readonly"); self.recipient_combo.pack(fill="x")
+        self.section(p,"ТИП ПОРУЧЕНИЯ"); self.action_type=tk.StringVar(value="message")
+        row=tk.Frame(p,bg=BG); row.pack(anchor="w")
+        for t,v in (("Сказ сам напишет","message"),("Передать мою мысль","reply"),("Сюжетное событие","event")):
+            tk.Radiobutton(row,text=t,variable=self.action_type,value=v,bg=BG,fg=FG,selectcolor=PANEL2,activebackground=BG).pack(side="left",padx=(0,12))
+        self.section(p,"НАМЕРЕНИЕ"); self.intention=tk.Text(p,height=3,bg=PANEL,fg=FG,insertbackground=FG,relief="flat",padx=10,pady=8); self.intention.pack(fill="x")
+        row=tk.Frame(p,bg=BG); row.pack(fill="x",pady=8)
+        self.event_at=self.entry(row); self.event_at.pack(side="left",fill="x",expand=True,ipady=7,padx=(0,8))
+        self.event_location=self.entry(row); self.event_location.pack(side="left",fill="x",expand=True,ipady=7)
+        self.label(p,"Дата события ISO 8601 с часовым поясом слева; место события справа. Отложенная отправка (необязательно):").pack(anchor="w")
+        self.deliver_at=self.entry(p); self.deliver_at.pack(fill="x",ipady=7,pady=4)
+        self.button(p,"СОСТАВИТЬ ЧЕРНОВИК",self.make_draft,True).pack(anchor="w",pady=7)
+        self.section(p,"ИСТОРИЯ ДЕЙСТВИЙ"); self.action_tree=ttk.Treeview(p,columns=("recipient","type","status","updated"),show="headings",height=5)
+        for col,title,width in (("recipient","Кому",180),("type","Тип",90),("status","Статус",120),("updated","Обновлено",160)):
+            self.action_tree.heading(col,text=title); self.action_tree.column(col,width=width,anchor="w")
+        self.action_tree.pack(fill="x"); self.action_tree.bind("<<TreeviewSelect>>",self.select_action)
+        self.preview=tk.Text(p,height=4,bg=PANEL,fg=FG,relief="flat",padx=10,pady=8,wrap="word"); self.preview.pack(fill="both",expand=True,pady=7)
+        row=tk.Frame(p,bg=BG); row.pack(anchor="w")
+        self.button(row,"ПОДТВЕРДИТЬ И ОТПРАВИТЬ",self.approve_action,True).pack(side="left")
+        self.button(row,"ОТМЕНИТЬ",self.cancel_action).pack(side="left",padx=8)
+        self.section(p,"КАЛЕНДАРЬ"); self.calendar=tk.Text(p,height=3,bg=PANEL,fg=MUTED,relief="flat",padx=10,pady=7); self.calendar.pack(fill="x")
+    def build_memory(self):
+        p=self.pages["memory"]; self.section(p,"SQLITE / ТАБЛИЦЫ"); self.memory_info=tk.Text(p,height=8,bg=PANEL,fg=FG,relief="flat",padx=12,pady=9); self.memory_info.pack(fill="x")
+        self.section(p,"ПОСЛЕДНИЕ СООБЩЕНИЯ"); self.message_view=tk.Text(p,bg=PANEL,fg=FG,relief="flat",padx=12,pady=9,wrap="word"); self.message_view.pack(fill="both",expand=True)
+    def build_books(self):
+        p=self.pages["books"]; self.section(p,"ПОИСК ПО ПЕРВОИСТОЧНИКАМ «СЛОМАННОГО СКАЗА»")
+        row=tk.Frame(p,bg=BG); row.pack(fill="x"); self.book_query=self.entry(row); self.book_query.pack(side="left",fill="x",expand=True,ipady=8)
+        self.button(row,"НАЙТИ",self.search_books,True).pack(side="left",padx=8)
+        self.book_results=tk.Text(p,bg=PANEL,fg=FG,relief="flat",padx=12,pady=12,wrap="word"); self.book_results.pack(fill="both",expand=True,pady=8)
+    def build_logs(self):
+        p=self.pages["logs"]; row=tk.Frame(p,bg=BG); row.pack(fill="x")
+        self.button(row,"ОБНОВИТЬ",self.refresh_logs).pack(side="left"); self.button(row,"ОТКРЫТЬ ПАПКУ ДАННЫХ",lambda:os.startfile(str(DATA))).pack(side="left",padx=8)
+        self.log_view=tk.Text(p,bg=PANEL,fg=FG,relief="flat",padx=12,pady=10,wrap="none"); self.log_view.pack(fill="both",expand=True,pady=8)
+    def start_bot(self):
+        if self.process and self.process.poll() is None:return
+        if not self.android_stopped.get(): messagebox.showwarning("Сказ","Останови Сказа на Android и отметь флажок. Иначе два polling-процесса будут конфликтовать."); return
+        self.save_settings(); self.cfg=read_config()
+        if not self.cfg.get("telegram_token"):return
+        args=[sys.executable,"--skaz-runtime"] if FROZEN else [sys.executable,str(Path(__file__).resolve()),"--skaz-runtime"]
         try:
-            ctx="\\n".join(("Собеседник: " if m["role"]=="user" else "Сказ: ")+m["content"] for m in self.messages[-13:-1])
-            answer=offline_respond(text,context=ctx) if offline_respond else None
-            if answer is None and local_enabled:
-                try:
-                    answer=ask_local(self.messages,local_model,ollama_url,lore(text))
-                except Exception:
-                    if not (cloud_enabled and api_key): raise
-            if answer is None and cloud_enabled and api_key:
-                answer=ask_cloud(self.messages,model,api_key,lore(text))
-            if answer is None:
-                answer="Я пока не могу уверенно ответить без языковой модели. Включи локальную Qwen через Ollama или OpenRouter."
-            self.bus.put(("answer",answer))
-        except Exception as e:self.bus.put(("error",f"Не удалось получить ответ: {type(e).__name__}: {e}"))
-    def poll(self):
-        try:
-            while True:
-                kind,value=self.bus.get_nowait(); self.busy=False
-                if kind=="answer":
-                    self.append("Сказ",value,"assistant"); self.messages.append({"role":"assistant","content":value}); save("assistant",value)
-                else:self.append("Система",value,"assistant")
-                self.set_status()
-        except queue.Empty:pass
-        self.after(120,self.poll)
+            self.process=subprocess.Popen(args,cwd=str(DATA),creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+            self.runtime_status.configure(text="● запускается",fg=GOLD)
+        except Exception as e:messagebox.showerror("Сказ",f"Не удалось запустить: {type(e).__name__}: {e}")
+    def stop_bot(self):
+        if self.process and self.process.poll() is None:
+            self.process.terminate()
+            try:self.process.wait(timeout=12)
+            except subprocess.TimeoutExpired:self.process.kill()
+        self.process=None; self.runtime_status.configure(text="● остановлен",fg=MUTED)
+    def restart_bot(self):
+        self.stop_bot(); self.after(1000,self.start_bot)
+    def make_draft(self):
+        if not self.state.get("running") or not self.recipients:messagebox.showwarning("Панель","Нет связи с ядром или личных адресатов.");return
+        idx=self.recipient_combo.current()
+        if idx<0 or idx>=len(self.recipients):messagebox.showwarning("Панель","Выбери адресата.");return
+        recipient=self.recipients[idx]
+        if recipient.get("is_owner"):messagebox.showwarning("Панель","Нельзя адресовать поручение собственному чату.");return
+        intention=self.intention.get("1.0","end").strip()
+        if not intention:messagebox.showwarning("Панель","Опиши намерение.");return
+        action_id=str(uuid.uuid4())
+        payload={"type":"draft","owner_id":str(self.cfg.get("owner_id") or OWNER_DEFAULT),"action_id":action_id,
+            "target_chat_id":int(recipient["chat_id"]),"action_type":self.action_type.get(),"intention":intention[:1500],
+            "event_at":self.event_at.get().strip(),"event_location":self.event_location.get().strip(),"deliver_at":self.deliver_at.get().strip()}
+        try:write_ipc(payload);self.selected_action=action_id;self.owner_status.configure(text="Запрос передан. Жду черновик…",fg=GOLD)
+        except Exception as e:messagebox.showerror("Панель",f"{type(e).__name__}: {e}")
+    def select_action(self,_=None):
+        sel=self.action_tree.selection()
+        if not sel:return
+        self.selected_action=sel[0]; a=next((x for x in self.state.get("actions",[]) if x.get("action_id")==self.selected_action),{})
+        self.preview.delete("1.0","end");self.preview.insert("end",a.get("draft_text") or a.get("error") or "Черновик ещё не готов.")
+    def action_control(self,kind):
+        if not self.selected_action:messagebox.showwarning("Панель","Выбери действие.");return
+        write_ipc({"type":kind,"owner_id":str(self.cfg.get("owner_id") or OWNER_DEFAULT),"action_id":self.selected_action})
+    def approve_action(self):
+        if messagebox.askyesno("Подтверждение","Отправить выбранный черновик через Telegram?"):self.action_control("approve")
+    def cancel_action(self):self.action_control("cancel")
+    def refresh_owner(self):
+        state=read_json(DATA/"owner_panel"/"state.json");self.state=state;updated=state.get("updated_at","")
+        try:age=(datetime.now().astimezone()-datetime.fromisoformat(updated.replace("Z","+00:00"))).total_seconds()
+        except Exception:age=9999
+        if age<=20 and state.get("running"):
+            self.owner_status.configure(text=state.get("last_result",{}).get("message") or f"Ядро на связи · чатов: {len(state.get('recipients',[]))}",fg=GREEN)
+        else:self.owner_status.configure(text="Нет свежего сигнала ядра. Запусти Сказа.",fg=RED)
+        old=self.recipient_combo.current();self.recipients=state.get("recipients",[])
+        self.recipient_combo["values"]=[f"{x.get('name','Собеседник')} · {x.get('chat_id')}" for x in self.recipients]
+        if self.recipients and (old<0 or old>=len(self.recipients)):self.recipient_combo.current(0)
+        self.action_tree.delete(*self.action_tree.get_children())
+        for a in state.get("actions",[]):
+            rid=str(a.get("action_id","")); name=next((x.get("name","Собеседник") for x in self.recipients if int(x.get("chat_id",0))==int(a.get("target_chat_id",0))),str(a.get("target_chat_id","")))
+            self.action_tree.insert("","end",iid=rid,values=(name,a.get("action_type",""),a.get("status",""),a.get("updated_at","")[:19].replace("T"," ")))
+        self.calendar.delete("1.0","end")
+        for e in state.get("events",[]):self.calendar.insert("end",f"{e.get('event_at','')} · {e.get('title','')} · {e.get('event_location','')} · {e.get('status','')}\n")
+        if not state.get("events"):self.calendar.insert("end","Запланированных событий пока нет.")
     def refresh_memory(self):
-        self.memtext.delete("1.0","end")
-        if not DB.exists():self.memtext.insert("end","База пока не создана.");return
+        self.memory_info.delete("1.0","end");self.message_view.delete("1.0","end")
+        if not DB.exists():self.memory_info.insert("end",f"База ещё не создана.\n{DB}");return
         try:
-            with sqlite3.connect(DB) as c:
-                tables=[r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")]
-                self.memtext.insert("end",f"База: {DB}\n\n")
-                for t in tables:
-                    n=c.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0]; self.memtext.insert("end",f"{t:<34} {n:>8} записей\n")
-                self.memtext.insert("end","\nПоследние сообщения Telegram (просмотр):\n")
+            with sqlite3.connect(DB) as db:
+                tables=[r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")]
+                self.memory_info.insert("end",f"База: {DB}\nТаблиц: {len(tables)}\n\n")
+                for name in tables:
+                    safe=name.replace('"','""');count=db.execute(f'SELECT COUNT(*) FROM "{safe}"').fetchone()[0];self.memory_info.insert("end",f"{name:<34} {count:>8}\n")
                 if "messages" in tables:
-                    for name,msg,stamp in c.execute("SELECT display_name,message,created_at FROM messages ORDER BY id DESC LIMIT 12").fetchall()[::-1]:
-                        self.memtext.insert("end",f"\n[{stamp or ''}] {name}: {msg[:240]}\n")
-        except Exception as e:self.memtext.insert("end",f"Ошибка чтения базы: {e}")
+                    rows=db.execute("SELECT display_name,message,created_at FROM messages ORDER BY id DESC LIMIT 50").fetchall()
+                    for name,msg,stamp in rows[::-1]:self.message_view.insert("end",f"[{stamp or ''}] {name}: {str(msg)[:1000]}\n\n")
+        except Exception as e:self.memory_info.insert("end",f"Ошибка SQLite: {type(e).__name__}: {e}")
     def search_books(self):
-        q=self.query.get().strip().casefold(); self.bookout.delete("1.0","end")
-        if len(q)<2:self.bookout.insert("end","Введи хотя бы два символа.");return
-        hits=[]; root=BASE/"lore"
-        if root.exists():
-            for p in root.rglob("*.md"):
-                try: lines=p.read_text(encoding="utf-8").splitlines()
-                except Exception:continue
-                for i,line in enumerate(lines):
-                    if q in line.casefold():
-                        hits.append((p.name,i+1," ".join(lines[max(0,i-2):i+3])[:700]))
-                        if len(hits)>=60:break
-                if len(hits)>=60:break
-        if not hits:self.bookout.insert("end","Совпадений не найдено.")
-        for name,line,excerpt in hits:self.bookout.insert("end",f"{name}:{line}\n{excerpt}\n\n")
+        q=self.book_query.get().strip().casefold();self.book_results.delete("1.0","end")
+        if len(q)<2:self.book_results.insert("end","Введи минимум два символа.");return
+        count=0
+        for path in (BASE/"lore").rglob("*.md"):
+            try:lines=path.read_text(encoding="utf-8").splitlines()
+            except Exception:continue
+            for i,line in enumerate(lines):
+                if q in line.casefold():
+                    self.book_results.insert("end",f"{path.relative_to(BASE)}:{i+1}\n"+" ".join(lines[max(0,i-2):i+3])[:900]+"\n\n");count+=1
+                    if count>=100:break
+            if count>=100:break
+        if not count:self.book_results.insert("end","Совпадений не найдено.")
+    def refresh_logs(self):
+        self.log_view.delete("1.0","end")
+        if not LOG.exists():self.log_view.insert("end","bot.log появится после запуска.");return
+        try:
+            with LOG.open("r",encoding="utf-8",errors="replace") as f:f.seek(max(0,LOG.stat().st_size-100000));self.log_view.insert("end",f.read()[-30000:])
+        except Exception as e:self.log_view.insert("end",f"Ошибка чтения журнала: {e}")
+    def refresh_all(self):
+        self.refresh_owner();self.refresh_memory();self.refresh_logs()
+        p=DATA/"status.txt";self.status_text.delete("1.0","end");self.status_text.insert("end",p.read_text(encoding="utf-8",errors="replace") if p.exists() else "Сказ ещё не запускался на этом компьютере.")
+    def tick(self):
+        self.refresh_owner();p=DATA/"status.txt"
+        if p.exists():self.status_text.delete("1.0","end");self.status_text.insert("end",p.read_text(encoding="utf-8",errors="replace"))
+        if self.process and self.process.poll() is None:self.runtime_status.configure(text="● работает",fg=GREEN)
+        elif self.process:
+            code=self.process.returncode;self.process=None;self.runtime_status.configure(text="● завершился",fg=RED);self.status_text.insert("end",f"\nПроцесс завершился с кодом {code}. Проверь журналы.")
+        self.after(1500,self.tick)
+    def on_close(self):
+        if self.process and self.process.poll() is None and messagebox.askyesno("Сказ","Остановить ядро перед закрытием?"):self.stop_bot()
+        self.destroy()
 
 if __name__=="__main__":
-    App().mainloop()
+    if "--skaz-runtime" in sys.argv:run_runtime()
+    else:App().mainloop()
