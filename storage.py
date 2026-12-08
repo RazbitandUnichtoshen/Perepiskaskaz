@@ -207,6 +207,15 @@ def count_person_unanalysed(user):
 def save_person_profile(user, display_name, profile, updated_at, group_profile="", continuity=None):
     encoded = json.dumps(continuity, ensure_ascii=False, sort_keys=True) if continuity is not None else None
     with connect() as c:
+        existing = c.execute(
+            "SELECT continuity_json FROM person_profiles WHERE user_id=?", (int(user),)
+        ).fetchone()
+        previous = existing["continuity_json"] if existing else "{}"
+        if encoded is not None and previous != encoded:
+            c.execute(
+                "INSERT INTO person_memory_revisions(user_id,memory_json,created_at) VALUES(?,?,?)",
+                (int(user), encoded, str(updated_at)),
+            )
         c.execute(
             "INSERT INTO person_profiles(user_id,display_name,profile,group_profile,updated_at,continuity_json) "
             "VALUES(?,?,?,?,?,COALESCE(?, '{}')) "
@@ -216,8 +225,6 @@ def save_person_profile(user, display_name, profile, updated_at, group_profile="
             (int(user), str(display_name)[:120], str(profile)[:8000],
              str(group_profile)[:4000], str(updated_at), encoded, encoded),
         )
-    if continuity is not None:
-        save_person_memory_revision(user, continuity, updated_at)
 
 
 def get_person_profile(user, for_group=False):
