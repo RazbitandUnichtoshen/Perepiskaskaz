@@ -38,12 +38,17 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pyinstaller pillow
-      - name: Syntax check
-        run: python -m py_compile desktop/skaz_desktop.py desktop/build_icon.py local_model.py bot.py
+      - name: Syntax and import-graph check
+        shell: pwsh
+        run: |
+          python -m py_compile desktop/skaz_desktop.py desktop/build_icon.py *.py
+          python -c "import bot, storage, owner_panel, ai_orchestrator, core_engine; assert callable(bot.main); print('Core import graph OK')"
+          if (!(Test-Path "lore/01_CANON.md")) { throw "Lore bundle source missing" }
+          if (!(Test-Path "bot/SKAZ_PERSONA.md")) { throw "Persona bundle source missing" }
       - name: Create Windows icon from Android app icon
         run: python desktop/build_icon.py
       - name: Build standalone executable
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name Skaz --icon desktop/skaz.ico desktop/skaz_desktop.py --hidden-import bot --collect-all telegram --collect-all aiohttp --hidden-import dotenv --add-data "bot.py;." --add-data "lore;lore" --add-data "desktop/skaz.ico;."
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name Skaz --icon desktop/skaz.ico desktop/skaz_desktop.py --collect-all telegram --collect-all aiohttp --hidden-import dotenv --add-data "bot;bot" --add-data "lore;lore" --add-data "desktop/skaz.ico;."
       - name: Verify executable
         shell: pwsh
         run: |
