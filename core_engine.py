@@ -212,6 +212,22 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             "Обращайся, если снова понадобится.",
             "Да пустяки. Главное, что дело сдвинулось.",
         ), context=context, seed=text)
+    if re.search(r"\b(?:как(?:ая)? погода|что там с погодой|что у вас за окном|как там погода)\b", lower) and life_state:
+        weather = str(life_state.get("weather") or "").strip()
+        if weather:
+            location = str(life_state.get("location") or "").strip()
+            where = f"В {_location_phrase(location)} " if location else "В Кагалоте "
+            return f"{where}сейчас {weather.lower()}. А у вас там как?"
+    if re.search(r"\b(?:что нового в кагалоте|как там кагалот|что происходит в кагалоте|какие новости в кагалоте)\b", lower) and life_state:
+        location = str(life_state.get("location") or "").strip()
+        activity = str(life_state.get("adventure") or "").strip()
+        weather = str(life_state.get("weather") or "").strip()
+        details = [f"Я сейчас {_location_phrase(location)}." if location else "", activity,
+                   f"Погода у нас {weather.lower()}." if weather else ""]
+        details = [part for part in details if part]
+        if details:
+            return "В Кагалоте без больших новостей, но у меня сейчас так: " + " ".join(details)
+        return "Пока свежих вестей нет. Не стану выдавать старый слух за сегодняшнюю новость."
     if re.search(r"\b(?:чем занимаешься|что делаешь|что поделываешь|как проводишь время)\b", lower) and life_state:
         location = str(life_state.get("location") or "").strip()
         activity = str(life_state.get("adventure") or "").strip()
@@ -367,6 +383,16 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
         result.update(intent="identity", act="introduce", confidence=0.97,
                       mood="playful", strategy="offline", can_handle_offline=True,
                       reason="stable_self_description")
+        return result
+    if re.search(r"\b(?:как(?:ая)? погода|что там с погодой|что у вас за окном|как там погода)\b", lower) and life_state and life_state.get("weather"):
+        result.update(intent="weather", act="share", confidence=0.96,
+                      mood="casual", strategy="offline", can_handle_offline=True,
+                      reason="grounded_current_world_state")
+        return result
+    if re.search(r"\b(?:что нового в кагалоте|как там кагалот|что происходит в кагалоте|какие новости в кагалоте)\b", lower) and life_state:
+        result.update(intent="local_news", act="share", confidence=0.90,
+                      mood="curious", strategy="offline", can_handle_offline=True,
+                      reason="grounded_current_world_state")
         return result
     if re.search(r"\b(?:чем занимаешься|что делаешь|что поделываешь|как проводишь время)\b", lower) and life_state:
         result.update(intent="activity", act="share", confidence=0.94,
