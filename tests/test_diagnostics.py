@@ -358,14 +358,14 @@ class AndroidPanelDiagnosticUploadTests(unittest.TestCase):
                     "operation": "read_state",
                     "status": "error",
                     "error_type": "JSONException",
-                }) + "\\n",
+                }) + "\n",
                 encoding="utf-8",
             )
             core_log = directory / "diagnostics.jsonl"
             core_log.write_text(json.dumps({
                 "timestamp": "2026-12-08T19:59:00Z",
                 "event": "telegram_connected",
-            }) + "\\n", encoding="utf-8")
+            }) + "\n", encoding="utf-8")
             with patch.object(diagnostics, "DATA_DIR", directory), \\
                  patch.object(diagnostics, "DIAGNOSTICS_FILE", core_log), \\
                  patch.object(diagnostics.aiohttp, "ClientSession", FakeSession):
