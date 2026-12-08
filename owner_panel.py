@@ -224,7 +224,12 @@ async def _handle_request(request, app, owner_id, build_system_prompt, ask_ai, s
         if not intention or len(intention) > MAX_INTENTION_CHARS:
             return {"status": "rejected", "message": "Текст намерения пуст или слишком длинный."}
         try:
-            event_at = _parse_future_datetime(request.get("event_at"), "Дата события") if action_type == "event" else ""
+            event_at_input = str(request.get("event_at") or "").strip()
+            event_at = _parse_future_datetime(event_at_input, "Дата события") if action_type == "event" else ""
+            event_at_display = (
+                datetime.fromisoformat(event_at_input.replace("Z", "+00:00")).strftime("%d.%m.%Y %H:%M %z")
+                if event_at_input else ""
+            )
             event_location = str(request.get("event_location") or "").strip()[:MAX_EVENT_LOCATION_CHARS]
             deliver_at = _parse_future_datetime(request.get("deliver_at"), "Время отправки") if request.get("deliver_at") else ""
             if action_type == "event" and (not event_at or not event_location):
@@ -254,7 +259,7 @@ async def _handle_request(request, app, owner_id, build_system_prompt, ask_ai, s
         if not row or row["status"] != "generating":
             return {"status": "rejected", "message": "Это действие уже обрабатывалось."}
         profile, recent = _recent_private_context(target_id)
-        prompt = _build_draft_prompt(action_type, intention, profile, recent, event_at, event_location)
+        prompt = _build_draft_prompt(action_type, intention, profile, recent, event_at_display, event_location)
         try:
             draft = str(await ask_ai(build_system_prompt(), prompt, temperature=0.65)).strip()
             if not draft:
