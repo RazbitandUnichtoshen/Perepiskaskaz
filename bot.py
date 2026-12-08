@@ -1805,9 +1805,10 @@ async def update_person_profile(user_id):
         return False
     previous = get_person_profile(user_id) or "Пока нет устойчивого портрета."
     previous_group = get_person_profile(user_id, for_group=True) or "Общий портрет пока не сформирован."
+    previous_continuity = get_person_continuity(user_id)
     name = rows[-1].get("display_name", "Собеседник")
     source = "\n".join(
-        f"[{row.get('created_at') or 'дата неизвестна'}; "
+        f"[db:{row.get('id')}; {row.get('created_at') or 'дата неизвестна'}; "
         f"{'ЛИЧНЫЙ ЧАТ' if int(row.get('chat_id') or 0) == int(user_id) else 'ГРУППА'}] "
         f"{row.get('display_name')}: {row.get('message','')[:600]}"
         for row in rows[-80:]
@@ -1833,7 +1834,7 @@ async def update_person_profile(user_id):
     prompt = (
         "Ты ведёшь долговременную память о конкретном человеке, с которым Сказ общается в Telegram. "
         "Обнови портрет на основе его собственных сообщений из личных чатов и групп. Верни только JSON "
-        "с двумя строковыми полями private_context и group_context. "
+        "с двумя строковыми полями private_context и group_context и объектом continuity. "
         "private_context: интересы, занятия, проекты, предпочтения, манера общения, юмор, обещания и открытые темы, "
         "важные для продолжения личного разговора; добавь собственное осторожное впечатление Сказа о человеке, "
         "динамику доверия и то, какие темы или шутки стали общими. Впечатление должно опираться на конкретные "
@@ -1860,6 +1861,16 @@ async def update_person_profile(user_id):
         "ответов Сказа этому человеку: не приписывай человеку слова Сказа, но помни совместные темы, "
         "обещания и уже данные ответы. Не превращай портрет в перечень сообщений. Ограничь private_context 6000, "
         "group_context 3000 символами.\n\n"
+        "continuity должна содержать массивы open_threads, commitments, unresolved_questions, preferences и corrections. "
+        "Каждый элемент — {text, status, evidence_ids}; evidence_ids — только ID db:... из новых сообщений. "
+        "Не выдумывай ID и не сохраняй запись без источника. Сохраняй незавершённые темы, вопросы, конкретные обещания, "
+        "устойчивые предпочтения и явные поправки. Отмечай завершение только при ясном подтверждении в новых сообщениях. "
+        "Не считай шутку обещанием. Не превращай догадки в факты. Не записывай пароли, токены, адреса, контакты, "
+        "медицинские, интимные, финансовые и иные чувствительные сведения. Сохраняй прежние записи, даже если они не упомянуты. "
+        "Статусы: open/resolved/tentative для open_threads; open/completed/cancelled/tentative для commitments; "
+        "open/answered/tentative для unresolved_questions; confirmed/tentative/superseded для preferences; confirmed/tentative для corrections. "
+        "Ограничь каждый массив 30 элементами.\n\n"
+        f"ПРЕДЫДУЩАЯ СТРУКТУРИРОВАННАЯ ПАМЯТЬ:\n{json.dumps(previous_continuity, ensure_ascii=False)[:9000]}\n\n"
         f"ПРЕДЫДУЩИЙ ЛИЧНЫЙ ПОРТРЕТ:\n{previous[:6000]}\n\nПРЕДЫДУЩИЙ ОБЩИЙ ПОРТРЕТ:\n{previous_group[:3000]}\n\nСООБЩЕНИЯ ЭТОГО ЧЕЛОВЕКА (для private_context):\n{source}\n\nСООБЩЕНИЯ ИЗ ГРУПП (единственный источник для group_context):\n{group_source}"
     )
     raw = await ask_ai(LORE_STYLE, prompt, 0.35, background=True)
