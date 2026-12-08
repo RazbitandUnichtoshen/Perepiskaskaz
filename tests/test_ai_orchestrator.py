@@ -73,7 +73,7 @@ def test_cloud_failure_uses_local_model_for_text_user_request():
     )
     answer = run(ask_ai("system", "hello", **options))
     assert answer == "local answer"
-    assert events == ["local_model_fallback"]
+    assert events == ["openrouter_circuit_failure", "local_model_fallback"]
     assert not options["request_lock"].locked()
 
 
