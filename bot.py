@@ -1,4 +1,4 @@
-import os, asyncio, logging, re, json, random, time, threading, difflib
+import os, asyncio, logging, re, json, random, time, threading
 from pathlib import Path
 from datetime import datetime, timezone
 from datetime import timedelta
@@ -20,6 +20,7 @@ from diagnostics import record_diagnostic, upload_diagnostics, upload_chat_conve
 from owner_panel import owner_panel_loop
 from openrouter_policy import FreeModelQuota, is_daily_free_limit, is_free_model
 from core_engine import analyze_message, respond as core_respond
+from fallback_responses import ordinary_fallback
 from conversation_memory import (
     parse_continuity, merge_continuity, format_continuity,
     PERSONAL_MEMORY_POLICY, GROUP_MEMORY_POLICY,
@@ -672,153 +673,6 @@ def _safe_provider_code(value):
     return re.sub(r"[^a-zA-Z0-9_.-]","",str(value or ""))[:50]
 
 
-
-
-def _fallback_variant(options, *, chat_id, seed=None, content="", context_text="", user_id=None):
-    """Avoid reusing recent fallback replies without crossing a participant's memory boundary."""
-    recent = []
-    for line in str(context_text or "").splitlines():
-        match = re.match(r"^\s*Сказ(?: ранее рассказывал)?:\s*(.+)$", line, re.IGNORECASE)
-        if match and match.group(1).strip():
-            recent.append(match.group(1).strip())
-    if user_id is not None:
-        try:
-            recent.extend(
-                item.get("reply", "") for item in get_skaz_diary(chat_id, limit=8, user_id=user_id)
-                if item.get("reply")
-            )
-        except Exception:
-            log.debug("Could not read recent replies for fallback variation", exc_info=True)
-    recent = recent[-8:]
-    def normalized(value):
-        return " ".join(re.findall(r"[а-яёa-z0-9]+", str(value or "").casefold()))
-    def repeats(candidate, previous):
-        left, right = normalized(candidate), normalized(previous)
-        if not left or not right:
-            return False
-        if left == right:
-            return True
-        left_words, right_words = left.split(), right.split()
-        if len(left_words) >= 4 and len(right_words) >= 4 and left_words[:4] == right_words[:4]:
-            return True
-        return difflib.SequenceMatcher(None, left, right).ratio() >= 0.78
-    available = [item for item in options if not any(repeats(item, old) for old in recent)]
-    if not available:
-        available = list(options)
-    basis = f"{chat_id}:{seed or ''}:{content}:{context_text[-180:]}"
-    offset = sum((index + 1) * ord(char) for index, char in enumerate(basis)) % len(available)
-    return available[offset]
-
-
-def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentioned=True, seed=None, life_state=None, user_id=None):
-    """A natural in-character fallback that avoids repeating recent replies."""
-    raw = (content or "").strip()
-    query = re.sub(r"@\w+", " ", raw)
-    query = re.sub(r"(?i)(?<![\w])сказ(?![\w])[:,]?", " ", query).strip(" \t\n,.:;!?—-")
-    lowered = query.casefold()
-    core_answer = core_respond(query, context=context_text, has_image=has_image, life_state=life_state)
-    if core_answer is not None:
-        return core_answer
-
-    choose = lambda options: _fallback_variant(
-        options, chat_id=chat_id, seed=seed, content=query,
-        context_text=context_text, user_id=user_id,
-    )
-    if has_image:
-        return "Картинку получил, но сейчас не могу её рассмотреть. Не стану делать вид, будто что-то на ней разглядел. Расскажешь, что там?"
-    if re.search(r"\b(?:что происходит|что творится|как там дела)\b", lowered) and "город" in lowered:
-        if life_state:
-            location = str(life_state.get("location") or "").strip()
-            activity = str(life_state.get("adventure") or "").strip()
-            if location or activity:
-                details = [f"Я сейчас в {location}." if location else "", activity]
-                return " ".join(part for part in details if part)
-        return "О всём городе сейчас достоверно не расскажу: у меня нет свежих сведений. Не хочу выдавать догадки за новости."
-    if re.search(r"\b(?:глажу|гладить|чешу|чешет|ласкаю|играю)\b.*\bкошк", lowered) or (
-        "кошк" in lowered and re.search(r"\b(?:глажу|чешу|ласкаю|играю)\b", lowered)
-    ):
-        cat_name = "Заплатке" if "заплат" in lowered else "твоей кошке"
-        return f"{cat_name} повезло — ей досталась порция внимания. Передай от меня привет."
-    if "после работы" in lowered or re.search(r"\bприш[её]л\b.*\bработ", lowered):
-        return "Надеюсь, рабочий день не вымотал тебя окончательно. Хорошо, что он уже позади."
-    if not mentioned and not query:
-        return ""
-    slow_reply = (
-        "долго" in lowered and any(
-            marker in lowered for marker in (
-                "отвечаешь", "отвечал", "отвечала", "молчишь",
-                "пропадал", "пропадала", "ждал", "ждала"
-            )
-        )
-        or "задержка" in lowered and ("ответ" in lowered or "связ" in lowered)
-    )
-    if slow_reply:
-        return choose((
-            "Прости, связь между мирами сегодня запаздывает. Похоже, амулет опять решил, что время — вещь необязательная.",
-            "Не сердись. Между нашими мирами иногда такая задержка, будто письмо несут через три заставы и одну грозу.",
-            "Я здесь. Просто связь через амулет сегодня идёт с перебоями — у вас уже успевают смениться дни, пока моя реплика добирается.",
-            "Похоже, амулет застрял где-то между мирами. Я уже начал подозревать, что он делает это нарочно.",
-        ))
-    if re.search(r"\b(как (твои|твоё|твое) дела|как дела|как ты|как поживаешь|как сам)\b", lowered):
-        return "Да жив-здоров. Подробности дня сейчас не под рукой — не хочу выдумывать. А ты как?"
-    if re.search(r"\b(чем занимаешься|что делаешь|что поделываешь|как проводишь время)\b", lowered):
-        return "Не стану сочинять занятие: сейчас не могу свериться с тем, чем занят в Кагалоте."
-    if re.search(r"\b(привет|здравствуй|доброе утро|добрый вечер|хай|ку)\b", lowered):
-        return choose((
-            "Привет! Рад, что заглянул. Как ты?",
-            "Здравствуй. Как день проходит?",
-            "О, привет. Я тут, никуда не делся.",
-            "Здравствуй! Рад тебя слышать.",
-        ))
-    if re.search(r"\b(спасибо|благодарю|спс)\b", lowered):
-        return choose((
-            "Да пустяки. Обращайся.",
-            "Не за что. Рад, если пригодилось.",
-            "Всегда пожалуйста. Только не привыкай, а то зазнаюсь.",
-            "Пустяки. Главное, что дело сдвинулось.",
-        ))
-    if re.search(r"\b(кто ты|ты кто|расскажи о себе|что ты такое)\b", lowered):
-        return choose((
-            "Я Сказ. Чёрный кот, шесть лап, два хвоста. Живу в Кагалоте. А остальное лучше узнавать не за один вечер.",
-            "Сказ. Живу в Кагалоте, перебиваюсь своими делами и иногда лезу туда, куда не стоило бы. Имя, думаю, ты уже запомнил.",
-        ))
-    if re.fullmatch(r"(?:интересно|ясно|понятно|ага|угу|хорошо|ладно|неплохо)[.!? ]*", lowered):
-        return choose((
-            "Да, тут есть о чём подумать.",
-            "Угу. Не буду торопить тебя — я слушаю.",
-            "Вот и я об этом задумался.",
-        ))
-    matches = search_messages(chat_id, query, limit=5) if is_enabled(chat_id) and len(query) >= 3 else []
-    if seed is not None:
-        matches = [item for item in matches if item.get("telegram_message_id") != seed]
-    if matches:
-        best = matches[0]
-        date = best.get("created_at") or "дата неизвестна"
-        return (f"Погоди, это напоминает мне одну вашу старую запись. {best['display_name']} писал(а) "
-                f"({date}): «{best['message'][:220]}». Похоже на то, о чём ты спрашиваешь?")
-    if len(query.split()) <= 4 and not re.search(r"\b(?:почему|зачем|как|что|где|когда|можешь|поможешь|думаешь)\b", lowered):
-        return choose((
-            "Я слушаю. Продолжай, если хочется.",
-            "Понял тебя. Не буду вытягивать подробности клещами.",
-            "Я тебя услышал. Продолжай, если хочется.",
-        ))
-    if re.search(r"\b(почему|зачем|как|что|где|когда|можешь|поможешь|думаешь)\b", lowered):
-        return choose((
-            "Тут я пока не уверен. Расскажешь чуть подробнее?",
-            "Мне не хватает подробностей — что именно произошло?",
-            "Не хочу гадать. Добавь немного подробностей, и попробуем распутать.",
-        ))
-    if query and len(query) > 2:
-        return choose((
-            "Понял тебя. Не стану додумывать за тебя — слушаю.",
-            "Я тебя услышал. Рассказывай дальше, если хочется.",
-            "Хорошо. Не буду превращать каждую твою фразу в допрос.",
-        ))
-    return choose((
-        "Я здесь. Рассказывай, что стряслось.",
-        "Слушаю. Сегодня я никуда не тороплюсь.",
-        "Ну, я на месте. Что у тебя?",
-    ))
 
 
 def split_telegram_message(text,limit=3900):
@@ -1712,7 +1566,7 @@ async def respond(update,context):
         if github_token:
             asyncio.create_task(upload_diagnostics(github_token))
         if isinstance(error, OpenRouterDailyFreeLimit):
-            answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None),life_state={"location": world_snapshot_now.get("location"), "weather": world_snapshot_now.get("weather"), "adventure": adventure.get("summary")},user_id=update.effective_user.id)
+            answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None),life_state={"location": world_snapshot_now.get("location"), "weather": world_snapshot_now.get("weather"), "adventure": adventure.get("summary")},user_id=update.effective_user.id,get_skaz_diary_fn=get_skaz_diary,search_messages_fn=search_messages,is_enabled_fn=is_enabled)
             if chat_id not in _daily_quota_notice_sent:
                 _daily_quota_notice_sent.add(chat_id)
                 notice="Внешняя связь сегодня на исходе, но я всё равно здесь."
@@ -1720,7 +1574,7 @@ async def respond(update,context):
         elif re.search(r"(?iu)\b(умер|умерла|погиб|погибла|убил|убили|страж|ворот|китан|сквозник|изнанк|оборот|топях|гарт|рик|мара|персонаж|артефакт|канон|книг|глав[аеуы])\b", content):
             answer="Не хочу сочинять о том, чего не помню. Сейчас не получается свериться с записями мира — спроси меня об этом чуть позже, когда смогу проверить."
         else:
-            answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None),life_state={"location": world_snapshot_now.get("location"), "weather": world_snapshot_now.get("weather"), "adventure": adventure.get("summary")},user_id=update.effective_user.id)
+            answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None),life_state={"location": world_snapshot_now.get("location"), "weather": world_snapshot_now.get("weather"), "adventure": adventure.get("summary")},user_id=update.effective_user.id,get_skaz_diary_fn=get_skaz_diary,search_messages_fn=search_messages,is_enabled_fn=is_enabled)
         for part in split_telegram_message(answer):
             await msg.reply_text(part)
     if has_memory_consent(chat_id, update.effective_user.id):
