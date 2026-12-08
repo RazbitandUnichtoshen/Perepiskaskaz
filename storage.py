@@ -1199,8 +1199,8 @@ def get_skaz_npc_encounter(day_index):
     return dict(row) if row else None
 
 
-def record_skaz_npc_encounter(day_index, npc_id, npc_name, location, scene, created_at):
-    """Persist one encounter per simulated day and update affinity exactly once."""
+def record_skaz_npc_encounter(day_index, npc_id, npc_name, location, scene, created_at, relationship_effect=None):
+    """Persist one encounter per day; optional authored effects override encounter-count affinity."""
     with connect() as c:
         cursor=c.execute("INSERT OR IGNORE INTO skaz_npc_encounters(day_index,npc_id,npc_name,location,scene,created_at) VALUES(?,?,?,?,?,?)",
             (int(day_index),str(npc_id),str(npc_name),str(location),str(scene),str(created_at)))
@@ -1208,11 +1208,26 @@ def record_skaz_npc_encounter(day_index, npc_id, npc_name, location, scene, crea
             c.execute("INSERT INTO skaz_npc_relationships(npc_id,npc_name,encounters,first_day,last_day,last_location,bond,trust) "
                 "VALUES(?,?,1,?,?,?,?,0) ON CONFLICT(npc_id) DO UPDATE SET npc_name=excluded.npc_name,"
                 "encounters=skaz_npc_relationships.encounters+1,last_day=excluded.last_day,"
-                "last_location=excluded.last_location,bond=excluded.bond",
+                "last_location=excluded.last_location,bond=skaz_npc_relationships.bond",
                 (str(npc_id),str(npc_name),int(day_index),int(day_index),str(location),"знакомые"))
-            count=c.execute("SELECT encounters FROM skaz_npc_relationships WHERE npc_id=?",(str(npc_id),)).fetchone()["encounters"]
-            bond="приятели" if count>=5 else ("постепенно сближаются" if count>=3 else "знакомые")
-            c.execute("UPDATE skaz_npc_relationships SET bond=? WHERE npc_id=?",(bond,str(npc_id)))
+            if isinstance(relationship_effect, dict):
+                trust_delta = max(-5, min(5, int(relationship_effect.get("trust_delta", 0) or 0)))
+                bond = str(relationship_effect.get("bond") or "").strip()[:80]
+                allowed_bonds = {
+                    "знакомые", "постепенно сближаются", "приятели",
+                    "друзья", "держат дистанцию", "напряжённые отношения", "в ссоре",
+                }
+                if bond not in allowed_bonds:
+                    bond = ""
+                c.execute(
+                    "UPDATE skaz_npc_relationships SET trust=MAX(-100,MIN(100,trust+?)),"
+                    "bond=CASE WHEN ?='' THEN bond ELSE ? END WHERE npc_id=?",
+                    (trust_delta, bond, bond, str(npc_id)),
+                )
+            else:
+                count=c.execute("SELECT encounters FROM skaz_npc_relationships WHERE npc_id=?",(str(npc_id),)).fetchone()["encounters"]
+                bond="приятели" if count>=5 else ("постепенно сближаются" if count>=3 else "знакомые")
+                c.execute("UPDATE skaz_npc_relationships SET bond=? WHERE npc_id=?",(bond,str(npc_id)))
         row=c.execute("SELECT day_index,npc_id,npc_name,location,scene,created_at FROM skaz_npc_encounters WHERE day_index=?",(int(day_index),)).fetchone()
     return dict(row) if row else None
 
