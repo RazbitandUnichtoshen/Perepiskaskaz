@@ -160,6 +160,11 @@ def _location_phrase(value: str) -> str:
     return _LOCATION_PHRASES.get(location, f"в районе «{location}»")
 
 
+def _asks_about_other_weather_location(text: str) -> bool:
+    match = re.search(r"\\bпогод[аыеу]?\\s+(?:в|для)\\s+([а-яё-]+)", str(text or "").casefold())
+    return bool(match and not match.group(1).startswith("кагалот"))
+
+
 def respond(message: str, *, context: str = "", has_image: bool = False, life_state: Optional[dict] = None) -> Optional[str]:
     """Return a grounded offline reply for a clear intent, else None."""
     text = _clean(message)
@@ -224,7 +229,7 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
         activity = str(life_state.get("adventure") or "").strip()
         weather = str(life_state.get("weather") or "").strip()
         details = [f"Я сейчас {_location_phrase(location)}." if location else "", activity,
-                   f"Погода у нас {weather.lower()}." if weather else ""]
+                   f"У нас сейчас {weather.lower()}." if weather else ""]
         details = [part for part in details if part]
         if details:
             return "В Кагалоте больших новостей пока нет. " + " ".join(details)
