@@ -25,7 +25,9 @@ jobs:
           python -m py_compile tools/export_private_conversation.py
           python tools/export_private_conversation.py \
             --archive conversations/v2/private_7ad5b2ee07b59a8cadb4e749a21d53c90b7d32eeb8062be78aa49b94814e3da6.jsonl.gz \
-            --output review/private-conversation.md
+            --output review/private-conversation.md \
+            --diagnostics diagnostics/android/latest.jsonl.gz \
+            --diagnostics-output review/technical-diagnostics.jsonl
       - name: Upload short-lived private review artifact
         uses: actions/upload-artifact@v4
         with:
