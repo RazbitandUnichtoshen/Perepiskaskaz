@@ -738,6 +738,49 @@ def get_skaz_life_ledger(day_index=None, limit=12):
     ]
 
 
+def _append_skaz_life_ledger_entry(connection, day_index, kind, summary, created_at):
+    """Append one durable consequence to the immutable daily ledger, idempotently.
+
+    Call inside the same SQLite transaction as the state transition it records.
+    """
+    day = max(0, int(day_index))
+    entry = {
+        "kind": str(kind or "consequence")[:40],
+        "summary": " ".join(str(summary or "").split())[:700],
+    }
+    if not entry["summary"]:
+        return False
+    row = connection.execute(
+        "SELECT entries_json FROM skaz_life_ledger WHERE day_index=?", (day,)
+    ).fetchone()
+    if row:
+        try:
+            entries = json.loads(row["entries_json"])
+        except (TypeError, ValueError):
+            entries = []
+        if not isinstance(entries, list):
+            entries = []
+        if entry in entries:
+            return False
+        entries.append(entry)
+        connection.execute(
+            "UPDATE skaz_life_ledger SET entries_json=? WHERE day_index=?",
+            (json.dumps(entries, ensure_ascii=False, separators=(",", ":")), day),
+        )
+    else:
+        connection.execute(
+            "INSERT INTO skaz_life_ledger(day_index,entries_json,created_at) VALUES(?,?,?)",
+            (day, json.dumps([entry], ensure_ascii=False, separators=(",", ":")),
+             str(created_at)),
+        )
+    return True
+
+
+def _latest_skaz_life_day(connection):
+    row = connection.execute("SELECT MAX(day_index) AS day_index FROM skaz_life_ledger").fetchone()
+    return int(row["day_index"]) if row and row["day_index"] is not None else 0
+
+
 def save_skaz_diary(chat, reply, created_at, limit=None, user_id=None):
     """Persist a bot reply; user_id links replies addressed to a person across chats."""
     if not reply or not str(reply).strip():
