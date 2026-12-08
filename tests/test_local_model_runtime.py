@@ -83,9 +83,6 @@ def test_android_litert_bridge_invokes_java_runtime_and_reports_backend(monkeypa
         def activeBackendName(self):
             return "Qwen3 0.6B INT4"
     java_module = types.ModuleType("java")
-    java_module.jclass = lambda name: (
-        captured.setdefault("class_name", name) or FakeRuntime()
-    )
     # Return the fake bridge instance, while recording the requested class.
     java_module.jclass = lambda name: (captured.update(class_name=name) or FakeRuntime())
     monkeypatch.setitem(sys.modules, "java", java_module)
