@@ -83,7 +83,7 @@ def test_invalid_scene_or_choice_never_becomes_a_lived_event():
         '"scene_id":"invented_scene","choice_id":"invented_choice"}]]'
     )
     answer, event = creative_life.extract_creative_life_event(
-        "Я встретил кого-то. " + marker, {"neighbor_in_the_rain"}
+        "Я встретил кого-то. " + marker, {("neighbor_in_the_rain", "first_meeting")}
     )
     assert answer == "Я встретил кого-то."
     assert event is None
