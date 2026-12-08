@@ -146,3 +146,22 @@ def test_ordinary_participants_can_request_privacy_notice_in_private_and_group(m
             raise AssertionError("privacy notice must stop before owner command handlers")
 
     assert called == ["private", "group"]
+
+
+
+def test_privacy_notice_discloses_external_processing_and_does_not_claim_secret_filtering():
+    import asyncio
+
+    sent = []
+
+    class Message:
+        async def reply_text(self, text):
+            sent.append(text)
+
+    update = SimpleNamespace(effective_message=Message())
+    asyncio.run(bot.privacy_cmd(update, SimpleNamespace()))
+
+    assert len(sent) == 1
+    assert "OpenRouter" in sent[0]
+    assert "Не отправляй сюда пароли, ключи, коды" in sent[0]
+    assert "не сохраняются" not in sent[0]
