@@ -340,18 +340,19 @@ public class OwnerPanelActivity extends Activity {
             JSONObject data = new JSONObject(raw);
             String stateTimestamp = data.optString("updated_at", "");
             long stateAgeSeconds = stateAgeSeconds(stateTimestamp);
+            long diagnosticNow = System.currentTimeMillis();
             if (stateAgeSeconds > 20) {
                 statusView.setText("Нет свежего сигнала от ядра панели: состояние устарело на " + stateAgeSeconds + " сек.");
-                if (!stateTimestamp.equals(lastLoggedStateTimestamp) || System.currentTimeMillis() - lastStateDiagnosticAt > 60000) {
+                if (!stateTimestamp.equals(lastLoggedStateTimestamp) || diagnosticNow - lastStateDiagnosticAt > 60000) {
                     recordPanelEvent("state_stale", "read_state", "warning", "", -1, stateAgeSeconds * 1000);
-                    lastStateDiagnosticAt = System.currentTimeMillis();
+                    lastLoggedStateTimestamp = stateTimestamp;
+                    lastStateDiagnosticAt = diagnosticNow;
                 }
-            } else if (!stateTimestamp.equals(lastLoggedStateTimestamp)
-                    || System.currentTimeMillis() - lastStateDiagnosticAt > 60000) {
+            } else if (diagnosticNow - lastStateDiagnosticAt > 60000) {
                 recordPanelEvent("state_read", "read_state", "ok", "", data.optJSONArray("recipients") == null ? 0 : data.optJSONArray("recipients").length(),
                         System.currentTimeMillis() - readStarted);
                 lastLoggedStateTimestamp = stateTimestamp;
-                lastStateDiagnosticAt = System.currentTimeMillis();
+                lastStateDiagnosticAt = diagnosticNow;
             }
             JSONArray recipients = data.optJSONArray("recipients");
             updateRecipients(recipients == null ? new JSONArray() : recipients);
@@ -383,8 +384,9 @@ public class OwnerPanelActivity extends Activity {
     private long stateAgeSeconds(String timestamp) {
         if (timestamp == null || timestamp.trim().isEmpty()) return Long.MAX_VALUE;
         try {
+            String normalized = timestamp.replaceAll("(\\.\\d{3})\\d+(?=[+-]\\d{2}:\\d{2}$)", "$1");
             SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US);
-            Date parsed = parser.parse(timestamp);
+            Date parsed = parser.parse(normalized);
             if (parsed == null) return Long.MAX_VALUE;
             return Math.max(0L, (System.currentTimeMillis() - parsed.getTime()) / 1000L);
         } catch (Exception ignored) {
