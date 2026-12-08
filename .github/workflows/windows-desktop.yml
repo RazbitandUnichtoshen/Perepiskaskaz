@@ -48,7 +48,16 @@ jobs:
       - name: Create Windows icon from Android app icon
         run: python desktop/build_icon.py
       - name: Build standalone executable
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name Skaz --icon desktop/skaz.ico desktop/skaz_desktop.py --collect-all telegram --collect-all aiohttp --hidden-import dotenv --add-data "bot;bot" --add-data "lore;lore" --add-data "desktop/skaz.ico;."
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name Skaz --icon desktop/skaz.ico --paths . desktop/skaz_desktop.py --collect-all telegram --collect-all aiohttp --hidden-import dotenv --hidden-import bot --hidden-import storage --hidden-import owner_panel --hidden-import ai_orchestrator --hidden-import core_engine --add-data "bot;bot" --add-data "lore;lore" --add-data "desktop/skaz.ico;."
+      - name: Frozen runtime import smoke test
+        shell: pwsh
+        run: |
+          & "dist/Skaz.exe" --skaz-self-test
+          $report = "dist/SkazData/bundle-self-test.txt"
+          if (!(Test-Path $report)) { throw "Frozen runtime self-test did not create its report" }
+          $result = Get-Content $report -Raw
+          Write-Host $result
+          if (!$result.StartsWith("OK")) { throw "Frozen runtime import self-test failed" }
       - name: Verify executable
         shell: pwsh
         run: |
