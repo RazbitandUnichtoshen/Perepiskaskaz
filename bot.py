@@ -117,7 +117,7 @@ def build_local_model_system_prompt(system):
     if persona_marker in source and voice_marker in source:
         lore_part, remainder = source.split(persona_marker, 1)
         persona_part, voice_part = remainder.split(voice_marker, 1)
-        lore_excerpt = lore_part[:450].strip()
+        lore_excerpt = lore_part[:300].strip()
         persona_excerpt = _compact_markdown_sections(
             persona_part,
             (
