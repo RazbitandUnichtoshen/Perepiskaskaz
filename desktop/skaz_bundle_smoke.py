@@ -43,6 +43,9 @@ try:
         details.append(f"{name}: {module_path}")
     if not callable(getattr(bot, "main", None)):
         raise RuntimeError("bot.main is missing or not callable")
+    if not getattr(bot, "CREATIVE_DOCS", None):
+        raise RuntimeError("Creative workshop files are missing from the frozen bundle")
+    details.append(f"creative workshop documents: {len(bot.CREATIVE_DOCS)}")
     report.write_text("OK\n" + "\n".join(details), encoding="utf-8")
     print(report.read_text(encoding="utf-8"))
 except BaseException:
