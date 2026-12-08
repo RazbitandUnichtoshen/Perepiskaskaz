@@ -148,6 +148,112 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             "Сказ. Кот из Кагалота: шесть лап, два хвоста и слишком много вопросов к вещам, которые предпочли бы молчать.",
         ), context=context, seed=text)
 
+    if re.search(r"\b(?:мне (?:страшно|тревожно|одиноко)|я (?:устал|устала|измотан|измотана|переживаю|боюсь)|тяжело на душе)\b", lower):
+        return ("Понимаю. Не буду делать вид, что это пустяк. Попробуй сейчас немного замедлиться: "
+                "сядь в спокойном месте, сделай несколько неторопливых вдохов и выбери одного человека, которому можно написать. "
+                "Если хочешь, можем спокойно разобрать, что именно давит сильнее всего.")
+
+    asks_advice = bool(re.search(
+        r"(?:что мне делать|что делать|как мне поступить|как поступить|дай совет|посоветуй|что посоветуешь|как справиться|как решить)",
+        lower,
+    ))
+    if asks_advice:
+        conflict = any(word in lower for word in ("поссор", "руг", "конфликт", "обидел", "обиделся"))
+        procrastination = any(word in lower for word in ("откладываю", "прокраст", "не могу начать", "нет сил начать"))
+        choice = any(word in lower for word in ("выбрать", "выбор", "между", "решиться"))
+        apology = any(word in lower for word in ("извин", "виноват", "ошиб"))
+        money = any(word in lower for word in ("деньг", "долг", "кредит", "зарплат", "бюджет", "траты", "расход", "сбереж"))
+        fatigue = any(word in lower for word in ("устал", "усталост", "выгор", "перегруз", "не высыпа", "изнур"))
+        work = any(word in lower for word in ("работ", "задач", "учёб", "учеб", "проект", "срок"))
+
+        has_topic = conflict or procrastination or choice or apology or money or fatigue or work
+        if len(text) < 24 and not has_topic:
+            return "Могу посоветовать, но пока не хватает самой ситуации. Что именно произошло?"
+        if conflict:
+            return ("Не отвечай сгоряча. Сначала отдели, что именно тебя задело, от того, что ты предполагаешь о намерениях другого человека. "
+                    "Если разговор безопасен, спокойно назови конкретный поступок и скажи, чего хочешь дальше — объяснения, извинения или договорённости.")
+        if procrastination:
+            return ("Не пытайся сейчас победить всё дело целиком. Выбери самый маленький следующий шаг, который займёт 10–15 минут, и сделай только его. "
+                    "Потом решишь, продолжать ли; если сил действительно нет, сначала отдохни, а не ругай себя.")
+        if choice:
+            return ("Сравни варианты не по тому, какой выглядит идеальным, а по последствиям: что будет, если выбрать каждый, и что можно будет исправить позже. "
+                    "Если один вариант обратим, а другой нет, не торопись с необратимым.")
+        if apology:
+            return ("Если ты действительно причинил вред, лучше признать конкретно, что сделал, без оправданий, и предложить исправить то, что ещё можно. "
+                    "Не требуй немедленного прощения: человеку может понадобиться время.")
+        if money:
+            return ("Сначала выпиши обязательные расходы и ближайшие платежи, затем сравни их с гарантированными доходами. "
+                    "На время убери необязательные покупки и не закрывай старый долг новым, пока не понятны проценты и сроки. "
+                    "Если уже грозит просрочка, заранее свяжись с тем, кому должен, и уточни доступные варианты.")
+        if fatigue:
+            return ("Не пытайся компенсировать истощение ещё большим усилием. На сегодня оставь только действительно срочное, остальное перенеси; "
+                    "поешь, выпей воды и дай себе нормальный сон. Если усталость держится неделями или мешает обычной жизни, стоит обсудить её с врачом.")
+        if work:
+            return ("Раздели работу на результат и следующий физически выполнимый шаг. Выбери одну задачу на ближайшие 15 минут, "
+                    "убери отвлекающее и не пытайся одновременно закрыть весь список. Если срок нереален, предупреди об этом заранее и предложи конкретный новый срок.")
+        return ("Я бы не принимал решение на одном раздражении или страхе. Выпиши, чего ты хочешь добиться, что реально зависит от тебя и какой самый безопасный первый шаг. "
+                "Если цена ошибки велика, сначала собери недостающие факты.")
+    return None
+
+
+def analyze_message(message: str, *, context: str = "", has_image: bool = False, life_state: Optional[dict] = None) -> dict:
+    """Describe the conversational move before choosing a response engine.
+
+    This is deliberately conservative: only narrow, high-confidence turns are
+    marked safe for the deterministic core. Questions needing facts, memory,
+    interpretation or a visual model remain with the AI director.
+    """
+    raw = str(message or "").strip()
+    text = _clean(raw)
+    lower = text.casefold()
+    result = {
+        "intent": "unknown",
+        "act": "continue",
+        "confidence": 0.0,
+        "mood": "neutral",
+        "strategy": "ask_ai",
+        "can_handle_offline": False,
+        "reason": "requires_context_or_interpretation",
+    }
+    if has_image:
+        result.update(intent="image", act="analyze", confidence=1.0,
+                      strategy="multimodal_ai", reason="image_requires_visual_model")
+        return result
+    if not text:
+        result.update(intent="empty", act="wait", confidence=1.0,
+                      strategy="no_reply", reason="empty_message")
+        return result
+
+    exact_patterns = (
+        (r"(?:привет|здравствуй|доброе утро|добрый день|добрый вечер|хай|ку)[!. ]*", "greeting", "greet", "friendly", "offline"),
+        (r"(?:спасибо|благодарю|спс|спасибо большое)[!. ]*", "gratitude", "acknowledge", "warm", "offline"),
+        (r"(?:пока|до свидания|до встречи|увидимся|спокойной ночи|доброй ночи)[!. ]*", "farewell", "farewell", "warm", "offline"),
+        (r"(?:да|ага|угу|верно|точно|согласен|согласна|именно|вот именно)(?:,?\s*(?:именно|точно|согласен|согласна))?[!. ]*", "agreement", "acknowledge", "positive", "contextual_ai"),
+        (r"(?:нет|неа|не совсем|не согласен|не согласна|вряд ли)[!. ]*", "disagreement", "acknowledge", "reserved", "contextual_ai"),
+        (r"(?:интересно|ясно|понятно|хорошо|ладно|неплохо)[!. ]*", "acknowledgment", "acknowledge", "neutral", "offline"),
+    )
+    for pattern, intent, act, mood, strategy in exact_patterns:
+        if re.fullmatch(pattern, lower):
+            result.update(intent=intent, act=act, confidence=0.98, mood=mood,
+                          strategy=strategy, can_handle_offline=(strategy == "offline"),
+                          reason="narrow_exact_social_turn")
+            return result
+
+    if re.search(r"(?<!\w)(?:почему|что за) долго (?:отвечаешь|молчишь)|задержк[аи] (?:связи|ответа)", lower):
+        result.update(intent="delay_question", act="explain", confidence=0.96,
+                      mood="neutral", strategy="offline", can_handle_offline=True,
+                      reason="known_in_character_explanation")
+        return result
+    if re.search(r"\b(?:кто ты|ты кто|расскажи о себе|что ты такое)\b", lower):
+        result.update(intent="identity", act="introduce", confidence=0.97,
+                      mood="playful", strategy="offline", can_handle_offline=True,
+                      reason="stable_self_description")
+        return result
+    if re.search(r"\b(?:чем занимаешься|что делаешь|что поделываешь|как проводишь время)\b", lower) and life_state:
+        result.update(intent="activity", act="share", confidence=0.94,
+                      mood="curious", strategy="offline", can_handle_offline=True,
+                      reason="grounded_current_world_state")
+        return result
     if re.search(r"\\b(?:мне (?:страшно|тревожно|одиноко)|я (?:устал|устала|измотан|измотана|переживаю|боюсь)|тяжело на душе)\\b", lower):
         contextual = bool(str(context or "").strip())
         result.update(intent="emotional_support", act="support", confidence=0.88,
