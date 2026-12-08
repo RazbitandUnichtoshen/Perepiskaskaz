@@ -16,7 +16,7 @@ from interworld_research import (format_interworld_context, format_interworld_no
 from shop import is_shop_intent, process_purchase, format_shop_context, record_shop_visit
 from npc_life import format_npc_context, format_acquaintances, format_npc_profile, format_npc_meetings, accept_npc_meeting, decline_npc_meeting, NPCS
 from canon_history import record_canon_stories_from_reply
-from diagnostics import record_diagnostic, upload_diagnostics, upload_chat_conversation, record_sqlite_health
+from diagnostics import record_diagnostic, upload_diagnostics, upload_chat_conversation, record_sqlite_health\nfrom telegram_delivery import send_reply_parts
 from ai_runtime_state import AIRuntimeState, write_status_file
 from owner_panel import owner_panel_loop
 from openrouter_policy import FreeModelQuota, is_daily_free_limit, is_free_model
@@ -1269,8 +1269,8 @@ async def respond(update,context):
         if not preferred_name and re.search(r"(?iu)как (?:тебя зовут|мне к тебе обращаться|мне тебя называть)", answer):
             pending_name_prompts[(chat_id, update.effective_user.id)] = time.monotonic()
         artifact_prompt_message = None
-        for part in split_telegram_message(answer):
-            sent_message = await msg.reply_text(part)
+        sent_parts = await send_reply_parts(msg, answer, split_telegram_message)
+        for part, sent_message in sent_parts:
             if artifact_prompt_message is None and artifact_consultation is None:
                 candidate = _artifact_question_candidate(part)
                 if candidate:
@@ -1314,8 +1314,7 @@ async def respond(update,context):
             answer="Не хочу сочинять о том, чего не помню. Сейчас не получается свериться с записями мира — спроси меня об этом чуть позже, когда смогу проверить."
         else:
             answer=ordinary_fallback(chat_id,content,has_image=bool(image_bytes),context_text=context_text,mentioned=True,seed=getattr(msg,'message_id',None),life_state={"location": world_snapshot_now.get("location"), "weather": world_snapshot_now.get("weather"), "adventure": adventure.get("summary")},user_id=update.effective_user.id)
-        for part in split_telegram_message(answer):
-            await msg.reply_text(part)
+        await send_reply_parts(msg, answer, split_telegram_message)
     if has_memory_consent(chat_id, update.effective_user.id):
         save_skaz_diary(chat_id, answer, datetime.now(timezone.utc).isoformat(),user_id=update.effective_user.id)
         schedule_chat_archive_sync(chat_id, update.effective_user.id)
