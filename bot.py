@@ -80,7 +80,7 @@ def _compact_markdown_sections(text, preferred_titles, per_section_chars, fallba
             body = "\n".join(current_lines).strip()
             if body:
                 if len(body) > per_section_chars:
-                    marker = "\n[… ]\n"
+                    marker = "\n…\n"
                     available = per_section_chars - len(marker)
                     head_chars = (available * 2) // 3
                     tail_chars = available - head_chars
