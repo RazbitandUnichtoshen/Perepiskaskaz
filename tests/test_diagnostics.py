@@ -173,7 +173,6 @@ def test_chat_archive_upload_uses_v2_path_and_completes_with_mock_github():
     assert FakeSession.put_payload["content"]
     assert FakeSession.put_payload["message"].startswith("chore(conversations)")
 
-
 class SQLiteHealthInspectionTests(unittest.TestCase):
     def test_missing_database_is_reported_without_creating_it(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -213,7 +212,32 @@ class SQLiteHealthInspectionTests(unittest.TestCase):
             self.assertTrue(result["exists"])
             self.assertFalse(result["readable"])
             self.assertIsNotNone(result["error_type"])
-            self.assertEqual(target.read_bytes(), before)    def test_android_runtime_paths_bind_storage_to_app_private_data_directory(self):
+            self.assertEqual(target.read_bytes(), before)
+
+
+class SQLiteStartupDiagnosticTests(unittest.TestCase):
+    def test_record_sqlite_health_logs_only_operational_metadata(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            database = directory / "group_chronicle.db"
+            import sqlite3
+            with sqlite3.connect(database) as connection:
+                connection.execute("CREATE TABLE sample(value TEXT)")
+                connection.execute("INSERT INTO sample VALUES ('private transcript text')")
+            log_path = directory / "diagnostics.jsonl"
+            with patch.object(diagnostics, "DATA_DIR", directory), patch.object(diagnostics, "DIAGNOSTICS_FILE", log_path):
+                snapshot = diagnostics.record_sqlite_health(database)
+            self.assertTrue(snapshot["readable"])
+            item = json.loads(log_path.read_text(encoding="utf-8").strip())
+            self.assertEqual(item["event"], "sqlite_startup_health")
+            self.assertEqual(item["stage"], "after_init_db")
+            self.assertEqual(item["sqlite_quick_check"], "ok")
+            self.assertEqual(item["sqlite_integrity_check"], "ok")
+            self.assertTrue(item["database_exists"])
+            self.assertNotIn("private transcript text", log_path.read_text(encoding="utf-8"))
+            self.assertNotIn(str(database), log_path.read_text(encoding="utf-8"))
+
+    def test_android_runtime_paths_bind_storage_to_app_private_data_directory(self):
         import importlib
         import os
         import android_entry
