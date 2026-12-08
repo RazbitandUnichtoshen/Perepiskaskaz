@@ -38,7 +38,7 @@ def test_life_context_offers_matching_scene_as_unlived_opportunity(tmp_path, mon
     context, offered = creative_life.build_creative_life_context(
         "Хочу поговорить о Левене и табурете"
     )
-    assert offered == {"neighbor_in_the_rain"}
+    assert offered == {("neighbor_in_the_rain", "first_meeting")}
     assert "ещё не прожита" in context
     assert "Пошутить о табурете" in context
     assert "не книжный канон" in context
@@ -54,7 +54,7 @@ def test_generic_daily_question_can_surface_active_branch_only(tmp_path, monkeyp
         10, "2026-12-09T00:00:00+00:00",
     )
     context, offered = creative_life.build_creative_life_context("Как у тебя дела?")
-    assert offered == {"neighbor_in_the_rain"}
+    assert offered == {("neighbor_in_the_rain", "second_meeting")}
     assert "second_meeting" in context
     assert "уже начатая ветка" in context
 
@@ -65,7 +65,7 @@ def test_event_marker_is_removed_and_only_offered_valid_choice_is_accepted():
         '"scene_id":"first_meeting","choice_id":"joke_about_stool"}]]'
     )
     answer, event = creative_life.extract_creative_life_event(
-        "Пошутил о табурете.\n" + marker, {"neighbor_in_the_rain"}
+        "Пошутил о табурете.\n" + marker, {("neighbor_in_the_rain", "first_meeting")}
     )
     assert answer == "Пошутил о табурете."
     assert event["choice"]["choice_id"] == "joke_about_stool"
