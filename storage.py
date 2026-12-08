@@ -997,12 +997,44 @@ def record_skaz_creative_story_event(story_id, scene_id, choice_id, summary,
                 npc_name = str(participant.get("name") or "").strip()
                 if not npc_id or not npc_name:
                     continue
-                _record_skaz_npc_encounter_with_connection(
-                    c, day, npc_id, npc_name,
-                    str(participant.get("location") or "место из творческой истории"),
-                    summary, str(created_at),
-                    relationship_effect=participant.get("relationship_effect") or {"trust_delta": 0},
+                location = str(participant.get("location") or "место из творческой истории")
+                effect = participant.get("relationship_effect")
+                effect = effect if isinstance(effect, dict) else {"trust_delta": 0}
+                effect_json = json.dumps(effect, ensure_ascii=False, sort_keys=True)
+                participant_cursor = c.execute(
+                    "INSERT OR IGNORE INTO skaz_creative_story_npc_effects"
+                    "(story_id,scene_id,day_index,npc_id,npc_name,location,summary,"
+                    "relationship_effect_json,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                    (story_id, scene_id, day, npc_id, npc_name, location, summary,
+                     effect_json, str(created_at)),
                 )
+                if participant_cursor.rowcount:
+                    c.execute(
+                        "INSERT INTO skaz_npc_relationships"
+                        "(npc_id,npc_name,encounters,first_day,last_day,last_location,bond,trust) "
+                        "VALUES(?,?,1,?,?,?,?,0) ON CONFLICT(npc_id) DO UPDATE SET "
+                        "npc_name=excluded.npc_name,encounters=skaz_npc_relationships.encounters+1,"
+                        "last_day=excluded.last_day,last_location=excluded.last_location,"
+                        "bond=skaz_npc_relationships.bond",
+                        (npc_id, npc_name, day, day, location, "знакомые"),
+                    )
+                    try:
+                        trust_delta = int(effect.get("trust_delta", 0) or 0)
+                    except (TypeError, ValueError):
+                        trust_delta = 0
+                    trust_delta = max(-5, min(5, trust_delta))
+                    bond = str(effect.get("bond") or "").strip()[:80]
+                    allowed_bonds = {
+                        "знакомые", "постепенно сближаются", "приятели",
+                        "друзья", "держат дистанцию", "напряжённые отношения", "в ссоре",
+                    }
+                    if bond not in allowed_bonds:
+                        bond = ""
+                    c.execute(
+                        "UPDATE skaz_npc_relationships SET trust=MAX(-100,MIN(100,trust+?)),"
+                        "bond=CASE WHEN ?='' THEN bond ELSE ? END WHERE npc_id=?",
+                        (trust_delta, bond, bond, npc_id),
+                    )
     result = dict(row) if row else None
     if result is not None:
         result["created"] = created
