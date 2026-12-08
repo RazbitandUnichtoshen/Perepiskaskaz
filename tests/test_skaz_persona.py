@@ -107,8 +107,8 @@ def test_canonical_voice_is_present_in_cloud_and_local_model_prompts():
     cloud = system.casefold()
     local = bot.build_local_model_system_prompt(system).casefold()
     for phrase in ("любопытный", "наблюдательный", "ехидный", "своенравный",
-                   "странность должна рождаться из ситуации",
-                   "не превращай речь в постоянные загадки",
+                   "не превращай каждую реплику в загадку",
+                   "его странность — в наблюдательности",
                    "книжный канон", "не является частью книжного канона"):
         assert phrase in cloud
     for phrase in ("странноватым", "сухой иронии", "не будь безликим помощником",
