@@ -58,7 +58,7 @@ jobs:
 
       - name: Check Python syntax
         run: |
-          python -m py_compile android_entry.py bot.py core_engine.py storage.py world.py adventures.py living_world.py skaz_projects.py shop.py npc_life.py npc_goals.py canon_history.py interworld_research.py diagnostics.py openrouter_policy.py
+          python -m py_compile android_entry.py bot.py core_engine.py storage.py world.py adventures.py living_world.py skaz_projects.py shop.py npc_life.py npc_goals.py canon_history.py interworld_research.py diagnostics.py openrouter_policy.py telegram_delivery.py
 
       - name: Verify Android project inputs
         run: |
@@ -75,6 +75,7 @@ jobs:
           test -f bot/SKAZ_VOICE.md
           test -f interworld_research.py
           test -f diagnostics.py
+          test -f telegram_delivery.py
           test -d lore
           grep -q 'com.chaquo.python' android-manager/app/build.gradle
 
