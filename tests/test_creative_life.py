@@ -333,3 +333,10 @@ def test_key_chain_from_creative_folder_runs_as_multi_npc_story(tmp_path, monkey
         storage.get_skaz_npc_history(npc_id)[0]["source"] == "creative_story"
         for npc_id in ("kel", "vesta", "rada")
     )
+
+def test_runtime_metadata_is_not_dumped_into_literary_prompt_context():
+    from creative_context import relevant_creative
+    context = relevant_creative("Левен дождь табурет мастерская")
+    assert "SKAZ_LIFE_STORY" not in context
+    assert "relationship_effect" not in context
+    assert "Левен" in context
