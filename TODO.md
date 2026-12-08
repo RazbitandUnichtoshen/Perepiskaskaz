@@ -312,3 +312,11 @@
 - [x] Malformed JSON status values are downgraded/ignored safely rather than crashing background analysis or retrieval.
 - [x] Validate #1264 (`48071998571`): **320 passed, 3 subtests passed**; runtime compile passed.
 - [ ] Android physical process restart and local Qwen3 memory persistence remain unverified; do not build APK or restart the live bot without owner approval.
+
+
+## Consequences in the living-world ledger — 2026-12-08
+- [x] Added an idempotent append-only ledger helper; state transitions and their history entries share one SQLite transaction.
+- [x] Accepted life choices now append the selected option and its consequence to that world day; duplicate callbacks cannot add a second outcome.
+- [x] Kept/broken NPC promises and attended/missed meetings append durable outcomes to the same history; trust/deed updates remain guarded by one-time state transitions.
+- [x] Validate #1274 (`48072891290`) — success: **321 passed, 3 subtests passed**; runtime compile passed.
+- [ ] Extend the same event-ledger treatment to manually recorded favors/debts and verify on Android runtime; no APK build or live bot restart without owner approval.
