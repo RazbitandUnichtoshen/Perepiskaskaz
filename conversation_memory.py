@@ -209,6 +209,7 @@ def relevant_continuity(memory, query, limit=8):
         f"[{category}; {status}; {provenance}] {text}"
         for _, category, text, provenance, status
         in ranked[:max(1, min(int(limit), 12))]
+    ]
 
 
 def format_continuity(memory, query, limit=8):
