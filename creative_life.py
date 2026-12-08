@@ -50,23 +50,54 @@ def load_creative_life_stories(docs=None):
                 choices = scene.get("choices")
                 if not scene_id or scene_id in seen or not isinstance(choices, list):
                     continue
-                valid_choices = [
-                    choice for choice in choices
-                    if isinstance(choice, dict)
-                    and str(choice.get("choice_id") or "").strip()
-                    and str(choice.get("outcome") or "").strip()
-                ]
+                valid_choices = []
+                seen_choices = set()
+                for choice in choices:
+                    if not isinstance(choice, dict):
+                        continue
+                    choice_id = str(choice.get("choice_id") or "").strip()
+                    if not choice_id or choice_id in seen_choices or not str(choice.get("outcome") or "").strip():
+                        continue
+                    clean_choice = dict(choice)
+                    effect = choice.get("relationship_effect")
+                    if effect is not None:
+                        effect = effect if isinstance(effect, dict) else {}
+                        try:
+                            trust_delta = int(effect.get("trust_delta", 0) or 0)
+                        except (TypeError, ValueError):
+                            trust_delta = 0
+                        safe_effect = {"trust_delta": max(-5, min(5, trust_delta))}
+                        bond = str(effect.get("bond") or "").strip()
+                        if bond in {
+                            "знакомые", "постепенно сближаются", "приятели",
+                            "друзья", "держат дистанцию", "напряжённые отношения", "в ссоре",
+                        }:
+                            safe_effect["bond"] = bond
+                        clean_choice["relationship_effect"] = safe_effect
+                    clean_choice["choice_id"] = choice_id
+                    valid_choices.append(clean_choice)
+                    seen_choices.add(choice_id)
                 if not valid_choices:
                     continue
                 clean = dict(scene)
                 clean["scene_id"] = scene_id
                 clean["choices"] = valid_choices
+                keywords = scene.get("trigger_keywords", [])
                 clean["trigger_keywords"] = [
-                    str(word).casefold() for word in scene.get("trigger_keywords", [])
+                    str(word).casefold() for word in keywords
                     if isinstance(word, str) and word.strip()
-                ]
+                ] if isinstance(keywords, list) else []
                 valid_scenes.append(clean)
                 seen.add(scene_id)
+            if valid_scenes:
+                scene_ids = {item["scene_id"] for item in valid_scenes}
+                for scene in valid_scenes:
+                    scene["choices"] = [
+                        choice for choice in scene["choices"]
+                        if not choice.get("next_scene_id")
+                        or str(choice["next_scene_id"]) in scene_ids
+                    ]
+                valid_scenes = [scene for scene in valid_scenes if scene["choices"]]
             if valid_scenes:
                 clean_story = dict(story)
                 clean_story.update(story_id=story_id, scenes=valid_scenes, source=filename)
