@@ -486,3 +486,19 @@ def test_model_cannot_claim_unoffered_offscreen_event_as_heard():
     )
     assert event is not None
     assert event["heard_offscreen_event_ids"] == []
+
+
+def test_active_story_allows_skaz_to_request_advice_without_committing_a_choice(tmp_path, monkeypatch):
+    _start_olven_record_branch(tmp_path, monkeypatch)
+    context, offered = creative_life.build_creative_life_context(
+        "Мартен и старые записи", day_index=12
+    )
+    assert ("key_that_changed_hands", "marten_confession") in offered
+    assert "попросить собеседника о совете" in context
+    assert "после ответа взвесь совет и реши сам" in context
+    answer, event = creative_life.extract_creative_life_event(
+        "Я не уверен, стоит ли торопить Мартена. Как бы ты поступил?",
+        offered,
+    )
+    assert event is None
+    assert "Как бы ты поступил?" in answer
