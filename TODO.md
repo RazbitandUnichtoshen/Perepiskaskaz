@@ -235,7 +235,8 @@
 
 ### P2 — тестирование и готовность к внешним испытаниям
 - [x] Создан воспроизводимый синтетический replay-набор: 60 золотых кейсов (13 проверок офлайн-ответов + 47 проверок маршрутизации ИИ) и 70 многоходовых цепочек / 350 ходов. Validate #1256 (`48071047244`) — success: 317 passed, 3 subtests.
-- [ ] Расширить replay-набор отдельными проверками долговременной памяти после перезапуска, последствий приключений и ошибок/восстановления ИИ; реальные архивы оценивать только контролируемо и на обезличенных примерах.
+- [x] Добавлены отдельные проверки долговременной памяти после перезапуска и сохранения необработанных сообщений за пределами текущей пачки; malformed model status не ломает обработку. Validate #1264 (`48071998571`) — success: 320 passed, 3 subtests.
+- [ ] Расширить replay-набор проверками последствий приключений и ошибок/восстановления ИИ; реальные архивы оценивать только контролируемо и на обезличенных примерах.
 - [ ] Провести физическую проверку Android: запуск службы, перезапуск, Qwen3/LiteRT-LM, память на телефоне, архивная синхронизация, админ-панель.
 - [ ] Подготовить ограниченный закрытый тест с несколькими добровольцами только после прохождения критериев в docs/TESTING_AND_READINESS.md и ручной проверки владельцем.
 - [ ] Контролировать зависания: не оставлять длительную проверку без контрольной точки; после нескольких шагов сверять статус CI/задачи, при задержке сообщать последний подтверждённый результат и точный блокер, не повторять бесконечно один и тот же запрос.
@@ -303,3 +304,11 @@
 - Добавлен regression-тест: первый выбор фиксируется, повторный противоположный выбор отклоняется, после чтения из базы сохраняются исходный ключ, последствие, проект и timestamp.
 - Существующие daily adventures, NPC encounters/events и shop purchase уже используют уникальные ключи/транзакции для защиты от повторов; этот пакет закрывает найденную гонку именно в переходе life choice.
 - Проверка относится к SQLite-коду и автоматическому CI. Поведение на Android-устройстве и восстановление после физического отключения питания не подтверждались.
+
+
+## Personal continuity durability — 2026-12-08
+- [x] Fresh-interpreter restart test restores private profile, group-safe profile, structured continuity and revision history after `init_db()`.
+- [x] Message analysis marks only the IDs included in the persisted batch; backlog beyond 100 remains pending, and an empty batch marks nothing.
+- [x] Malformed JSON status values are downgraded/ignored safely rather than crashing background analysis or retrieval.
+- [x] Validate #1264 (`48071998571`): **320 passed, 3 subtests passed**; runtime compile passed.
+- [ ] Android physical process restart and local Qwen3 memory persistence remain unverified; do not build APK or restart the live bot without owner approval.
