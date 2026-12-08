@@ -1,0 +1,203 @@
+"""Runtime bridge between creative workshop stories and Skaz's lived biography.
+
+Markdown remains the authors' source. Only validated choices emitted for a scene
+actually offered to the dialogue model are persisted as lived events.
+"""
+import json
+import re
+
+from creative_context import refresh_creative_docs
+from storage import (
+    get_skaz_creative_story_states,
+    get_skaz_creative_story_events,
+    record_skaz_creative_story_event,
+    record_skaz_npc_encounter,
+)
+
+_STORY_BLOCK = re.compile(
+    r"<!--\\s*SKAZ_LIFE_STORY\\s*(\\{.*?\\})\\s*SKAZ_LIFE_STORY\\s*-->",
+    re.DOTALL,
+)
+_EVENT_MARKER = re.compile(r"\\[\\[SKAZ_LIFE_EVENT\\s+(\\{.*?\\})\\s*\\]\\]", re.DOTALL)
+_GENERIC_LIFE_QUESTIONS = (
+    "как дела", "как ты", "чем занимаешься", "что делаешь",
+    "что нового", "как поживаешь", "как прошёл день", "как прошел день",
+)
+
+
+def load_creative_life_stories(docs=None):
+    """Read structured story blocks from all current Markdown files in creative/."""
+    source = refresh_creative_docs() if docs is None else docs
+    stories = []
+    for filename, body in source:
+        for match in _STORY_BLOCK.finditer(str(body)):
+            try:
+                story = json.loads(match.group(1))
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(story, dict) or story.get("schema_version") != 1:
+                continue
+            story_id = str(story.get("story_id") or "").strip()
+            scenes = story.get("scenes")
+            if not story_id or not isinstance(scenes, list):
+                continue
+            valid_scenes = []
+            seen = set()
+            for scene in scenes:
+                if not isinstance(scene, dict):
+                    continue
+                scene_id = str(scene.get("scene_id") or "").strip()
+                choices = scene.get("choices")
+                if not scene_id or scene_id in seen or not isinstance(choices, list):
+                    continue
+                valid_choices = [
+                    choice for choice in choices
+                    if isinstance(choice, dict)
+                    and str(choice.get("choice_id") or "").strip()
+                    and str(choice.get("outcome") or "").strip()
+                ]
+                if not valid_choices:
+                    continue
+                clean = dict(scene)
+                clean["scene_id"] = scene_id
+                clean["choices"] = valid_choices
+                clean["trigger_keywords"] = [
+                    str(word).casefold() for word in scene.get("trigger_keywords", [])
+                    if isinstance(word, str) and word.strip()
+                ]
+                valid_scenes.append(clean)
+                seen.add(scene_id)
+            if valid_scenes:
+                clean_story = dict(story)
+                clean_story.update(story_id=story_id, scenes=valid_scenes, source=filename)
+                stories.append(clean_story)
+    # Duplicate IDs in different files are ambiguous; ignore all copies.
+    counts = {}
+    for story in stories:
+        counts[story["story_id"]] = counts.get(story["story_id"], 0) + 1
+    return [story for story in stories if counts[story["story_id"]] == 1]
+
+
+def _matches(query, scene):
+    folded = str(query or "").casefold()
+    if any(term in folded for term in _GENERIC_LIFE_QUESTIONS):
+        return True
+    return any(keyword and keyword in folded for keyword in scene.get("trigger_keywords", []))
+
+
+def build_creative_life_context(query, day_index=None, docs=None):
+    """Offer one relevant next scene without claiming that it has happened."""
+    stories = load_creative_life_stories(docs)
+    states = {item["story_id"]: item for item in get_skaz_creative_story_states()}
+    candidates = []
+    for story in stories:
+        state = states.get(story["story_id"], {})
+        if state.get("status") == "completed":
+            continue
+        scenes = story["scenes"]
+        wanted = state.get("next_scene_id") if state.get("status") == "active" else None
+        ordered = [scene for scene in scenes if not wanted or scene["scene_id"] == wanted]
+        if wanted and not ordered:
+            continue
+        for scene in ordered:
+            if _matches(query, scene):
+                candidates.append((story, scene, bool(wanted)))
+                break
+    if not candidates:
+        return "", set()
+    # Prefer an already active thread over starting a new one.
+    candidates.sort(key=lambda item: (not item[2], item[0]["story_id"]))
+    story, scene, active = candidates[0]
+    lines = [
+        "ВОЗМОЖНОЕ ПРОДОЛЖЕНИЕ ТВОЕЙ ЛИЧНОЙ ЖИЗНИ (не книжный канон):",
+        f"История: {story.get('title', story['story_id'])} [{story['story_id']}]",
+        f"Источник: {story['source']}; сцена: {scene['scene_id']}.",
+        "Статус: уже начатая ветка." if active else "Статус: авторская возможность, ещё не прожита.",
+        str(scene.get("prompt") or "").strip(),
+        "Возможные направления — не меню и не обязательные варианты:",
+    ]
+    for choice in scene["choices"]:
+        lines.append(f"- {choice.get('label', choice['choice_id'])}")
+    lines.append(
+        "Оставайся самостоятельным: можешь выбрать один из вариантов, отказаться, "
+        "промолчать, уйти или поступить иначе. Не форсируй сцену, если разговору "
+        "она не подходит. Не называй событие состоявшимся, пока действительно не "
+        "разыграл его в этом ответе. Если ты совершил конкретный выбор и описал его "
+        "как произошедший, добавь в самом конце ответа служебную метку "
+        "[[SKAZ_LIFE_EVENT {\"story_id\":\"...\",\"scene_id\":\"...\","
+        "\"choice_id\":\"...\"}]]. Метка не показывается собеседнику. "
+        "Не добавляй метку за одно упоминание истории, гипотетический ответ или "
+        "обсуждение вариантов."
+    )
+    return "\\n".join(lines), {story["story_id"]}
+
+
+def extract_creative_life_event(answer, offered_story_ids=None):
+    """Remove internal markers and return only a validated offered choice."""
+    text = str(answer or "")
+    offered = set(offered_story_ids or ())
+    matches = list(_EVENT_MARKER.finditer(text))
+    if not matches:
+        # Never leak malformed/internal marker fragments to Telegram.
+        cleaned = re.sub(r"\\[\\[SKAZ_LIFE_EVENT.*?$", "", text, flags=re.DOTALL).rstrip()
+        return cleaned, None
+    match = matches[-1]
+    cleaned = (text[:match.start()] + text[match.end():]).rstrip()
+    try:
+        payload = json.loads(match.group(1))
+    except (TypeError, ValueError):
+        return cleaned, None
+    if not isinstance(payload, dict):
+        return cleaned, None
+    story_id = str(payload.get("story_id") or "")
+    scene_id = str(payload.get("scene_id") or "")
+    choice_id = str(payload.get("choice_id") or "")
+    if not story_id or story_id not in offered:
+        return cleaned, None
+    for story in load_creative_life_stories():
+        if story["story_id"] != story_id:
+            continue
+        scene = next((item for item in story["scenes"] if item["scene_id"] == scene_id), None)
+        if not scene:
+            return cleaned, None
+        choice = next((item for item in scene["choices"] if item["choice_id"] == choice_id), None)
+        if not choice:
+            return cleaned, None
+        return cleaned, {
+            "story": story, "scene": scene, "choice": choice,
+            "summary": str(choice["outcome"]),
+        }
+    return cleaned, None
+
+
+def record_creative_life_event(event, day_index, created_at):
+    """Persist a validated branch and mirror participant contact into NPC relationships."""
+    if not isinstance(event, dict):
+        return None
+    story = event["story"]
+    scene = event["scene"]
+    choice = event["choice"]
+    result = record_skaz_creative_story_event(
+        story["story_id"], scene["scene_id"], choice["choice_id"],
+        event["summary"], choice.get("next_scene_id"), int(day_index), created_at,
+    )
+    if not result:
+        return None
+    # The NPC encounter store is itself idempotent per world day.
+    for participant in story.get("participants", []):
+        if not isinstance(participant, dict):
+            continue
+        npc_id = str(participant.get("id") or "")
+        npc_name = str(participant.get("name") or "")
+        if npc_id and npc_name:
+            record_skaz_npc_encounter(
+                int(day_index), npc_id, npc_name,
+                str(story.get("location") or "место из творческой истории"),
+                event["summary"], created_at,
+            )
+    return result
+
+
+def creative_life_history(story_id=None, limit=20):
+    """Expose durable story outcomes for diagnostics and owner-facing tests."""
+    return get_skaz_creative_story_events(story_id=story_id, limit=limit)
