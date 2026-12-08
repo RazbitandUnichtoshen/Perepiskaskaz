@@ -172,3 +172,45 @@ def test_chat_archive_upload_uses_v2_path_and_completes_with_mock_github():
     assert "270083159" not in FakeSession.last_url
     assert FakeSession.put_payload["content"]
     assert FakeSession.put_payload["message"].startswith("chore(conversations)")
+
+
+class SQLiteHealthInspectionTests(unittest.TestCase):
+    def test_missing_database_is_reported_without_creating_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "missing.db"
+            result = diagnostics.inspect_sqlite_database(target)
+            self.assertFalse(result["exists"])
+            self.assertFalse(target.exists())
+            self.assertIsNone(result["quick_check"])
+            self.assertIsNone(result["integrity_check"])
+
+    def test_valid_database_reports_both_read_only_checks_and_sidecars(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "healthy.db"
+            import sqlite3
+            writer = sqlite3.connect(target)
+            writer.execute("PRAGMA journal_mode=WAL")
+            writer.execute("CREATE TABLE sample(value TEXT)")
+            writer.execute("INSERT INTO sample VALUES ('kept')")
+            writer.commit()
+            result = diagnostics.inspect_sqlite_database(target)
+            self.assertTrue(result["exists"])
+            self.assertTrue(result["readable"])
+            self.assertEqual(result["quick_check"], ["ok"])
+            self.assertEqual(result["integrity_check"], ["ok"])
+            self.assertTrue(result["wal_present"])
+            self.assertTrue(result["shm_present"])
+            self.assertEqual(writer.execute("SELECT value FROM sample").fetchone()[0], "kept")
+            writer.close()
+            self.assertTrue(target.exists())
+
+    def test_corrupt_database_is_reported_without_repair_or_deletion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "damaged.db"
+            target.write_bytes(b"not a sqlite database")
+            before = target.read_bytes()
+            result = diagnostics.inspect_sqlite_database(target)
+            self.assertTrue(result["exists"])
+            self.assertFalse(result["readable"])
+            self.assertIsNotNone(result["error_type"])
+            self.assertEqual(target.read_bytes(), before)
