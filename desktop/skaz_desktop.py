@@ -188,6 +188,7 @@ class App(tk.Tk):
             self.chat_status.configure(text=f"Не удалось загрузить историю: {type(e).__name__}: {e}",fg=RED)
 
     def _chat_engine_worker(self):
+        asyncio.set_event_loop(self.chat_loop)
         try:
             cfg=read_config()
             os.environ.update({"TELEGRAM_BOT_TOKEN":cfg.get("telegram_token",""),"OPENROUTER_API_KEY":cfg.get("openrouter_key",""),
