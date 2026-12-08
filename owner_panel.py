@@ -275,46 +275,49 @@ async def _handle_request(request, app, owner_id, build_system_prompt, ask_ai, s
         if int(row["target_chat_id"]) not in recipients:
             _set_action(action_id, "cancelled", error="recipient_unavailable")
             return {"status": "rejected", "message": "Личный чат больше недоступен для инициативных сообщений."}
-        # Claim before network I/O. If the process dies during delivery, never auto-retry:
-        # this avoids duplicate personal messages when Telegram's response is ambiguous.
-        with connect() as db:
-            changed = db.execute(
-                "UPDATE owner_panel_actions SET status='sending',updated_at=? "
-                "WHERE action_id=? AND status='draft_ready'",
-                (_utc_now(), action_id),
-            ).rowcount
-        if changed != 1:
-            return {"status": "rejected", "message": "Это сообщение уже отправляется или отправлено."}
-        try:
-            await app.bot.send_message(
-                chat_id=int(row["target_chat_id"]),
-                text=str(row["draft_text"])[:MAX_DRAFT_CHARS],
-            )
-            sent_at = _utc_now()
-            save_skaz_diary(
-                int(row["target_chat_id"]),
-                str(row["draft_text"])[:MAX_DRAFT_CHARS],
-                sent_at,
-                user_id=int(row["target_chat_id"]),
-            )
-            _set_action(action_id, "sent")
-            try:
-                schedule_archive(int(row["target_chat_id"]), int(row["target_chat_id"]))
-            except Exception:
-                log.exception("Could not schedule private archive after owner-panel send")
-            return {"status": "sent", "action_id": action_id, "message": "Сказ отправил сообщение."}
-        except Exception as error:
-            _set_action(action_id, "failed", error=type(error).__name__)
-            log.warning("Owner-panel delivery failed (%s)", type(error).__name__)
-            return {"status": "failed", "action_id": action_id, "message": "Не удалось отправить сообщение. Автоматического повтора не будет."}
+
+        if row["action_type"] == "event":
+            from world import world_snapshot
+            event_time = datetime.fromisoformat(row["event_at"])
+            world_day = int(world_snapshot(event_time)["day_index"])
+            with connect() as db:
+                db.execute(
+                    "INSERT OR IGNORE INTO owner_panel_events "
+                    "(event_id,action_id,owner_id,target_chat_id,title,description,event_at,event_location,world_day_index,status,created_at,updated_at) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,'planned',?,?)",
+                    ("event-" + action_id, action_id, str(owner_id), int(row["target_chat_id"]),
+                     str(row["intention"])[:160], str(row["draft_text"])[:MAX_DRAFT_CHARS],
+                     row["event_at"], row["event_location"], world_day, _utc_now(), _utc_now()),
+                )
+
+        deliver_at = str(row.get("deliver_at") or "")
+        if deliver_at and datetime.fromisoformat(deliver_at) > datetime.now(timezone.utc):
+            with connect() as db:
+                changed = db.execute(
+                    "UPDATE owner_panel_actions SET status='scheduled',updated_at=? "
+                    "WHERE action_id=? AND status='draft_ready'",
+                    (_utc_now(), action_id),
+                ).rowcount
+            if changed != 1:
+                return {"status": "rejected", "message": "Черновик уже обработан."}
+            return {"status": "scheduled", "action_id": action_id,
+                    "message": "Сообщение поставлено в очередь и отправится в выбранное время."}
+        return await _deliver_action(action_id, app, owner_id, schedule_archive)
 
     if request_type == "cancel":
         action_id = str(request.get("action_id") or "")
         row = _action_row(action_id)
-        if not row or row["owner_id"] != str(owner_id) or row["status"] != "draft_ready":
+        if not row or row["owner_id"] != str(owner_id) or row["status"] not in ("draft_ready", "scheduled"):
             return {"status": "rejected", "message": "Черновик уже обработан или не найден."}
         _set_action(action_id, "cancelled")
-        return {"status": "cancelled", "action_id": action_id, "message": "Черновик отменён."}
+        with connect() as db:
+            db.execute(
+                "UPDATE owner_panel_events SET status='cancelled',updated_at=? "
+                "WHERE action_id=? AND status='planned'",
+                (_utc_now(), action_id),
+            )
+        return {"status": "cancelled", "action_id": action_id,
+                "message": "Черновик или запланированная отправка отменены."}
 
     return {"status": "rejected", "message": "Неизвестный запрос."}
 
@@ -324,15 +327,22 @@ def _publish_state(data_dir, owner_id, last_result=None):
     _ensure_schema()
     with connect() as db:
         rows = db.execute(
-            "SELECT action_id,target_chat_id,action_type,status,draft_text,error,created_at,updated_at "
+            "SELECT action_id,target_chat_id,action_type,status,draft_text,error,event_at,event_location,deliver_at,created_at,updated_at "
             "FROM owner_panel_actions ORDER BY created_at DESC LIMIT 12"
         ).fetchall()
+        event_rows = db.execute(
+            "SELECT event_id,action_id,target_chat_id,title,event_at,event_location,world_day_index,status,delivered_at "
+            "FROM owner_panel_events WHERE status IN ('planned','invitation_sent','due') "
+            "ORDER BY event_at LIMIT 20"
+        ).fetchall()
     actions = [dict(row) for row in rows]
+    events = [dict(row) for row in event_rows]
     _write_json_atomic(state_path, {
         "updated_at": _utc_now(),
         "running": True,
         "recipients": _list_private_recipients(owner_id),
         "actions": actions,
+        "events": events,
         "last_result": last_result or {},
     })
 
@@ -361,9 +371,107 @@ async def owner_panel_loop(app, data_dir, owner_id, build_system_prompt, ask_ai,
                 except Exception as error:
                     log.exception("Owner panel request failed (%s)", type(error).__name__)
                     last_result = {"status": "failed", "message": "Внутренняя ошибка панели."}
+            due_result = await _deliver_due_actions(app, owner_id, schedule_archive)
+            if due_result:
+                last_result = due_result
             _publish_state(data_dir, owner_id, last_result)
         except asyncio.CancelledError:
             raise
         except Exception:
             log.exception("Owner panel polling failed")
         await asyncio.sleep(POLL_SECONDS)
+
+
+async def _deliver_action(action_id, app, owner_id, schedule_archive):
+    row = _action_row(action_id)
+    if not row or row["owner_id"] != str(owner_id) or row["status"] not in ("draft_ready", "scheduled"):
+        return {"status": "rejected", "message": "Отправка уже обработана или недоступна."}
+    recipients = {item["chat_id"] for item in _list_private_recipients(owner_id)}
+    if int(row["target_chat_id"]) not in recipients:
+        _set_action(action_id, "cancelled", error="recipient_unavailable")
+        return {"status": "cancelled", "message": "Собеседник отключил инициативные сообщения; отправка отменена."}
+    with connect() as db:
+        changed = db.execute(
+            "UPDATE owner_panel_actions SET status='sending',updated_at=? "
+            "WHERE action_id=? AND status IN ('draft_ready','scheduled')",
+            (_utc_now(), action_id),
+        ).rowcount
+    if changed != 1:
+        return {"status": "rejected", "message": "Сообщение уже обрабатывается."}
+    try:
+        await app.bot.send_message(
+            chat_id=int(row["target_chat_id"]),
+            text=str(row["draft_text"])[:MAX_DRAFT_CHARS],
+        )
+        sent_at = _utc_now()
+        save_skaz_diary(
+            int(row["target_chat_id"]), str(row["draft_text"])[:MAX_DRAFT_CHARS],
+            sent_at, user_id=int(row["target_chat_id"]),
+        )
+        _set_action(action_id, "sent")
+        with connect() as db:
+            db.execute(
+                "UPDATE owner_panel_events SET status='invitation_sent',delivered_at=?,updated_at=? "
+                "WHERE action_id=? AND status='planned'",
+                (sent_at, sent_at, action_id),
+            )
+        try:
+            schedule_archive(int(row["target_chat_id"]), int(row["target_chat_id"]))
+        except Exception:
+            log.exception("Could not schedule private archive after owner-panel send")
+        return {"status": "sent", "action_id": action_id, "message": "Сказ отправил сообщение."}
+    except Exception as error:
+        _set_action(action_id, "failed", error=type(error).__name__)
+        log.warning("Owner-panel delivery failed (%s)", type(error).__name__)
+        return {"status": "failed", "action_id": action_id,
+                "message": "Не удалось отправить сообщение. Автоматического повтора не будет."}
+
+
+async def _deliver_due_actions(app, owner_id, schedule_archive, now=None):
+    current = now or datetime.now(timezone.utc)
+    with connect() as db:
+        rows = db.execute(
+            "SELECT action_id FROM owner_panel_actions "
+            "WHERE status='scheduled' AND deliver_at!='' AND deliver_at<=? "
+            "ORDER BY deliver_at LIMIT 5",
+            (current.isoformat(),),
+        ).fetchall()
+    result = {}
+    for row in rows:
+        result = await _deliver_action(row["action_id"], app, owner_id, schedule_archive)
+    return result
+
+
+def advance_owner_panel_events(day_index, created_at=None):
+    """Mark calendar events due without claiming that the invited person attended."""
+    stamp = str(created_at or _utc_now())
+    with connect() as db:
+        rows = db.execute(
+            "SELECT event_id,title,event_location,event_at FROM owner_panel_events "
+            "WHERE status IN ('planned','invitation_sent') AND world_day_index<=?",
+            (int(day_index),),
+        ).fetchall()
+        if rows:
+            db.execute(
+                "UPDATE owner_panel_events SET status='due',updated_at=? "
+                "WHERE status IN ('planned','invitation_sent') AND world_day_index<=?",
+                (stamp, int(day_index)),
+            )
+    return [
+        {"kind": "owner_calendar_event", "summary": (
+            f"Наступило время запланированного события «{row['title']}» в месте «{row['event_location']}». "
+            "Это запись календаря; факт встречи с собеседником пока не подтверждён."
+        )}
+        for row in rows
+    ]
+
+
+def get_owner_panel_calendar(limit=20):
+    _ensure_schema()
+    with connect() as db:
+        rows = db.execute(
+            "SELECT event_id,action_id,target_chat_id,title,event_at,event_location,world_day_index,status,delivered_at "
+            "FROM owner_panel_events ORDER BY event_at LIMIT ?",
+            (max(1, min(int(limit), 50)),),
+        ).fetchall()
+    return [dict(row) for row in rows]
