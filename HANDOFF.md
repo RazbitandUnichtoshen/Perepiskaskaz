@@ -27,7 +27,9 @@
 
 ## Текущая техническая точка — 2026-12-08
 - Последний подтверждённый кодовый этап до текущего пакета: `a656159863ed43166f1960ce5326b62ba87c4451` — выделение HTTP-шлюза OpenRouter.
-- Текущий пакет: `ai_orchestrator.py` и `local_model.py` отделяют очередь, приоритеты и Android inference от Telegram-обработчиков; финальный CI ожидается.
+- Последний проверенный HEAD до этой записи: `c41a5b329c5cf9d6f15ba6fc72f40815053325b5`.
+- Выделены `ai_orchestrator.py` (очередь/приоритеты/local fallback) и `local_model.py` (Android LiteRT-LM); `bot.py` сохранил совместимые адаптеры.
+- Validate run `48078770867` — success: **337 passed, 3 subtests passed**; compileall прошёл.
 - Выделен `fallback_responses.py`: резервные ответы после отказа провайдера вынесены из `bot.py`; SQLite-зависимости передаются callback-функциями, поэтому модуль можно тестировать отдельно.
 - Добавлены `tests/test_fallback_responses.py` и `ARCHITECTURE.md`; workflow compileall проверяет новые runtime-модули.
 - Предыдущий Validate #1289 (run `48076224965`) — success: **329 passed, 3 subtests passed**; compileall прошёл. В первых прогонах выявлена несовместимость старых monkeypatch-тестов, исправлена совместимым адаптером.
