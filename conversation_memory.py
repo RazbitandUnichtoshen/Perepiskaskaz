@@ -7,6 +7,7 @@ CATEGORIES = {
     "unresolved_questions": {"open", "answered", "tentative"},
     "preferences": {"confirmed", "tentative", "superseded"},
     "corrections": {"confirmed", "tentative"},
+    "important_context": {"confirmed", "tentative", "superseded"},
 }
 
 
@@ -103,13 +104,13 @@ def relevant_continuity(memory, query, limit=8):
                 continue
             if category == "unresolved_questions" and item.get("status") == "answered":
                 continue
-            if category == "preferences" and item.get("status") == "superseded":
+            if category in {"preferences", "important_context"} and item.get("status") == "superseded":
                 continue
             text = str(item.get("text", "")).strip()
             if not text:
                 continue
             overlap = len(tokens & set(re.findall(r"[a-zа-яё0-9]{3,}", text.casefold())))
-            priority = 2 if category in {"commitments", "open_threads", "unresolved_questions"} else 1
+            priority = 3 if category == "important_context" else (2 if category in {"commitments", "open_threads", "unresolved_questions"} else 1)
             if overlap:
                 ranked.append((overlap * 3 + priority, category, text))
     ranked.sort(key=lambda row: (-row[0], row[1], row[2]))
