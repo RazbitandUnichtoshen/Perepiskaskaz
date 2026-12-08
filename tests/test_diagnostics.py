@@ -106,3 +106,15 @@ class DiagnosticLogTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+def test_conversation_archive_paths_are_versioned_and_do_not_expose_raw_chat_ids():
+    private_path = diagnostics.conversation_archive_path(270083159)
+    group_path = diagnostics.conversation_archive_path(-1001234567890)
+    assert private_path.startswith("conversations/v2/private_")
+    assert group_path.startswith("conversations/v2/group_")
+    assert "270083159" not in private_path
+    assert "1001234567890" not in group_path
+    assert private_path.endswith(".jsonl.gz")
+    assert diagnostics.conversation_archive_path(270083159) == private_path
