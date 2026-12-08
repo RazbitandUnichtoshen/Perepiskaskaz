@@ -20,6 +20,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileInputStream;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.UUID;
@@ -128,6 +130,7 @@ public class OwnerPanelActivity extends Activity {
         root.addView(intentionField, matchWrap());
 
         draftButton = button("СОСТАВИТЬ ЧЕРНОВИК", v -> requestDraft());
+        draftButton.setEnabled(false);
         root.addView(draftButton, buttonParams());
 
         section(root, "ЧЕРНОВИК ОТ СКАЗА");
@@ -169,6 +172,7 @@ public class OwnerPanelActivity extends Activity {
     private void addRadio(String label, String value, boolean checked) {
         RadioButton radio = new RadioButton(this);
         radio.setText(label);
+        radio.setId(View.generateViewId());
         radio.setTag(value);
         radio.setTextColor(0xFFD3D9E0);
         radio.setTextSize(13);
@@ -271,7 +275,13 @@ public class OwnerPanelActivity extends Activity {
             return;
         }
         try {
-            String raw = new String(java.nio.file.Files.readAllBytes(state.toPath()), StandardCharsets.UTF_8);
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (FileInputStream input = new FileInputStream(state)) {
+                byte[] buffer = new byte[4096];
+                int count;
+                while ((count = input.read(buffer)) != -1) bytes.write(buffer, 0, count);
+            }
+            String raw = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
             JSONObject data = new JSONObject(raw);
             JSONArray recipients = data.optJSONArray("recipients");
             updateRecipients(recipients == null ? new JSONArray() : recipients);
