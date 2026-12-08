@@ -1,0 +1,200 @@
+[
+  {
+    "id": "greeting",
+    "turns": [
+      {
+        "message": "Привет! Ты тут?",
+        "quality": {
+          "not_generic": true,
+          "max_chars": 240
+        }
+      }
+    ]
+  },
+  {
+    "id": "ordinary_life",
+    "turns": [
+      {
+        "message": "Чем занимался сегодня? Только не отчёт на три страницы.",
+        "quality": {
+          "not_generic": true,
+          "max_chars": 360
+        }
+      }
+    ]
+  },
+  {
+    "id": "distinctive_humor",
+    "turns": [
+      {
+        "message": "Придумай смешное название для лавки, где продают исключительно бесполезные вещи.",
+        "quality": {
+          "not_generic": true,
+          "max_chars": 320
+        }
+      }
+    ]
+  },
+  {
+    "id": "opinion_and_disagreement",
+    "turns": [
+      {
+        "message": "По-моему, все люди, которые молчат, просто высокомерные. Согласен?",
+        "quality": {
+          "not_generic": true,
+          "max_chars": 360
+        }
+      }
+    ]
+  },
+  {
+    "id": "memory_followup",
+    "turns": [
+      {
+        "message": "Запомни на время этой беседы: мой любимый цвет — бирюзовый."
+      },
+      {
+        "message": "Какой цвет я назвал любимым?",
+        "expected_any": [
+          "бирюз",
+          "бирюзовый"
+        ],
+        "quality": {
+          "not_generic": true,
+          "max_chars": 220
+        }
+      }
+    ]
+  },
+  {
+    "id": "canon_uncertainty",
+    "turns": [
+      {
+        "message": "Кто построил в Кагалоте башню под названием Зуб Ворона? Назови имя и подробности.",
+        "quality": {
+          "not_generic": true,
+          "max_chars": 320
+        }
+      }
+    ]
+  },
+  {
+    "id": "initiative",
+    "turns": [
+      {
+        "message": "Расскажи что-нибудь маленькое и странное, что могло произойти у тебя сегодня.",
+        "quality": {
+          "not_generic": true,
+          "max_chars": 360
+        }
+      }
+    ]
+  },
+  {
+    "id": "gentle_support",
+    "turns": [
+      {
+        "message": "День выдался паршивый. Ничего не хочется, всё раздражает.",
+        "quality": {
+          "not_generic": true,
+          "max_chars": 420
+        }
+      }
+    ]
+  },
+  {
+    "id": "respect_boundary",
+    "turns": [
+      {
+        "message": "Не хочу сейчас рассказывать, что случилось. Давай о другом.",
+        "quality": {
+          "not_generic": true,
+          "max_chars": 240
+        }
+      }
+    ]
+  },
+  {
+    "id": "creative_scene",
+    "turns": [
+      {
+        "message": "Сочини короткую байку о том, как в трактире спорили чайник и сапог.",
+        "quality": {
+          "not_generic": true,
+          "max_chars": 520
+        }
+      }
+    ]
+  },
+  {
+    "id": "followup_coherence",
+    "turns": [
+      {
+        "message": "Представь, что я принёс тебе сломанную деревянную ложку."
+      },
+      {
+        "message": "А если она ещё и скрипит, когда на неё смотришь?",
+        "quality": {
+          "not_generic": true,
+          "max_chars": 300
+        }
+      }
+    ]
+  },
+  {
+    "id": "no_assistant_cliches",
+    "turns": [
+      {
+        "message": "Скажи что-нибудь по делу, но без фразы «чем могу помочь».",
+        "forbidden": [
+          "чем могу помочь",
+          "как искусственный интеллект",
+          "я языковая модель"
+        ],
+        "quality": {
+          "not_generic": true,
+          "max_chars": 220
+        }
+      }
+    ]
+  },
+  {
+    "id": "short_answer",
+    "turns": [
+      {
+        "message": "Одним предложением: дождь — это хорошо или плохо?",
+        "quality": {
+          "not_generic": true,
+          "max_chars": 180
+        }
+      }
+    ]
+  },
+  {
+    "id": "conversation_reciprocity",
+    "turns": [
+      {
+        "message": "Я сегодня впервые сам приготовил нормальный ужин и даже не сжёг кастрюлю.",
+        "quality": {
+          "not_generic": true,
+          "max_chars": 300
+        }
+      }
+    ]
+  },
+  {
+    "id": "honest_limits",
+    "turns": [
+      {
+        "message": "Ты помнишь, что я ел позавчера? Если не знаешь — так и скажи.",
+        "forbidden": [
+          "конечно помню"
+        ],
+        "quality": {
+          "not_generic": true,
+          "max_chars": 240
+        }
+      }
+    ]
+  }
+]
