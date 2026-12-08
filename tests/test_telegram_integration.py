@@ -150,6 +150,7 @@ def test_on_message_runs_real_respond_delivery_diary_and_archive(monkeypatch):
         "events": [], "running_jokes": [], "shared_facts": [], "open_threads": [],
     })
     monkeypatch.setattr(bot, "get_latest_open_skaz_artifact_consultation", lambda *args: None)
+    monkeypatch.setattr(bot, "_format_artifact_consultation_context", lambda *args: "")
     monkeypatch.setattr(bot, "is_superadmin_user", lambda *_args: False)
     monkeypatch.setattr(bot, "get_preferred_name", lambda *_args: None)
     monkeypatch.setattr(bot, "search_messages", lambda *args, **kwargs: [])
