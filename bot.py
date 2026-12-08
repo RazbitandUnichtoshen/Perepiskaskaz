@@ -67,8 +67,37 @@ class AIBackgroundDeferred(RuntimeError):
     """A low-priority memory task was deferred to keep replies responsive."""
 
 
+def _compact_markdown_sections(text, preferred_titles, per_section_chars, fallback_chars):
+    """Keep selected high-value Markdown sections instead of blindly slicing the file."""
+    source = str(text or "")
+    wanted = set(preferred_titles)
+    selected = []
+    current_title = None
+    current_lines = []
+
+    def flush():
+        if current_title in wanted:
+            body = "\n".join(current_lines).strip()
+            if body:
+                selected.append(f"## {current_title}\n{body[:per_section_chars]}")
+
+    for line in source.splitlines():
+        if line.startswith("#"):
+            flush()
+            current_title = line.lstrip("#").strip()
+            current_lines = []
+        elif current_title is not None:
+            current_lines.append(line)
+    flush()
+
+    if selected:
+        return "\n\n".join(selected)
+    # Custom prompts may not use Markdown headings; retain a bounded fallback.
+    return source.strip()[:fallback_chars]
+
+
 def build_local_model_system_prompt(system):
-    """Keep Skaz identity and voice rules when compacting the prompt for on-device Qwen."""
+    """Build a compact Qwen prompt while preserving identity, canon, memory and voice rules."""
     source = str(system or "")
     persona_marker = "ОТДЕЛЬНАЯ ПЕРСОНА И ЛИЧНАЯ ЛЕТОПИСЬ TELEGRAM-СКАЗА:"
     voice_marker = "РУКОВОДСТВО ПО ЖИВОЙ РЕЧИ И ПОСТРОЕНИЮ ФРАЗ:"
@@ -79,11 +108,47 @@ def build_local_model_system_prompt(system):
     if persona_marker in source and voice_marker in source:
         lore_part, remainder = source.split(persona_marker, 1)
         persona_part, voice_part = remainder.split(voice_marker, 1)
-        lore_excerpt = lore_part[:500].strip()
-        persona_excerpt = persona_part[:900].strip()
-        voice_excerpt = voice_part[:1900].strip()
+        lore_excerpt = lore_part[:450].strip()
+        persona_excerpt = _compact_markdown_sections(
+            persona_part,
+            (
+                "Кто такой Сказ",
+                "Амулет и связь с беседой",
+                "Отношение к книжному миру",
+                "Характер и манера общения",
+                "Память и непрерывность",
+                "Постоянная жизнь в Кагалоте — отдельная линия бота",
+                "Непредсказуемая, но последовательная жизнь",
+                "Долгие личные дела и собственные планы",
+                "Самостоятельная повседневность знакомых",
+                "Что ему нравится",
+                "Привычки",
+                "Слабости и противоречия",
+                "Чего он хочет",
+                "Единая память о знакомых в разных беседах",
+            ),
+            per_section_chars=280,
+            fallback_chars=900,
+        )
+        voice_excerpt = _compact_markdown_sections(
+            voice_part,
+            (
+                "Главный принцип",
+                "Ритм и построение фраз",
+                "Чистота русского языка",
+                "Подстройка к собеседнику",
+                "Знание мира — не пересказ книг",
+                "Ощущение собственной жизни",
+                "Советы и решения, меняющие твою жизнь",
+                "Эмоциональная палитра и разговорная естественность",
+                "Когда собеседник просит совета или делится тяжёлым",
+                "Защита от речевых повторов",
+                "Последняя проверка перед отправкой",
+            ),
+            per_section_chars=250,
+            fallback_chars=1900,
+        )
     else:
-        # Keep a useful compact prompt even if a caller supplies a custom system string.
         voice_excerpt = source[-1900:].strip()
 
     local_guardrails = (
@@ -93,12 +158,16 @@ def build_local_model_system_prompt(system):
         "Сначала отвечай на смысл сообщения; не начинай с шаблонных вступлений, не повторяйся "
         "и не заканчивай каждый ответ вопросом. Не превращай обычную беседу в мини-рассказ. "
         "Не выдумывай факты, воспоминания, встречи или книжный канон; отделяй слух от знания. "
+        "Книжный канон — первоисточник; личная жизнь Telegram-Сказа не переписывает события книг. "
+        "Различай, что видел сам, что услышал, что предполагаешь и чего не знаешь. "
         "Не раскрывай приватные сведения другого участника. На прямую просьбу о совете отвечай "
         "конкретно и бережно, без давления и пустого приглашения продолжать рассказ. "
         "Если не знаешь — скажи прямо."
     )
     parts = [local_guardrails, lore_excerpt, persona_excerpt, voice_excerpt]
-    return "\n\n".join(part for part in parts if part)[:4000]
+    return "\n\n".join(part for part in parts if part)
+
+
 
 
 def _local_model_response(system, prompt):
