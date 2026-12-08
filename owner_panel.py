@@ -122,9 +122,10 @@ def _list_private_recipients(owner_id):
                    pc.last_user_at
             FROM private_contacts pc
             LEFT JOIN person_profiles pp ON pp.user_id=pc.chat_id
-            WHERE pc.chat_id > 0 AND pc.enabled=1
+            WHERE pc.chat_id > 0 AND (pc.chat_id = ? OR pc.enabled=1)
             ORDER BY COALESCE(pc.last_user_at, '') DESC, display_name COLLATE NOCASE
             """,
+            (int(owner_id),),
         ).fetchall()
     return [
         {
