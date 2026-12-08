@@ -110,7 +110,7 @@ def relevant_creative(query, docs=None, limit=DEFAULT_LIMIT):
     query_tokens = _tokens(query)
     if not query_tokens:
         return ""
-    source = CREATIVE_DOCS if docs is None else docs
+    source = refresh_creative_docs() if docs is None else docs
     snapshot = tuple((str(name), str(body)) for name, body in source)
     rows, df, total, average = _index(snapshot)
     if not rows:
@@ -169,6 +169,13 @@ def relevant_creative(query, docs=None, limit=DEFAULT_LIMIT):
         "Не переноси содержание черновиков в память и не исправляй ими канон.\n\n"
         + "\n\n---\n\n".join(output)
     )
+
+
+def refresh_creative_docs(directory=None):
+    """Reload workshop files so newly added or edited stories are visible without restart."""
+    global CREATIVE_DOCS
+    CREATIVE_DOCS = load_creative_docs(directory)
+    return CREATIVE_DOCS
 
 
 CREATIVE_DOCS = load_creative_docs()
