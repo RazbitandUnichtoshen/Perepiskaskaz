@@ -149,16 +149,16 @@ def local_model_response(system, prompt, *, available, call_lock, diagnostic, ha
         value = re.sub(r"<think>.*?</think>", "", str(answer or ""), flags=re.IGNORECASE | re.DOTALL).strip()
         elapsed = int((time.monotonic() - started) * 1000)
         if not value:
-            record_diagnostic("local_model_empty_response", elapsed_ms=elapsed)
+            diagnostic("local_model_empty_response", elapsed_ms=elapsed)
             return ""
         if has_unexpected_script(value):
-            record_diagnostic("local_model_output_rejected", reason="unexpected_script", elapsed_ms=elapsed, response_chars=len(value))
+            diagnostic("local_model_output_rejected", reason="unexpected_script", elapsed_ms=elapsed, response_chars=len(value))
             return ""
         try:
             backend = str(runtime.activeBackendName())
         except Exception:
             backend = "unreported"
-        record_diagnostic(
+        diagnostic(
             "local_model_success", backend=backend,
             elapsed_ms=elapsed, response_chars=len(value),
         )
@@ -167,7 +167,7 @@ def local_model_response(system, prompt, *, available, call_lock, diagnostic, ha
         # The Kotlin bridge closes its Engine on generation errors and cannot
         # recover without reinitialization. Disable it until the next app start.
         os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
-        record_diagnostic("local_model_generation_failed", exception_type=type(error).__name__, disabled_until_restart=True)
+        diagnostic("local_model_generation_failed", exception_type=type(error).__name__, disabled_until_restart=True)
         return ""
     finally:
         call_lock.release()
@@ -183,7 +183,6 @@ async def local_model_response_async(system, prompt, *, response_fn, diagnostic)
         # wait_for cancels the coroutine, not the worker/native inference.
         # Disable new calls for this process; the worker's lock remains held until it exits.
         os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
-        record_diagnostic("local_model_timeout", timeout_seconds=18, disabled_until_restart=True)
+        diagnostic("local_model_timeout", timeout_seconds=18, disabled_until_restart=True)
         return ""
-
-;
+ 
