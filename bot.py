@@ -2037,7 +2037,9 @@ async def update_person_profile(user_id):
             user_id, name, private_context, datetime.now(timezone.utc).isoformat(),
             group_profile=group_context, continuity=continuity,
         )
-        mark_person_messages_analysed(user_id)
+        mark_person_messages_analysed(
+            user_id, [row.get("id") for row in rows if row.get("id") is not None]
+        )
         return True
     return False
 
