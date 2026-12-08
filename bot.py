@@ -1534,9 +1534,9 @@ async def respond(update,context):
             )
         else:
             prompt += (
-                "\\n\\nВНУТРЕННИЙ ПЛАН ДИАЛОГА (не показывай собеседнику):\\n"
+                "\n\nВНУТРЕННИЙ ПЛАН ДИАЛОГА (не показывай собеседнику):\n"
                 f"Распознанный ход: {dialogue_decision['intent']}; действие: {dialogue_decision['act']}; "
-                f"тон: {dialogue_decision['mood']}; причина передачи ИИ: {dialogue_decision['reason']}.\\n"
+                f"тон: {dialogue_decision['mood']}; причина передачи ИИ: {dialogue_decision['reason']}.\n"
                 "Сначала ответь на текущую реплику и продолжи предыдущую тему, если она есть. "
                 "Не выдумывай контекст, не задавай вопрос автоматически и не повторяй уже сказанное."
             )
