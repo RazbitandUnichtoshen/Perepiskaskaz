@@ -1235,9 +1235,10 @@ async def respond(update,context):
             life_state=life_state_for_core,
         )
         core_answer = None
-        # The deterministic core handles only narrow, high-confidence turns.
-        # With OpenRouter disabled, leave the turn to local Qwen3 so the
-        # device-only test switch actually tests the local model.
+        # The deterministic core gets first refusal on every high-confidence
+        # offline turn, regardless of provider availability. Only uncertain
+        # turns are routed to OpenRouter/Qwen; their failure falls back again
+        # through the deterministic core before ordinary canned dialogue.
         if (not artifact_consultation or artifact_consultation.get("status") != "advice_received") and dialogue_decision["can_handle_offline"]:
             core_answer = core_respond(
                 content, context=context_text, has_image=bool(image_bytes),
