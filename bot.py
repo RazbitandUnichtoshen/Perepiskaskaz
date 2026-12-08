@@ -1238,11 +1238,7 @@ async def respond(update,context):
         # The deterministic core handles only narrow, high-confidence turns.
         # With OpenRouter disabled, leave the turn to local Qwen3 so the
         # device-only test switch actually tests the local model.
-        if (not artifact_consultation or artifact_consultation.get("status") != "advice_received") and dialogue_decision["can_handle_offline"] and (
-            OPENROUTER_ENABLED
-            or dialogue_decision["intent"] == "crisis_support"
-            or dialogue_decision["reason"] in {"depression_support_safety_check", "ongoing_distress_safety_check"}
-        ):
+        if (not artifact_consultation or artifact_consultation.get("status") != "advice_received") and dialogue_decision["can_handle_offline"]:
             core_answer = core_respond(
                 content, context=context_text, has_image=bool(image_bytes),
                 life_state=life_state_for_core,
@@ -1255,8 +1251,17 @@ async def respond(update,context):
                 act=dialogue_decision["act"],
                 confidence=dialogue_decision["confidence"],
                 strategy=dialogue_decision["strategy"],
+                engine="offline_core",
             )
         else:
+            if dialogue_decision["intent"] == "emotional_support":
+                prompt += (
+                    "\n\nГОЛОС СКАЗА В ТЯЖЁЛОМ РАЗГОВОРЕ: оставайся собой — живым, немного странным котом из Кагалота, "
+                    "а не безликим консультантом. Отвечай коротко и по-человечески, обычно 1–3 предложения. "
+                    "Не вываливай длинный список советов, не повторяй вопрос пользователя и не прикрывайся лекцией. "
+                    "Сначала отзовись на конкретные слова человека; один ясный вопрос задавай только если он действительно нужен. "
+                    "Если есть непосредственная опасность, сохрани характер, но дай короткие и однозначные практические действия.\n"
+                )
             prompt += (
                 "\n\nВНУТРЕННИЙ ПЛАН ДИАЛОГА (не показывай собеседнику):\n"
                 f"Распознанный ход: {dialogue_decision['intent']}; действие: {dialogue_decision['act']}; "
@@ -1268,6 +1273,12 @@ async def respond(update,context):
                 prompt += "\n\nСОВЕТ О НАХОДКЕ: собеседник ответил на твой вопрос. Взвесь его по существу. В начале ответа ясно скажи одну из формулировок: «я принимаю совет», «я изменю совет» или «я не последую ему»; затем объясни почему. Назови один конкретный следующий шаг. Не обещай мгновенный результат и не утверждай, что уже сделал то, чего ещё не было.\n"
             if due_artifact_consultations:
                 prompt += "\n\nПОРА ВЕРНУТЬСЯ К НЕКОТОРЫМ СТАРЫМ НАХОДКАМ: если нынешняя беседа естественно касается одной из них, расскажи о записанном результате действия из состояния мира. Не заставляй тему без повода. Не добавляй незафиксированных открытий и не выдавай догадку за факт.\n"
+            record_diagnostic(
+                "dialogue_ai_route",
+                intent=dialogue_decision["intent"],
+                strategy=dialogue_decision["strategy"],
+                provider="openrouter_then_local_qwen" if OPENROUTER_ENABLED else "local_qwen",
+            )
             answer=await ask_ai(system_prompt,prompt,images=image_bytes or None)
             artifact_decision_made = bool(artifact_consultation and artifact_consultation.get("status") == "advice_received")
         if not preferred_name and re.search(r"(?iu)как (?:тебя зовут|мне к тебе обращаться|мне тебя называть)", answer):
