@@ -375,6 +375,13 @@ def _publish_state(data_dir, owner_id, last_result=None):
     })
 
 
+def _ensure_owner_contact(owner_id):
+    """Ensure the verified owner has a visible private-chat entry without changing opt-out."""
+    if owner_id and int(owner_id) > 0:
+        register_private_contact(int(owner_id), _utc_now())
+    return _list_private_recipients(owner_id) if owner_id else []
+
+
 async def owner_panel_loop(app, data_dir, owner_id, build_system_prompt, ask_ai, schedule_archive):
     """Poll app-private requests; all Telegram operations stay on the bot event loop."""
     _, inbox, _ = _panel_paths(data_dir)
@@ -382,7 +389,7 @@ async def owner_panel_loop(app, data_dir, owner_id, build_system_prompt, ask_ai,
     if owner_id and int(owner_id) > 0:
         # Owner has already opened the bot; keep the owner visible in the panel
         # even if this database predates private_contacts registration.
-        register_private_contact(int(owner_id), _utc_now())
+        _ensure_owner_contact(owner_id)
     started = time.monotonic()
     last_heartbeat = 0.0
     log.info("Owner panel IPC started")
