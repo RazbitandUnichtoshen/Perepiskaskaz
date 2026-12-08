@@ -110,10 +110,68 @@ DISCOVERIES = (
     }
 )
 
+# Objects from the user's world may appear in Skaz's world, but their arrival
+# is never treated as proof of a portal. These are persistent discoveries in
+# the bot-only storyline, separate from the five-book canon.
+INTERWORLD_ARTIFACTS = (
+    {
+        "day": 3, "id": "black_glass_slab", "name": "Чёрная стеклянная дощечка",
+        "object": "современный смартфон с погасшим экраном",
+        "found_at": "Сухой Поворот",
+        "appearance": "плоская чёрная дощечка со стеклянным лицом, гладкими боками и крошечным круглым отверстием; на ней нет ни рукояти, ни застёжки",
+        "condition": "не включается; корпус цел, но на углу есть скол, а внутри ничего не гремит",
+        "clue": "на стекле на мгновение проступил слабый прямоугольный отблеск, хотя вокруг не было ни окна, ни пламени; повторить это пока не удалось",
+        "question": "Сказ не знает, стоит ли вскрывать находку, искать мастера по стеклу или сперва попробовать понять, как она устроена снаружи",
+        "status": "исследуется; назначение не установлено",
+    },
+    {
+        "day": 11, "id": "single_earpiece", "name": "Пуговица с чужим шёпотом",
+        "object": "один беспроводной наушник",
+        "found_at": "Почтовый дом Трёх Узлов",
+        "appearance": "маленькая белая капля из твёрдого гладкого материала; внутри решётка, снаружи почти нет следов крепления",
+        "condition": "иногда издаёт короткий треск и обрывок неразборчивого голоса, даже когда рядом никто не говорит",
+        "clue": "голос звучит не как речь из соседней комнаты: он обрывается на одинаковом месте, будто повторяется один и тот же кусок",
+        "question": "Сказ хочет выяснить, не связан ли наушник с чёрной дощечкой, но пока не решается хранить их рядом",
+        "status": "исследуется; связь с первой находкой не доказана",
+    },
+    {
+        "day": 24, "id": "plastic_card", "name": "Карта без герба",
+        "object": "обычная пластиковая банковская карта без видимого имени",
+        "found_at": "старая почтовая дорога",
+        "appearance": "тонкая прямоугольная пластинка; на ней ровные цифры, знак из четырёх дуг и золотистый прямоугольник",
+        "condition": "не гнётся без усилия, не ржавеет и не похожа ни на одну известную Сказу монету или печать",
+        "clue": "на обратной стороне есть короткая последовательность цифр; Сказ не понимает, является ли она номером, датой или просто меткой",
+        "question": "Сказ спорит сам с собой: отнести ли её переплётчику, который умеет читать чужие знаки, или оставить рядом с остальными находками",
+        "status": "назначение не установлено; личные данные не пытаться расшифровывать",
+    },
+    {
+        "day": 43, "id": "instant_photo", "name": "Окно на бумаге",
+        "object": "небольшая моментальная фотография",
+        "found_at": "развалины Счётной башни",
+        "appearance": "плотная белая карточка с цветным изображением незнакомой улицы, прямыми высокими домами и странными светящимися вывесками",
+        "condition": "изображение выцвело по краям, но центральная часть различима; на обороте нет подписи",
+        "clue": "на фотографии видна тень человека, которого невозможно опознать; Сказ не знает, снято ли это место в нашем мире или в каком-то третьем",
+        "question": "Сказ хочет сравнить архитектуру с рисунками в дорожных книгах, прежде чем делать выводы",
+        "status": "место на изображении неизвестно",
+    },
+    {
+        "day": 72, "id": "metal_lighter", "name": "Карманный огонёк",
+        "object": "металлическая газовая зажигалка",
+        "found_at": "у Соляных ворот",
+        "appearance": "тяжёлый металлический предмет с колёсиком, крышкой и маленьким рычажком",
+        "condition": "искрит, но огонь не появляется; внутри слышен слабый перекат, будто что-то осталось под оболочкой",
+        "clue": "местный кузнец узнаёт принцип искры, но не понимает, зачем предмету такая плотная оболочка и странный клапан",
+        "question": "Сказу предстоит решить, доверить ли вещь кузнецу или не позволять никому разбирать её без наблюдений",
+        "status": "частично понятен принцип; устройство не установлено",
+    },
+)
+
 def _load():
     state = get_skaz_world_state(STATE_KEY) or {}
     state.setdefault("entries", [])
     state.setdefault("last_discovery_day", -1)
+    state.setdefault("artifacts", [])
+    state.setdefault("found_artifact_ids", [])
     return state
 
 def ensure_interworld_notebook(created_at="world-start"):
@@ -155,6 +213,37 @@ def advance_interworld_research(day_index, snapshot=None, adventure=None, create
     save_skaz_world_state(state, created_at, STATE_KEY)
     return entry
 
+def advance_interworld_artifact(day_index, snapshot=None, adventure=None, created_at=""):
+    """Find one scheduled otherworld object once; preserve its mystery and history."""
+    day = int(day_index)
+    state = ensure_interworld_notebook(created_at or "world-start")
+    found = set(state.get("found_artifact_ids", []))
+    candidate = next(
+        (item for item in INTERWORLD_ARTIFACTS
+         if day >= int(item["day"]) and item["id"] not in found),
+        None,
+    )
+    if candidate is None:
+        return None
+    record = {
+        **candidate,
+        "day_index": day,
+        "actual_found_at": (snapshot or {}).get("location") or candidate["found_at"],
+        "world_region": (snapshot or {}).get("region") or "не установлено",
+        "found_during": ((adventure or {}).get("summary") or "")[:220],
+        "created_at": str(created_at),
+        "advice_status": "awaiting_conversation",
+    }
+    state.setdefault("artifacts", []).append(record)
+    state.setdefault("found_artifact_ids", []).append(candidate["id"])
+    state["last_artifact_day"] = day
+    state["last_updated_at"] = str(created_at)
+    save_skaz_world_state(state, created_at, STATE_KEY)
+    return record
+
+def get_interworld_artifacts():
+    return _load().get("artifacts", [])
+
 def get_interworld_notebook():
     return _load().get("entries", [])
 
@@ -171,6 +260,21 @@ def format_interworld_context(limit=8):
             f"- Запись {entry['index']}: «{entry['title']}». Источник: {entry['source']} "
             f"({entry['source_type']}); надёжность: {entry['reliability']}. "
             f"Суть: {entry['finding']} Статус: {entry['status']} Следующий вопрос: {entry['next']}"
+        )
+    artifacts = get_interworld_artifacts()
+    if artifacts:
+        lines.append("ПРЕДМЕТЫ, ПРИШЕДШИЕ ИЗ НЕИЗВЕСТНОГО МИРА (их происхождение не доказано):")
+        for item in artifacts[-5:]:
+            lines.append(
+                f"- {item['name']} ({item['object']}), найдено: {item['actual_found_at']}. "
+                f"Вид: {item['appearance']}. Состояние: {item['condition']}. "
+                f"Зацепка: {item['clue']} Статус: {item['status']} "
+                f"Вопрос Сказа: {item['question']}"
+            )
+        lines.append(
+            "Сказ может сам заговорить об одной находке и попросить собеседника помочь решить, "
+            "что делать дальше. Не перечисляй весь каталог без повода. Не утверждай, что вещи точно "
+            "пришли из мира собеседника: это рабочая догадка. Не выдумывай новые свойства предметов."
         )
     lines.append(
         "Различай прочитанное, услышанное, проверенное и предположения. Не объявляй гипотезу фактом, "
