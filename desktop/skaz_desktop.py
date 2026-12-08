@@ -105,7 +105,7 @@ class App(tk.Tk):
         self.cfg=read_config(); self.process=None; self.selected_action=""; self.recipients=[]; self.state={}
         self.chat_loop=None; self.chat_thread=None; self.chat_bot=None; self.chat_ready=threading.Event()
         self.chat_engine_error=None; self.chat_message_counter=-1; self.chat_pending=False; self.chat_window=None
-        self.ui(); self.refresh_all(); self.after(1500,self.tick); self.protocol("WM_DELETE_WINDOW",self.on_close)
+        self.ui(); self.install_copy_support(); self.refresh_all(); self.after(1500,self.tick); self.protocol("WM_DELETE_WINDOW",self.on_close)
     def label(self,p,t,color=FG,size=10,bold=False):
         return tk.Label(p,text=t,bg=p.cget("bg"),fg=color,font=("Segoe UI"+(" Semibold" if bold else ""),size),anchor="w")
     def button(self,p,t,fn,primary=False):
@@ -153,10 +153,15 @@ class App(tk.Tk):
         self.label(p,"Сообщения проходят через то же ядро, характер, память, книги и маршрутизацию ИИ, что и Telegram. Переписка сохраняется в общей базе этого ПК.",MUTED).pack(anchor="w")
         self.chat_status=self.label(p,"Готов к беседе. Telegram runtime можно не запускать.",GREEN); self.chat_status.pack(anchor="w",pady=(7,8))
         self.chat_history=tk.Text(p,bg=PANEL,fg=FG,relief="flat",padx=14,pady=12,wrap="word",state="disabled")
+        self.chat_history.tag_configure("chat_user",foreground=GOLD,font=("Segoe UI Semibold",10))
+        self.chat_history.tag_configure("chat_skaz",foreground=GREEN,font=("Segoe UI Semibold",10))
+        self.chat_history.tag_configure("chat_body",foreground=FG,font=("Segoe UI",10))
         self.chat_history.pack(fill="both",expand=True)
         row=tk.Frame(p,bg=BG); row.pack(fill="x",pady=(10,0))
         self.chat_input=tk.Text(row,height=3,bg=PANEL2,fg=FG,insertbackground=FG,relief="flat",padx=10,pady=8,wrap="word")
         self.chat_input.pack(side="left",fill="both",expand=True)
+        # Enter sends; Shift+Enter keeps Tk's normal newline insertion.
+        self.chat_input.bind("<Return>",lambda _e:(self.send_chat_message(),"break"))
         self.chat_input.bind("<Control-Return>",lambda _e:(self.send_chat_message(),"break"))
         self.button(row,"ОТПРАВИТЬ",self.send_chat_message,True).pack(side="left",padx=(10,0),fill="y")
         self.load_chat_history()
@@ -165,11 +170,69 @@ class App(tk.Tk):
         if self.chat_window is not None and self.chat_window.winfo_exists(): self.chat_window.destroy()
         self.chat_window=None
 
+    def install_copy_support(self):
+        """Add Ctrl+C, Ctrl+A and a right-click copy menu to selectable UI text."""
+        self.copy_menu=tk.Menu(self,tearoff=0)
+        self.copy_menu.add_command(label="Копировать",command=self._copy_selection)
+        self.copy_menu.add_command(label="Выделить всё",command=self._select_all)
+        self.bind_all("<Control-c>",lambda _e:(self._copy_selection(),"break"))
+        self.bind_all("<Control-C>",lambda _e:(self._copy_selection(),"break"))
+        self.bind_all("<Control-a>",lambda _e:(self._select_all(),"break"))
+        self.bind_all("<Control-A>",lambda _e:(self._select_all(),"break"))
+        self.bind_all("<Button-3>",self._show_copy_menu)
+
+    def _copy_selection(self,event=None):
+        widget=event.widget if event is not None else self.focus_get()
+        if widget is None: return
+        value=""
+        try:
+            if isinstance(widget,tk.Text):
+                value=widget.get("sel.first","sel.last")
+            elif isinstance(widget,(tk.Entry,ttk.Entry)):
+                value=widget.selection_get()
+            elif isinstance(widget,ttk.Treeview):
+                value="\\n".join("\\t".join(str(x) for x in widget.item(item,"values")) for item in widget.selection())
+            elif isinstance(widget,tk.Listbox):
+                value="\\n".join(str(widget.get(i)) for i in widget.curselection())
+        except (tk.TclError,AttributeError):
+            return
+        if value:
+            self.clipboard_clear()
+            self.clipboard_append(value)
+
+    def _select_all(self,event=None):
+        widget=event.widget if event is not None else self.focus_get()
+        if widget is None: return
+        try:
+            if isinstance(widget,tk.Text):
+                widget.tag_add("sel","1.0","end-1c")
+            elif isinstance(widget,(tk.Entry,ttk.Entry)):
+                widget.selection_range(0,"end")
+                widget.icursor("end")
+            elif isinstance(widget,tk.Listbox):
+                widget.selection_set(0,"end")
+        except tk.TclError:
+            pass
+
+    def _show_copy_menu(self,event):
+        if isinstance(event.widget,(tk.Text,tk.Entry,ttk.Entry,ttk.Treeview,tk.Listbox)):
+            try:
+                self.copy_menu.tk_popup(event.x_root,event.y_root)
+            finally:
+                self.copy_menu.grab_release()
+
+    def _chat_insert(self,speaker,message):
+        is_user=str(speaker).casefold() in ("вы","you","user")
+        label="Вы:" if is_user else "Сказ:"
+        self.chat_history.insert("end",label+"\\n","chat_user" if is_user else "chat_skaz")
+        self.chat_history.insert("end",str(message or "").strip()+"\\n\\n","chat_body")
+
     def _chat_append(self,speaker,message):
         if self.chat_window is None or not self.chat_window.winfo_exists(): return
         self.chat_history.configure(state="normal")
-        self.chat_history.insert("end",f"{speaker}\\n{message.strip()}\\n\\n")
-        self.chat_history.see("end"); self.chat_history.configure(state="disabled")
+        self._chat_insert(speaker,message)
+        self.chat_history.see("end")
+        self.chat_history.configure(state="disabled")
 
     def load_chat_history(self):
         if not DB.exists(): return
@@ -186,7 +249,7 @@ class App(tk.Tk):
                         "SELECT reply,created_at FROM skaz_diary WHERE chat_id=? AND user_id=? ORDER BY id DESC LIMIT 35",(owner,owner)).fetchall())
             self.chat_history.configure(state="normal"); self.chat_history.delete("1.0","end")
             for _,speaker,msg in sorted(rows,key=lambda x:x[0])[-60:]:
-                self.chat_history.insert("end",f"{speaker}\\n{msg}\\n\\n")
+                self._chat_insert(speaker,msg)
             self.chat_history.see("end"); self.chat_history.configure(state="disabled")
         except Exception as e:
             self.chat_status.configure(text=f"Не удалось загрузить историю: {type(e).__name__}: {e}",fg=RED)
