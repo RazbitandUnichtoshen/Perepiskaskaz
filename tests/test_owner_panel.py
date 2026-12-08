@@ -243,3 +243,48 @@ def test_world_calendar_marks_due_without_claiming_attendance(tmp_path, monkeypa
     assert "факт встречи" in entries[0]["summary"]
     assert owner_panel.get_owner_panel_calendar()[0]["status"] == "due"
     assert owner_panel.advance_owner_panel_events(0) == []
+
+
+
+def test_late_event_delivery_expires_calendar_entry_without_sending(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    setup_database(tmp_path, monkeypatch)
+    now = datetime.now(timezone.utc)
+    past = (now - timedelta(minutes=1)).isoformat()
+    with storage.connect() as db:
+        db.execute(
+            "INSERT INTO owner_panel_actions "
+            "(action_id,owner_id,target_chat_id,action_type,intention,draft_text,status,event_at,"
+            "event_location,deliver_at,created_at,updated_at) "
+            "VALUES('late-event','900',101,'event','Встреча','Приходи.','scheduled',?,'Таверна',?,?,?)",
+            (past, past, past, past),
+        )
+        db.execute(
+            "INSERT INTO owner_panel_events "
+            "(event_id,action_id,owner_id,target_chat_id,title,description,event_at,event_location,"
+            "world_day_index,status,created_at,updated_at) "
+            "VALUES('event-late','late-event','900',101,'Встреча','Приходи.',?,'Таверна',0,'due',?,?)",
+            (past, past, past),
+        )
+
+    class FakeBot:
+        def __init__(self):
+            self.sent = []
+
+        async def send_message(self, **kwargs):
+            self.sent.append(kwargs)
+
+    class FakeApp:
+        def __init__(self):
+            self.bot = FakeBot()
+
+    app = FakeApp()
+    result = asyncio.run(owner_panel._deliver_action(
+        "late-event", app, "900", lambda *_: None
+    ))
+
+    assert result["status"] == "cancelled"
+    assert app.bot.sent == []
+    assert owner_panel._action_row("late-event")["status"] == "cancelled"
+    assert owner_panel.get_owner_panel_calendar()[0]["status"] == "expired"
