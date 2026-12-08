@@ -32,7 +32,7 @@ class TestChatArchivePolicy:
     def test_scheduler_debounces_and_runs_one_worker_per_chat(self):
         async def scenario():
             with patch.object(bot, "ARCHIVE_SYNC_DEBOUNCE_SECONDS", 0.01), \
-                 patch.object(bot, "ARCHIVE_SYNC_MIN_INTERVAL_SECONDS", 300), \
+                 patch.object(bot, "ARCHIVE_SYNC_MIN_INTERVAL_SECONDS", 0.01), \
                  patch.object(bot, "sync_chat_archive", new_callable=AsyncMock, return_value=True) as sync:
                 assert bot.schedule_chat_archive_sync(12345, 12345) is True
                 first = bot.archive_sync_tasks[12345]
