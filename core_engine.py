@@ -182,3 +182,96 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
         return ("Я бы не принимал решение на одном раздражении или страхе. Выпиши, чего ты хочешь добиться, что реально зависит от тебя и какой самый безопасный первый шаг. "
                 "Если цена ошибки велика, сначала собери недостающие факты.")
     return None
+
+
+def analyze_message(message: str, *, context: str = "", has_image: bool = False, life_state: Optional[dict] = None) -> dict:
+    """Describe the conversational move before choosing a response engine.
+
+    This is deliberately conservative: only narrow, high-confidence turns are
+    marked safe for the deterministic core. Questions needing facts, memory,
+    interpretation or a visual model remain with the AI director.
+    """
+    raw = str(message or "").strip()
+    text = _clean(raw)
+    lower = text.casefold()
+    result = {
+        "intent": "unknown",
+        "act": "continue",
+        "confidence": 0.0,
+        "mood": "neutral",
+        "strategy": "ask_ai",
+        "can_handle_offline": False,
+        "reason": "requires_context_or_interpretation",
+    }
+    if has_image:
+        result.update(intent="image", act="analyze", confidence=1.0,
+                      strategy="multimodal_ai", reason="image_requires_visual_model")
+        return result
+    if not text:
+        result.update(intent="empty", act="wait", confidence=1.0,
+                      strategy="no_reply", reason="empty_message")
+        return result
+
+    exact_patterns = (
+        (r"(?:привет|здравствуй|доброе утро|добрый день|добрый вечер|хай|ку)[!. ]*", "greeting", "greet", "friendly", "offline"),
+        (r"(?:спасибо|благодарю|спс|спасибо большое)[!. ]*", "gratitude", "acknowledge", "warm", "offline"),
+        (r"(?:пока|до свидания|до встречи|увидимся|спокойной ночи|доброй ночи)[!. ]*", "farewell", "farewell", "warm", "offline"),
+        (r"(?:да|ага|угу|верно|точно|согласен|согласна|именно|вот именно)[!. ]*", "agreement", "acknowledge", "positive", "offline"),
+        (r"(?:нет|неа|не совсем|не согласен|не согласна|вряд ли)[!. ]*", "disagreement", "acknowledge", "reserved", "offline"),
+        (r"(?:интересно|ясно|понятно|хорошо|ладно|неплохо)[!. ]*", "acknowledgment", "acknowledge", "neutral", "offline"),
+    )
+    for pattern, intent, act, mood, strategy in exact_patterns:
+        if re.fullmatch(pattern, lower):
+            result.update(intent=intent, act=act, confidence=0.98, mood=mood,
+                          strategy=strategy, can_handle_offline=True,
+                          reason="narrow_exact_social_turn")
+            return result
+
+    if re.search(r"(?<!\\w)(?:почему|что за) долго (?:отвечаешь|молчишь)|задержк[аи] (?:связи|ответа)", lower):
+        result.update(intent="delay_question", act="explain", confidence=0.96,
+                      mood="neutral", strategy="offline", can_handle_offline=True,
+                      reason="known_in_character_explanation")
+        return result
+    if re.search(r"\\b(?:кто ты|ты кто|расскажи о себе|что ты такое)\\b", lower):
+        result.update(intent="identity", act="introduce", confidence=0.97,
+                      mood="playful", strategy="offline", can_handle_offline=True,
+                      reason="stable_self_description")
+        return result
+    if re.search(r"\\b(?:чем занимаешься|что делаешь|что поделываешь|как проводишь время)\\b", lower) and life_state:
+        result.update(intent="activity", act="share", confidence=0.94,
+                      mood="curious", strategy="offline", can_handle_offline=True,
+                      reason="grounded_current_world_state")
+        return result
+    if re.search(r"\\b(?:как дела|как ты|как поживаешь|как сам)\\b", lower) and life_state:
+        result.update(intent="wellbeing", act="share", confidence=0.91,
+                      mood="friendly", strategy="offline", can_handle_offline=True,
+                      reason="grounded_current_world_state")
+        return result
+    if re.search(r"\\b(?:мне (?:страшно|тревожно|одиноко)|я (?:устал|устала|измотан|измотана|переживаю|боюсь)|тяжело на душе)\\b", lower):
+        result.update(intent="emotional_support", act="support", confidence=0.88,
+                      mood="concerned", strategy="offline", can_handle_offline=True,
+                      reason="clear_support_signal")
+        return result
+    if re.search(r"(?:что мне делать|что делать|как мне поступить|как поступить|дай совет|посоветуй|что посоветуешь|как справиться|как решить)", lower):
+        result.update(intent="advice", act="advise", confidence=0.84,
+                      mood="thoughtful", strategy="offline", can_handle_offline=True,
+                      reason="explicit_advice_request")
+        return result
+    if re.search(r"^(?:а почему|почему так|и что дальше|а дальше|а как же|то есть|но ведь)\\b", lower):
+        result.update(intent="follow_up", act="continue_topic", confidence=0.76,
+                      strategy="contextual_ai", reason="depends_on_previous_turn")
+        return result
+    if re.search(r"^(?:нет,|не так|я имел в виду|я имела в виду|поправка|ошибка:) ", lower):
+        result.update(intent="correction", act="repair", confidence=0.82,
+                      strategy="contextual_ai", reason="requires_contextual_repair")
+        return result
+    if re.search(r"[?？]$", text) or re.search(r"\\b(?:почему|зачем|как|что|где|когда|кто|можешь|поможешь)\\b", lower):
+        result.update(intent="question", act="answer", confidence=0.78,
+                      strategy="knowledge_or_memory_ai", reason="requires_answer_or_retrieval")
+        return result
+    if re.search(r"\\b(?:ахаха|хаха|лол|))))|😂|🤣", lower):
+        result.update(intent="humor", act="banter", confidence=0.68,
+                      mood="playful", strategy="contextual_ai", reason="humor_needs_context")
+        return result
+    result.update(confidence=0.35, reason="no_high_confidence_rule")
+    return result
