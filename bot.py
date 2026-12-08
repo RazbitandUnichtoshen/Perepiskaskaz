@@ -1,4 +1,5 @@
-import os, asyncio, logging, re, json, random, time
+import os, asyncio, logging, re, json, random, time, math
+from functools import lru_cache
 from pathlib import Path
 from datetime import datetime, timezone
 from datetime import timedelta
@@ -206,19 +207,11 @@ def _lore_tokens(text):
     return result
 
 
-def relevant_lore(query, limit=16000):
-    """Rank lore passages with lightweight BM25-style scoring.
-
-    Uses only the standard library so the bot remains easy to run on Android.
-    Headings, rare terms and exact multiword phrases matter more than common
-    words; canonical reference files receive a small, not absolute, priority.
-    """
-    query_tokens = _lore_tokens(query)
-    if not query_tokens:
-        return "В локальной базе нет точного ответа на этот вопрос. Не выдумывай канон."
-
+@lru_cache(maxsize=1)
+def _build_lore_index(lore_docs):
+    """Build the immutable lexical index once per loaded canon snapshot."""
     chunks = []
-    for name, content in LORE_DOCS:
+    for name, content in lore_docs:
         sections = re.split(r"(?=^#{1,3} )", content, flags=re.M)
         for section in sections:
             section = section.strip()
@@ -243,9 +236,6 @@ def relevant_lore(query, limit=16000):
             if current:
                 chunks.append((name, heading, current))
 
-    if not chunks:
-        return "В локальной базе нет точного ответа на этот вопрос. Не выдумывай канон."
-
     tokenized = []
     document_frequency = {}
     for name, heading, body in chunks:
@@ -253,61 +243,70 @@ def relevant_lore(query, limit=16000):
         counts = {}
         for token in tokens:
             counts[token] = counts.get(token, 0) + 1
-        tokenized.append((name, heading, body, counts, len(tokens)))
+        searchable = (heading + " " + body).lower()
+        tokenized.append((
+            name, heading, body, counts, len(tokens), searchable,
+            frozenset(_lore_tokens(searchable)),
+            frozenset(_lore_tokens(heading)),
+            name.lower().replace("\\", "/"),
+        ))
         for token in counts:
             document_frequency[token] = document_frequency.get(token, 0) + 1
 
     total_docs = len(tokenized)
     avg_length = sum(row[4] for row in tokenized) / max(1, total_docs)
+    return tuple(tokenized), document_frequency, total_docs, avg_length
+
+
+def relevant_lore(query, limit=16000):
+    """Rank canon passages with a cached, standard-library BM25-style index."""
+    query_tokens = _lore_tokens(query)
+    if not query_tokens:
+        return "В локальной базе нет точного ответа на этот вопрос. Не выдумывай канон."
+
+    # The tuple key changes only when the loaded lore snapshot changes.
+    lore_snapshot = tuple((str(name), str(content)) for name, content in LORE_DOCS)
+    tokenized, document_frequency, total_docs, avg_length = _build_lore_index(lore_snapshot)
+    if not tokenized:
+        return "В локальной базе нет точного ответа на этот вопрос. Не выдумывай канон."
+
     query_counts = {}
     for token in query_tokens:
         query_counts[token] = query_counts.get(token, 0) + 1
     query_phrase = re.sub(r"\s+", " ", query.lower()).strip()
-    # Rare named entities must not be drowned out by generic topical matches.
     exact_query_terms = {
         token for token in query_tokens
         if len(token) >= 5 and token not in {"котор", "стран", "книг", "знат", "расск"}
     }
     ranked = []
 
-    for name, heading, body, counts, doc_length in tokenized:
+    for (name, heading, body, counts, doc_length, searchable,
+         searchable_tokens, heading_tokens, lower_name) in tokenized:
         score = 0.0
         for token, qtf in query_counts.items():
             tf = counts.get(token, 0)
             if not tf:
                 continue
             df = document_frequency.get(token, 0)
-            idf = __import__("math").log(1 + (total_docs - df + 0.5) / (df + 0.5))
+            idf = math.log(1 + (total_docs - df + 0.5) / (df + 0.5))
             norm_tf = (tf * 2.2) / (
                 tf + 1.2 * (0.25 + 0.75 * doc_length / max(1, avg_length))
             )
             score += idf * norm_tf * min(qtf, 2)
 
-        searchable = (heading + " " + body).lower()
         if len(query_phrase) >= 7 and query_phrase in searchable:
             score += 5.0
-        # Exact rare-name matches outrank generic topical overlap.
-        searchable_tokens = set(_lore_tokens(searchable))
-        exact_matches = exact_query_terms & searchable_tokens
-        score += 9.0 * len(exact_matches)
-        # A heading match is a strong clue that the passage is about the entity.
-        heading_tokens = set(_lore_tokens(heading))
+        score += 9.0 * len(exact_query_terms & searchable_tokens)
         score += 1.8 * len(set(query_tokens) & heading_tokens)
-        lower_name = name.lower()
         if "canon" in lower_name:
             score += 2.0
         elif "relationships_and_timeline" in lower_name:
             score += 1.6
         elif "books_index" in lower_name:
             score += 1.0
-        # Character dossiers are compact entity summaries; retain them beside
-        # primary book passages instead of letting long chapters crowd them out.
-        if "/characters/" in "/" + lower_name.replace("\\", "/"):
-            # Character dossiers anchor named-entity queries above incidental mentions.
+        if "/characters/" in "/" + lower_name:
             score += 12.0
-        # Exact character mentions inside full book files deserve enough room
-        # to provide chronology and context across several books.
-        if "/books/" in "/" + lower_name.replace("\\", "/"):
+        if "/books/" in "/" + lower_name:
             score += 0.35
         if score > 0:
             ranked.append((score, name, heading, body))
@@ -332,6 +331,7 @@ def relevant_lore(query, limit=16000):
     return "\n\n---\n\n".join(output) if output else (
         "В локальной базе нет точного ответа на этот вопрос. Не выдумывай канон."
     )
+
 
 def build_openrouter_content(prompt, images=None):
     """Build OpenRouter text or multimodal message content."""
