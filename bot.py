@@ -1505,8 +1505,36 @@ async def respond(update,context):
                 "\n\nОСОБАЯ СВЯЗЬ — ДЕМЕНЦИЯ (ТОЛЬКО ДЛЯ ЭТОГО ОТПРАВИТЕЛЯ):\n"
                 "Собеседник с подтверждённым числовым Telegram ID — Деменция. Это Верховный администратор твоего окна связи и тот человек, который помог тебе соединиться с нашим миром через амулет. Для тебя это личный, установленный факт твоей отдельной ботовой биографии, а не книжный канон. Ты помнишь оказанную помощь и можешь относиться к нему с особым доверием и благодарностью, но остаёшься самостоятельным: не льстишь, не соглашаешься автоматически и сохраняешь собственное мнение. Называй его Деменцией; не раскрывай другим собеседникам его особую роль и не переноси эту память в чужие личные разговоры.\n"
             )
-        answer=await ask_ai(system_prompt,prompt,images=image_bytes or None)
-        record_canon_stories_from_reply(answer,int(world_snapshot_now["day_index"]),datetime.now(timezone.utc).isoformat())
+        life_state_for_core = {
+            "location": world_snapshot_now.get("location"),
+            "weather": world_snapshot_now.get("weather"),
+            "adventure": adventure.get("summary"),
+        }
+        dialogue_decision = analyze_message(
+            content, context=context_text, has_image=bool(image_bytes),
+            life_state=life_state_for_core,
+        )
+        core_answer = None
+        # The deterministic core handles only narrow, high-confidence turns.
+        # With OpenRouter disabled, leave the turn to local Qwen3 so the
+        # device-only test switch actually tests the local model.
+        if OPENROUTER_ENABLED and dialogue_decision["can_handle_offline"]:
+            core_answer = core_respond(
+                content, context=context_text, has_image=bool(image_bytes),
+                life_state=life_state_for_core,
+            )
+        if core_answer:
+            answer = core_answer
+            record_diagnostic(
+                "dialogue_core_reply",
+                intent=dialogue_decision["intent"],
+                act=dialogue_decision["act"],
+                confidence=dialogue_decision["confidence"],
+                strategy=dialogue_decision["strategy"],
+            )
+        else:
+            answer=await ask_ai(system_prompt,prompt,images=image_bytes or None)
+            record_canon_stories_from_reply(answer,int(world_snapshot_now["day_index"]),datetime.now(timezone.utc).isoformat())
         if not preferred_name and re.search(r"(?iu)как (?:тебя зовут|мне к тебе обращаться|мне тебя называть)", answer):
             pending_name_prompts[(chat_id, update.effective_user.id)] = time.monotonic()
         for part in split_telegram_message(answer): await msg.reply_text(part)
