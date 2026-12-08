@@ -1201,6 +1201,20 @@ async def respond(update,context):
     )
     canon=relevant_lore(content+" "+context_text)
     creative_materials=relevant_creative(content+" "+context_text)
+    if creative_materials:
+        creative_sources = re.findall(r"^\\[([^\\]\\n]+)\\]", creative_materials, flags=re.MULTILINE)
+        log.info(
+            "Creative workshop retrieval: chat=%s drafts=%s chars=%s",
+            chat_id, len(creative_sources), len(creative_materials),
+        )
+        record_diagnostic(
+            "creative_context_retrieved",
+            component="creative_context",
+            operation="retrieve",
+            status="draft_only",
+            stage="prompt_injection",
+            count=len(creative_sources),
+        )
     participant_profile = (
         get_person_profile(update.effective_user.id, for_group=not private_chat)
         if has_memory_consent(chat_id, update.effective_user.id) else None
