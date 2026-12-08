@@ -198,3 +198,9 @@
 - Всегда запрашивать консультации с точными chat_id и user_id. Не использовать групповой поиск для личного совета.
 - Решение Сказа сохраняется в decision_reply; followup_day = decision_day + 3. Поздний ответ записывается один раз в outcome_reply.
 - forget_person_data удаляет и эти консультации. Они не архивируются в GitHub.
+
+## Реальные последствия советов
+- classify_artifact_decision возвращает decision_type и ограниченный action_key. Неясная формулировка не должна запускать эксперимент.
+- advance_interworld_artifact_actions(day_index, created_at) применяется из daily tick; результат добавляется в research_log предмета и в life ledger.
+- Сначала сохраняется world-state, затем SQL checkpoint. Не менять порядок без сохранения crash-recovery теста.
+- Личный текст совета остаётся в таблице консультаций, но в общий state попадают только итог действия и consultation_id.

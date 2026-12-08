@@ -452,6 +452,43 @@ def test_living_world_recovers_after_ledger_commit_before_day_checkpoint(tmp_pat
     assert [row for row in get_skaz_life_ledger(day_index=1, limit=5) if row["day_index"] == 1] == ledger_before
 
 
+
+def test_living_world_applies_due_artifact_advice_and_records_ledger_event(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    import living_world
+    import interworld_research as research
+    from storage import (
+        create_skaz_artifact_consultation_prompt, record_skaz_artifact_advice,
+        resolve_skaz_artifact_consultation, get_skaz_life_ledger,
+    )
+
+    start = datetime(2026, 12, 3, 10, tzinfo=timezone.utc)
+    living_world.advance_living_world(start)
+    artifact = research.advance_interworld_artifact(
+        3, {"location": "Сухой Поворот", "region": "западные дороги"}, {}, "day-3"
+    )
+    prompt = create_skaz_artifact_consultation_prompt(51, 51, artifact["id"], 9040, "day-3")
+    record_skaz_artifact_advice(prompt["id"], "Покажи дощечку Рему, не вскрывай её.", "day-3")
+    decision = research.classify_artifact_decision(
+        artifact["id"], "Я принимаю совет: сначала покажу дощечку Рему."
+    )
+    resolve_skaz_artifact_consultation(
+        prompt["id"], "Я принимаю совет: сначала покажу дощечку Рему.",
+        0, "day-3", **decision
+    )
+
+    result = living_world.advance_living_world(start + timedelta(days=3))
+    assert result["advanced_days"] == 3
+    updated = next(item for item in research.get_interworld_artifacts() if item["id"] == artifact["id"])
+    assert updated["last_action_key"] == "show_to_bookbinder"
+    assert updated["research_log"]
+    day_three = [
+        row for row in get_skaz_life_ledger(day_index=3, limit=30)
+        if row["day_index"] == 3
+    ]
+    assert any(row["kind"] == "interworld_consequence" for row in day_three)
+
+
 def test_life_report_reads_calendar_and_recent_personal_events(tmp_path, monkeypatch):
     setup_db(tmp_path, monkeypatch)
     from living_world import advance_living_world, format_life_report
