@@ -160,6 +160,11 @@ def _location_phrase(value: str) -> str:
     return _LOCATION_PHRASES.get(location, f"в районе «{location}»")
 
 
+def _asks_about_other_weather_location(text: str) -> bool:
+    match = re.search(r"\bпогод[аыеу]?\s+(?:в|для)\s+([а-яё-]+)", str(text or "").casefold())
+    return bool(match and not match.group(1).startswith("кагалот"))
+
+
 def respond(message: str, *, context: str = "", has_image: bool = False, life_state: Optional[dict] = None) -> Optional[str]:
     """Return a grounded offline reply for a clear intent, else None."""
     text = _clean(message)
@@ -212,6 +217,23 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             "Обращайся, если снова понадобится.",
             "Да пустяки. Главное, что дело сдвинулось.",
         ), context=context, seed=text)
+    if re.search(r"\b(?:как(?:ая)? погода|как у вас погода|как там у вас с погодой|что там с погодой|что у вас за окном|как там погода)\b", lower) and life_state and not _asks_about_other_weather_location(lower):
+        weather = str(life_state.get("weather") or "").strip()
+        if weather:
+            location = str(life_state.get("location") or "").strip()
+            where = _location_phrase(location) if location else "в Кагалоте"
+            where = where[0].upper() + where[1:] + " "
+            return f"{where}сейчас {weather.lower()}. А у вас там как?"
+    if re.search(r"\b(?:что нового в кагалоте|как там кагалот|что происходит в кагалоте|какие новости в кагалоте)\b", lower) and life_state:
+        location = str(life_state.get("location") or "").strip()
+        activity = str(life_state.get("adventure") or "").strip()
+        weather = str(life_state.get("weather") or "").strip()
+        details = [f"Я сейчас {_location_phrase(location)}." if location else "", activity,
+                   f"У нас сейчас {weather.lower()}." if weather else ""]
+        details = [part for part in details if part]
+        if details:
+            return "В Кагалоте больших новостей пока нет. " + " ".join(details)
+        return "Пока свежих вестей нет. Не стану выдавать старый слух за сегодняшнюю новость."
     if re.search(r"\b(?:чем занимаешься|что делаешь|что поделываешь|как проводишь время)\b", lower) and life_state:
         location = str(life_state.get("location") or "").strip()
         activity = str(life_state.get("adventure") or "").strip()
@@ -236,7 +258,7 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             elif location:
                 details.append(f"Сейчас я {_location_phrase(location)}.")
             if weather:
-                details.append(f"Погода у нас {weather.lower()}.")
+                details.append(f"У нас сейчас {weather.lower()}.")
             if details:
                 return "Да ничего, жив-здоров. " + " ".join(details)
         return None
@@ -367,6 +389,16 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
         result.update(intent="identity", act="introduce", confidence=0.97,
                       mood="playful", strategy="offline", can_handle_offline=True,
                       reason="stable_self_description")
+        return result
+    if re.search(r"\b(?:как(?:ая)? погода|как у вас погода|как там у вас с погодой|что там с погодой|что у вас за окном|как там погода)\b", lower) and life_state and life_state.get("weather") and not _asks_about_other_weather_location(lower):
+        result.update(intent="weather", act="share", confidence=0.96,
+                      mood="casual", strategy="offline", can_handle_offline=True,
+                      reason="grounded_current_world_state")
+        return result
+    if re.search(r"\b(?:что нового в кагалоте|как там кагалот|что происходит в кагалоте|какие новости в кагалоте)\b", lower) and life_state:
+        result.update(intent="local_news", act="share", confidence=0.90,
+                      mood="curious", strategy="offline", can_handle_offline=True,
+                      reason="grounded_current_world_state")
         return result
     if re.search(r"\b(?:чем занимаешься|что делаешь|что поделываешь|как проводишь время)\b", lower) and life_state:
         result.update(intent="activity", act="share", confidence=0.94,

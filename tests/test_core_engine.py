@@ -346,3 +346,65 @@ class TranscriptRegressionTests(unittest.TestCase):
         answer = respond("Что мне делать?", context=context)
         self.assertIn("не оставайся один", answer)
         self.assertNotIn("не хватает самой ситуации", answer.lower())
+
+
+def test_casual_weather_question_uses_grounded_kagalot_world_state():
+    from core_engine import analyze_message
+    state = {
+        "location": "Соляной ряд",
+        "weather": "мелкий дождь",
+        "adventure": "Проверяю следы старого посыльного.",
+    }
+    decision = analyze_message("Как погода?", life_state=state)
+    assert decision["intent"] == "weather"
+    assert decision["can_handle_offline"] is True
+    answer = respond("Как погода?", life_state=state)
+    assert "На Соляном ряду" in answer
+    assert "мелкий дождь" in answer
+    assert "А у вас там как?" in answer
+
+
+def test_kagalot_small_talk_reports_only_grounded_local_state():
+    from core_engine import analyze_message
+    state = {
+        "location": "Соляной ряд",
+        "weather": "мелкий дождь",
+        "adventure": "Проверяю следы старого посыльного.",
+    }
+    decision = analyze_message("Что нового в Кагалоте?", life_state=state)
+    assert decision["intent"] == "local_news"
+    assert decision["can_handle_offline"] is True
+    answer = respond("Что нового в Кагалоте?", life_state=state)
+    assert "больших новостей пока нет" in answer
+    assert "Соляном ряду" in answer
+    assert "следы старого посыльного" in answer
+    assert "мелкий дождь" in answer
+
+
+
+def test_weather_small_talk_does_not_answer_for_an_explicit_other_city_from_kagalot_data():
+    from core_engine import analyze_message
+    state = {"location": "Соляной ряд", "weather": "мелкий дождь"}
+    decision = analyze_message("Как погода в Стокгольме?", life_state=state)
+    assert decision["can_handle_offline"] is False
+    assert respond("Как погода в Стокгольме?", life_state=state) is None
+
+
+def test_weather_small_talk_accepts_natural_wording():
+    from core_engine import analyze_message
+    state = {"location": "Соляной ряд", "weather": "мелкий дождь"}
+    decision = analyze_message("Как у вас погода?", life_state=state)
+    assert decision["intent"] == "weather"
+    assert decision["can_handle_offline"] is True
+    assert "мелкий дождь" in respond("Как у вас погода?", life_state=state)
+
+
+def test_wellbeing_reply_uses_natural_weather_sentence():
+    state = {
+        "location": "Соляной ряд",
+        "weather": "мелкий дождь",
+        "adventure": "Проверяю следы старого посыльного.",
+    }
+    answer = respond("Как дела?", life_state=state)
+    assert "У нас сейчас мелкий дождь." in answer
+    assert "Погода у нас мелкий дождь" not in answer
