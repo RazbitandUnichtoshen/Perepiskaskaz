@@ -139,14 +139,17 @@ class DialogueHarness:
         if not next_scene:
             return "", set()
         scene = next((item for item in story["scenes"] if item["scene_id"] == next_scene), None)
-        if not scene or not any(word in str(query).casefold() for word in ("левен", "табурет", "дожд", "ящик", "мастерск")):
+        folded_query = str(query).casefold()
+        generic_life = any(word in folded_query for word in ("как дела", "как ты", "чем занимаешься", "что делаешь", "что нового"))
+        if not scene or not generic_life and not any(word in folded_query for word in ("левен", "табурет", "дожд", "ящик", "мастерск")):
             return "", set()
         context = (
             "ВОЗМОЖНОЕ ПРОДОЛЖЕНИЕ ТВОЕЙ ЛИЧНОЙ ЖИЗНИ (не книжный канон): "
             f"{story['title']} [{story['story_id']}], сцена {scene['scene_id']}. "
             "Это возможность, не свершившийся факт. "
             + str(scene.get("prompt") or "")
-            + " Выбери сам, участвовать ли; можешь отказаться или уйти. "
+            + " Варианты: " + "; ".join(choice.get("label", choice["choice_id"]) for choice in scene["choices"])
+            + ". Выбери сам, участвовать ли; можешь отказаться или уйти. "
             "Если сцена реально произошла, добавь служебную метку в конце ответа."
         )
         return context, {story["story_id"]}
