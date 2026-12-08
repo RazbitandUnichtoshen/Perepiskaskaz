@@ -9,6 +9,26 @@ class FallbackResponsesTests(unittest.TestCase):
         self.assertIn("Сказ", answer)
         self.assertIn("Кагалоте", answer)
 
+    def test_kagalot_news_uses_world_state_or_honest_no_news_reply(self):
+        answer = ordinary_fallback(
+            10, "Что нового в Кагалоте?",
+            life_state={"location": "Соляной ряд", "weather": "снег", "adventure": "На рынке сегодня шумно."},
+        )
+        self.assertIn("Кагалоте", answer)
+        self.assertIn("Соляной ряд", answer)
+        self.assertIn("На рынке", answer)
+
+    def test_scandik_question_gets_specific_in_character_unknown_answer(self):
+        answer = ordinary_fallback(10, "Чем там Скандик занимается?")
+        self.assertIn("Скандика", answer)
+        self.assertIn("вестей", answer)
+        self.assertNotIn("что именно произошло", answer)
+
+    def test_how_are_you_small_talk_matches_natural_wording(self):
+        answer = ordinary_fallback(10, "Ха-ха, всё хорошо, как у тебя дела?")
+        self.assertIn("жив-здоров", answer)
+        self.assertNotIn("подробнее", answer)
+
     def test_storage_search_is_used_only_when_chat_memory_is_enabled(self):
         calls = []
         def search(chat_id, query, limit=5):
