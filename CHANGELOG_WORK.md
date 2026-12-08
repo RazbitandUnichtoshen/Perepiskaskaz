@@ -14,7 +14,7 @@
 - Validate run 48162227445 на кодовом HEAD a2c152fa99f616b1da824672d8227bce03075f38 — success: **432 passed, 3 subtests passed**; 12/12 synthetic dialogue scenarios passed.
 - Добавлен offscreen слой: после выбранного Сказом варианта авторские NPC-only события срабатывают через заданное число игровых дней, в том числе при catch-up после простоя. Они хранятся отдельно от личной летописи и не становятся знаниями Сказа автоматически.
 - Для раскрытия события задаётся reveal_in_scene. Модель может пометить услышанное только в той же предложенной сцене; ID проверяется, событие переносится в личную летопись лишь после успешной доставки ответа. Добавлены тесты на задержку, отсутствие утечки, сцену раскрытия, поддельный ID и повторную обработку.
-- Validate run 48165910643 на HEAD dba0985ccea2302a88aabc07317e95c606d0d951 — success: **436 passed, 3 subtests passed**; 12/12 synthetic dialogue scenarios passed.
+- Validate run 48168204744 на HEAD cf978e3c84b83a65b1249ee20670896f5ff2ee5f — success: **437 passed, 3 subtests passed**; 12/12 synthetic dialogue scenarios passed.
 - PR #20 открыт, ready for review, mergeable и не влит. Живой Telegram, APK и Android inference не запускались.
 
 ---
