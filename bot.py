@@ -1260,8 +1260,12 @@ async def respond(update,context):
             if due_artifact_consultations:
                 prompt += "\n\nПОРА ВЕРНУТЬСЯ К НЕКОТОРЫМ СТАРЫМ НАХОДКАМ: если нынешняя беседа естественно касается одной из них, расскажи о записанном результате действия из состояния мира. Не заставляй тему без повода. Не добавляй незафиксированных открытий и не выдавай догадку за факт.\n"
             answer=await ask_ai(system_prompt,prompt,images=image_bytes or None)
-            record_canon_stories_from_reply(answer,int(world_snapshot_now["day_index"]),datetime.now(timezone.utc).isoformat())
             artifact_decision_made = bool(artifact_consultation and artifact_consultation.get("status") == "advice_received")
+        # Record canon-linked stories for every delivered reply, regardless of
+        # whether the deterministic core or an AI provider generated it.
+        record_canon_stories_from_reply(
+            answer, int(world_snapshot_now["day_index"]), datetime.now(timezone.utc).isoformat()
+        )
         if not preferred_name and re.search(r"(?iu)как (?:тебя зовут|мне к тебе обращаться|мне тебя называть)", answer):
             pending_name_prompts[(chat_id, update.effective_user.id)] = time.monotonic()
         artifact_prompt_message = None

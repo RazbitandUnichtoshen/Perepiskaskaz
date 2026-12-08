@@ -662,3 +662,34 @@ def test_openrouter_disabled_does_not_fallback_to_cloud_when_local_missing(monke
     except RuntimeError as error:
         assert "OpenRouter отключён" in str(error)
     assert calls == ["local"]
+
+
+
+def test_canon_history_recording_is_shared_by_offline_and_ai_reply_paths():
+    import ast
+    import inspect
+    import bot
+
+    tree = ast.parse(inspect.getsource(bot.respond))
+    function = next(node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "respond")
+    calls = [
+        node for node in ast.walk(function)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "record_canon_stories_from_reply"
+    ]
+    assert len(calls) == 1
+    call = calls[0]
+    # The call must be a direct statement in the response try-block, not nested
+    # under the cloud-only else branch of if core_answer.
+    try_blocks = [node for node in ast.walk(function) if isinstance(node, ast.Try) and call in node.body]
+    assert len(try_blocks) == 1
+    assert call.lineno < next(
+        node.lineno for node in try_blocks[0].body
+        if isinstance(node, ast.If) and any(
+            isinstance(child, ast.Call)
+            and isinstance(child.func, ast.Attribute)
+            and child.func.attr == "reply_text"
+            for child in ast.walk(node)
+        )
+    )

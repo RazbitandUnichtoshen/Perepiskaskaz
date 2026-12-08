@@ -27,7 +27,7 @@
 
 ## Текущая техническая точка — 2026-12-08
 - Последний подтверждённый кодовый этап до текущего пакета: `a656159863ed43166f1960ce5326b62ba87c4451` — выделение HTTP-шлюза OpenRouter.
-- Последний проверенный HEAD до этого пакета: `9f744ed16ae283503cf68f42d2b4c18cafb035b1`.
+- Последний подтверждённый CI HEAD до текущего пакета: `314069a7f2ac3d1f59e465d2107c6bbccca61dce` (run `48080702771`, success). Текущий пакет исправляет общий post-generation этап канон-истории; дождаться его CI перед следующим изменением.
 - Выделены `ai_orchestrator.py` (очередь/приоритеты/local fallback), `local_model.py` (Android LiteRT-LM) и `ai_runtime_state.py` (общие блокировки, уведомления о квоте, runtime-status); `bot.py` сохранил совместимые адаптеры.
 - `diagnostics.py` остаётся единственным владельцем технического журнала; события `dialogue_core_reply` теперь сохраняют только allowlisted classifier metadata (`intent`, `act`, `strategy`, `confidence`), без текста сообщений.
 - Validate run `48078770867` — success: **337 passed, 3 subtests passed**; compileall прошёл.
@@ -35,7 +35,8 @@
 - Добавлены `tests/test_fallback_responses.py` и `ARCHITECTURE.md`; workflow compileall проверяет новые runtime-модули.
 - Предыдущий Validate #1289 (run `48076224965`) — success: **329 passed, 3 subtests passed**; compileall прошёл. В первых прогонах выявлена несовместимость старых monkeypatch-тестов, исправлена совместимым адаптером.
 - Предыдущий runtime-пакет Validate #1283 (run `48074498008`) также прошёл.
-- `TODO.md` содержит 18 активных задач. Не считать CI подтверждением работы на физическом Android или живом Telegram.
+- Последний end-to-end code review подтвердил: обычные сообщения сохраняются в `on_message`, команды — отдельным handler-фильтром, поэтому одна реплика не проходит через оба persistence-пути. Канон-история теперь должна вызываться после выбора любой ветки ответа.
+- Не считать CI подтверждением работы на физическом Android или живом Telegram.
 
 ## Ограничения эксплуатации
 - Не собирать/публиковать APK без отдельного распоряжения.
