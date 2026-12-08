@@ -328,6 +328,7 @@ def test_skaz_replies_are_linked_to_the_person_across_chats_without_cross_user_l
         "Ответ этому участнику в группе",
     ]
     assert [row["chat_id"] for row in replies] == [private_chat, group_chat]
+    assert all(row["id"] is not None for row in replies)
     assert [row["reply"] for row in storage.get_person_skaz_replies(other_user_id)] == [
         "Ответ другому участнику"
     ]
