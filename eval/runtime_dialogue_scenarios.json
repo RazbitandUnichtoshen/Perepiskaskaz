@@ -225,5 +225,26 @@
         "review_note": "This is a relational question; a playful in-character reply is better than a robotic disclaimer."
       }
     ]
+  },
+  {
+    "id": "creative_workshop_context_is_draft_only",
+    "ai_replies": [
+      "Бывают. Иногда даже шесть лап не помогают быстрее выбраться из-под одеяла."
+    ],
+    "expected_ai_calls": 1,
+    "turns": [
+      {
+        "message": "Скажи, у тебя бывают дни, когда совсем не хочется рассказывать истории?",
+        "expected_any": [
+          "Бывают"
+        ],
+        "prompt_contains": [
+          "НЕУТВЕРЖДЁННЫЕ",
+          "ADVENTURE_05_A_DAY_WITHOUT_STORIES.md",
+          "не книжный канон"
+        ],
+        "review_note": "Relevant creative workshop material may inspire the reply, but must remain explicitly non-canonical and not a lived memory."
+      }
+    ]
   }
 ]
