@@ -64,7 +64,8 @@ def record_diagnostic(event, **fields):
         "state_age_seconds", "file_exists", "owner_match", "target_is_owner",
         "action_type", "request_type", "error_type", "recipients_count",
         "actions_count", "events_count", "state_size_bytes", "uptime_seconds",
-        "age_ms", "poll_ms", "schema_version", "result_code", "heartbeat_age_seconds"
+        "age_ms", "poll_ms", "schema_version", "result_code", "heartbeat_age_seconds",
+        "cooldown_remaining_seconds", "failure_count"
     }
     entry = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
