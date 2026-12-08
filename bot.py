@@ -1824,6 +1824,7 @@ async def update_person_profile(user_id):
         f"{row.get('display_name')}: {row.get('message','')[:600]}"
         for row in rows[-80:]
     ) or "Сообщений пока нет."
+    group_source = shared_source
     addressed_replies = get_person_skaz_replies(user_id, limit=40)
     if addressed_replies:
         source += "\n\nОТВЕТЫ СКАЗА ЭТОМУ ЧЕЛОВЕКУ В РАЗНЫХ БЕСЕДАХ:\n" + "\n".join(
@@ -1871,7 +1872,7 @@ async def update_person_profile(user_id):
         "open/answered/tentative для unresolved_questions; confirmed/tentative/superseded для preferences; confirmed/tentative для corrections. "
         "Ограничь каждый массив 30 элементами.\n\n"
         f"ПРЕДЫДУЩАЯ СТРУКТУРИРОВАННАЯ ПАМЯТЬ:\n{json.dumps(previous_continuity, ensure_ascii=False)[:9000]}\n\n"
-        f"ПРЕДЫДУЩИЙ ЛИЧНЫЙ ПОРТРЕТ:\n{previous[:6000]}\n\nПРЕДЫДУЩИЙ ОБЩИЙ ПОРТРЕТ:\n{previous_group[:3000]}\n\nСООБЩЕНИЯ ЭТОГО ЧЕЛОВЕКА (для private_context):\n{source}\n\nСООБЩЕНИЯ ИЗ ГРУПП (единственный источник для group_context):\n{group_source}"
+        f"ПРЕДЫДУЩИЙ ЛИЧНЫЙ ПОРТРЕТ:\n{previous[:6000]}\n\nПРЕДЫДУЩИЙ ОБЩИЙ ПОРТРЕТ:\n{previous_group[:3000]}\n\nСООБЩЕНИЯ ЭТОГО ЧЕЛОВЕКА (для private_context):\n{source}\n\nИСТОЧНИК ДЛЯ БЕЗОПАСНОГО group_context (все чаты; переноси только устойчивые неинтимные сведения, никогда не раскрывай ЛС):\n{group_source}"
     )
     raw = await ask_ai(LORE_STYLE, prompt, 0.35, background=True)
     try:
@@ -1882,7 +1883,7 @@ async def update_person_profile(user_id):
         return False
     private_context = str(parsed.get("private_context", "")).strip()[:6000] or previous
     group_context = str(parsed.get("group_context", "")).strip()[:3000] or previous_group
-    valid_ids = [str(row.get("id")) for row in rows if row.get("id") is not None]
+    valid_ids = [f"db:{row.get('id')}" for row in rows if row.get("id") is not None]
     incoming_continuity = parse_continuity(parsed.get("continuity", {}), valid_ids)
     continuity = merge_continuity(previous_continuity, incoming_continuity)
     if private_context or group_context:
