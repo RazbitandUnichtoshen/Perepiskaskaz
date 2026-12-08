@@ -103,6 +103,8 @@ def relevant_continuity(memory, query, limit=8):
                 continue
             if category == "unresolved_questions" and item.get("status") == "answered":
                 continue
+            if category == "preferences" and item.get("status") == "superseded":
+                continue
             text = str(item.get("text", "")).strip()
             if not text:
                 continue
