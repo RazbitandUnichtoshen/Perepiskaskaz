@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Locale;
 import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.UUID;
 
 /** Owner-only local control surface. Requests are processed by the Python bot process. */
@@ -338,7 +339,7 @@ public class OwnerPanelActivity extends Activity {
             JSONObject event = events.optJSONObject(i);
             if (event == null) continue;
             text.append(event.optString("title", "Событие")).append("\n")
-                .append(event.optString("event_at", "")).append(" · ")
+                .append(formatEventDate(event.optString("event_at", ""))).append(" · ")
                 .append(event.optString("event_location", "")).append("\n")
                 .append("Статус: ").append(eventStatusLabel(event.optString("status", "")))
                 .append("\n\n");
@@ -402,7 +403,11 @@ public class OwnerPanelActivity extends Activity {
                 readyStatus = status;
             }
             history.append(statusLabel(status)).append(" · ")
-                    .append(item.optString("created_at", "")).append("\n");
+                    .append(item.optString("created_at", ""));
+            if ("scheduled".equals(status) && !item.optString("deliver_at", "").isEmpty()) {
+                history.append(" · доставка: ").append(formatEventDate(item.optString("deliver_at", "")));
+            }
+            history.append("\n");
         }
         if (!history.toString().isEmpty()) historyView.setText(history.toString());
         if (!readyId.isEmpty()) {
@@ -451,6 +456,17 @@ public class OwnerPanelActivity extends Activity {
         TextView label = text(value, 0xFFD8C7A1, 12);
         label.setPadding(0, dp(17), 0, dp(6));
         root.addView(label, matchWrap());
+    }
+
+    private String formatEventDate(String raw) {
+        try {
+            SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US);
+            Date date = parser.parse(raw);
+            if (date == null) return raw;
+            return new SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(date);
+        } catch (Exception ignored) {
+            return raw;
+        }
     }
 
     private void pickDateTime(EditText field) {
