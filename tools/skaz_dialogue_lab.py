@@ -190,6 +190,35 @@ def load_scenarios(path=SCENARIOS_PATH):
     return value
 
 
+def _review_answer(answer, rules):
+    """Small explicit quality rubric for casual dialogue, not an LLM-as-judge."""
+    issues = []
+    folded = str(answer or "").casefold()
+    for token in rules.get("contains_all", []):
+        if str(token).casefold() not in folded:
+            issues.append("missing_expected_detail:" + str(token))
+    if rules.get("contains_any"):
+        if not any(str(token).casefold() in folded for token in rules["contains_any"]):
+            issues.append("missing_any_expected_detail")
+    for token in rules.get("not_contains", []):
+        if str(token).casefold() in folded:
+            issues.append("unexpected_content:" + str(token))
+    max_chars = rules.get("max_chars")
+    if max_chars is not None and len(str(answer)) > int(max_chars):
+        issues.append("too_long")
+    if rules.get("has_question") and "?" not in str(answer):
+        issues.append("should_invite_natural_reciprocity")
+    if rules.get("not_generic"):
+        generic = (
+            "как искусственный интеллект", "я языковая модель",
+            "чем могу помочь сегодня", "я не имею личных ощущений",
+            "я всего лишь бот",
+        )
+        if any(phrase in folded for phrase in generic):
+            issues.append("generic_assistant_voice")
+    return issues
+
+
 def run_suite(path=SCENARIOS_PATH):
     results = []
     for scenario in load_scenarios(path):
@@ -215,6 +244,15 @@ def run_suite(path=SCENARIOS_PATH):
                         failures.append({"turn": index, "reason": "ai_prompt_missing_context:" + str(token)})
                 if turn.get("must_not_call_ai") and len(harness.prompts):
                     failures.append({"turn": index, "reason": "unexpected_ai_route"})
+                quality_rules = turn.get("quality", {})
+                quality_issues = _review_answer(answer, quality_rules)
+                harness.transcript[-1]["quality_review"] = {
+                    "passed": not quality_issues,
+                    "issues": quality_issues,
+                    "review_note": turn.get("review_note", ""),
+                }
+                for issue in quality_issues:
+                    failures.append({"turn": index, "reason": "quality:" + issue})
                 previous = answer
 
             expected_ai_calls = scenario.get("expected_ai_calls")
