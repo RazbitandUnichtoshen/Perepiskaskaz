@@ -386,6 +386,15 @@ async def _deliver_action(action_id, app, owner_id, schedule_archive):
     row = _action_row(action_id)
     if not row or row["owner_id"] != str(owner_id) or row["status"] not in ("draft_ready", "scheduled"):
         return {"status": "rejected", "message": "Отправка уже обработана или недоступна."}
+    if row["action_type"] == "event" and row.get("event_at"):
+        if datetime.fromisoformat(row["event_at"]) <= datetime.now(timezone.utc):
+            _set_action(action_id, "cancelled", error="event_time_passed")
+            with connect() as db:
+                db.execute(
+                    "UPDATE owner_panel_events SET status='expired',updated_at=? WHERE action_id=? AND status='planned'",
+                    (_utc_now(), action_id),
+                )
+            return {"status": "cancelled", "message": "Время события уже прошло; приглашение не отправлено."}
     recipients = {item["chat_id"] for item in _list_private_recipients(owner_id)}
     if int(row["target_chat_id"]) not in recipients:
         _set_action(action_id, "cancelled", error="recipient_unavailable")
@@ -422,6 +431,11 @@ async def _deliver_action(action_id, app, owner_id, schedule_archive):
         return {"status": "sent", "action_id": action_id, "message": "Сказ отправил сообщение."}
     except Exception as error:
         _set_action(action_id, "failed", error=type(error).__name__)
+        with connect() as db:
+            db.execute(
+                "UPDATE owner_panel_events SET status='invitation_failed',updated_at=? WHERE action_id=? AND status='planned'",
+                (_utc_now(), action_id),
+            )
         log.warning("Owner-panel delivery failed (%s)", type(error).__name__)
         return {"status": "failed", "action_id": action_id,
                 "message": "Не удалось отправить сообщение. Автоматического повтора не будет."}
@@ -444,6 +458,7 @@ async def _deliver_due_actions(app, owner_id, schedule_archive, now=None):
 
 def advance_owner_panel_events(day_index, created_at=None):
     """Mark calendar events due without claiming that the invited person attended."""
+    _ensure_schema()
     stamp = str(created_at or _utc_now())
     with connect() as db:
         rows = db.execute(
