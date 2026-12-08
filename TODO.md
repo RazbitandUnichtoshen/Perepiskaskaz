@@ -276,3 +276,10 @@
 - [x] Added a regression test that verifies Android runtime path configuration points storage.DB into the app-private directory.
 - [x] Added post-init_db() read-only health inspection and metadata-only diagnostic logging.
 - [ ] Physical Android test: install/update, stop/start service, force-stop/relaunch app, and verify database continuity on the device. Do not mark complete based on Python tests.
+
+
+## Android SQLite startup verification — CI result (2026-12-08)
+- Validate #1205 (run 48067781669) — success: **310 passed, 3 subtests passed**. Includes Python compileall and all tests, including the Android private-path binding and metadata-only SQLite startup diagnostic.
+- Android Kotlin compile check #21 (run 48067541309) — success; Kotlin/Java compile tasks passed. No APK packaging or device installation was performed.
+- Validate #1195 initially failed because two test lines were concatenated during file editing; fixed in c18d9f7 and the full Validate #1205 run passed. No workflow rerun or manual dispatch was used.
+- Runtime startup now checks SQLite after init_db() using read-only quick_check/integrity_check and logs only operational metadata. Actual physical Android restart/database persistence remains unverified.

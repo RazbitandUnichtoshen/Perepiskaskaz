@@ -621,3 +621,10 @@
 - Android UI получил системные DatePickerDialog/TimePickerDialog; время передаётся с локальным offset и нормализуется backend в UTC.
 - Добавлены три регрессионных теста: calendar persistence/invitation, scheduled delivery once, due event ledger.
 - Коммиты: e6bf76df, 67cbb555, c8c3cbcf, d621b710, 736f74a8, 6c457f6a, fdd64f83, 65346b0f, 7e1c582d, d553d4a0. Validate #1194 и Android Kotlin compile check #22 запущены; результаты ещё не подтверждены.
+
+
+## Android SQLite startup verification — CI result (2026-12-08)
+- Validate #1205 (run 48067781669) — success: **310 passed, 3 subtests passed**. Includes Python compileall and all tests, including the Android private-path binding and metadata-only SQLite startup diagnostic.
+- Android Kotlin compile check #21 (run 48067541309) — success; Kotlin/Java compile tasks passed. No APK packaging or device installation was performed.
+- Validate #1195 initially failed because two test lines were concatenated during file editing; fixed in c18d9f7 and the full Validate #1205 run passed. No workflow rerun or manual dispatch was used.
+- Runtime startup now checks SQLite after init_db() using read-only quick_check/integrity_check and logs only operational metadata. Actual physical Android restart/database persistence remains unverified.

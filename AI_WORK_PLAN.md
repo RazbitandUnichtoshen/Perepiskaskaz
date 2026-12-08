@@ -271,3 +271,10 @@
 - storage.DB therefore resolves to the app-private files/skaz/group_chronicle.db; bot.main() runs init_db() and then a read-only record_sqlite_health() check.
 - Startup diagnostics record only database existence/size, readability, WAL/SHM presence, and quick/integrity-check results. No path, transcript, participant ID, prompt, or credential is written.
 - Added regression coverage for Android path binding and metadata-only health logging. This is a Python integration test, not a physical Android process-restart test.
+
+
+## Android SQLite startup verification — CI result (2026-12-08)
+- Validate #1205 (run 48067781669) — success: **310 passed, 3 subtests passed**. Includes Python compileall and all tests, including the Android private-path binding and metadata-only SQLite startup diagnostic.
+- Android Kotlin compile check #21 (run 48067541309) — success; Kotlin/Java compile tasks passed. No APK packaging or device installation was performed.
+- Validate #1195 initially failed because two test lines were concatenated during file editing; fixed in c18d9f7 and the full Validate #1205 run passed. No workflow rerun or manual dispatch was used.
+- Runtime startup now checks SQLite after init_db() using read-only quick_check/integrity_check and logs only operational metadata. Actual physical Android restart/database persistence remains unverified.

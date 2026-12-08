@@ -305,3 +305,10 @@
 - Android OwnerPanelActivity получил системные date/time pickers для события и отложенной отправки; часовой пояс берётся с устройства, backend нормализует время в UTC.
 - Добавлены тесты на сохранение события, доставку отложенного сообщения ровно один раз и наступление календарного события.
 - CI для коммита 7e1c582d ещё выполнялся на момент записи; новый Android compile check для d553d4a0 и Validate для d553d4a0 ожидаются. APK не собирался и устройство не проверялось.
+
+
+## Android SQLite startup verification — CI result (2026-12-08)
+- Validate #1205 (run 48067781669) — success: **310 passed, 3 subtests passed**. Includes Python compileall and all tests, including the Android private-path binding and metadata-only SQLite startup diagnostic.
+- Android Kotlin compile check #21 (run 48067541309) — success; Kotlin/Java compile tasks passed. No APK packaging or device installation was performed.
+- Validate #1195 initially failed because two test lines were concatenated during file editing; fixed in c18d9f7 and the full Validate #1205 run passed. No workflow rerun or manual dispatch was used.
+- Runtime startup now checks SQLite after init_db() using read-only quick_check/integrity_check and logs only operational metadata. Actual physical Android restart/database persistence remains unverified.

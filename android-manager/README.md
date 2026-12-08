@@ -87,3 +87,10 @@ GitHub Actions workflow **Build Skaz Manager APK** запускается при
 
 ## SQLite startup diagnostics (2026-12-08)
 Android runtime startup now records a read-only SQLite health snapshot after schema initialization. The database path is explicitly bound to the app-private files/skaz directory before importing the bot. Only health metadata is recorded; conversation content and filesystem paths are excluded. Physical device verification remains pending.
+
+
+## Android SQLite startup verification — CI result (2026-12-08)
+- Validate #1205 (run 48067781669) — success: **310 passed, 3 subtests passed**. Includes Python compileall and all tests, including the Android private-path binding and metadata-only SQLite startup diagnostic.
+- Android Kotlin compile check #21 (run 48067541309) — success; Kotlin/Java compile tasks passed. No APK packaging or device installation was performed.
+- Validate #1195 initially failed because two test lines were concatenated during file editing; fixed in c18d9f7 and the full Validate #1205 run passed. No workflow rerun or manual dispatch was used.
+- Runtime startup now checks SQLite after init_db() using read-only quick_check/integrity_check and logs only operational metadata. Actual physical Android restart/database persistence remains unverified.
