@@ -8,7 +8,7 @@ import difflib
 import logging
 import re
 
-from core_engine import analyze_message, respond as core_respond
+from core_engine import _is_wellbeing_prompt, analyze_message, respond as core_respond
 
 log = logging.getLogger("chronicle")
 
@@ -265,7 +265,7 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
             "Я здесь. Просто связь через амулет сегодня идёт с перебоями — у вас уже успевают смениться дни, пока моя реплика добирается.",
             "Похоже, амулет застрял где-то между мирами. Я уже начал подозревать, что он делает это нарочно.",
         ))
-    if re.search(r"\b(как (твои|твоё|твое|у тебя) дела|как дела|как ты|как поживаешь|как сам)\b", lowered):
+    if _is_wellbeing_prompt(lowered):
         return "Да жив-здоров. Подробности дня сейчас не под рукой — не хочу выдумывать. А ты как?"
     if re.search(r"\b(чем занимаешься|что делаешь|что поделываешь|как проводишь время)\b", lowered):
         return "Не стану сочинять занятие: сейчас не могу свериться с тем, чем занят в Кагалоте."
