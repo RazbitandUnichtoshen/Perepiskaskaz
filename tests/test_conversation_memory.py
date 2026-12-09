@@ -423,3 +423,112 @@ def test_scoped_continuity_replay_keeps_project_context_across_short_followups()
     general_context = format_continuity(memory, "Как продвигается экран управления?")
     assert "scope: проект Сказ" in general_context
     assert "scope: проект Маяк" in general_context
+
+
+
+def test_advice_lifecycle_requires_skaz_reply_to_offer_and_user_report_for_outcome():
+    parsed = parse_continuity({
+        "advice": [
+            {"text": "Попробовать короткую прогулку", "status": "offered",
+             "source_kind": "skaz_reply", "evidence_ids": ["reply:10"]},
+            {"text": "Ложное предложение", "status": "offered",
+             "source_kind": "direct_user", "evidence_ids": ["db:11"]},
+            {"text": "Догадка, что совет помог", "status": "helpful",
+             "source_kind": "inference", "evidence_ids": ["db:12"]},
+            {"text": "Сказ сам решил, что совет опробован", "status": "tried",
+             "source_kind": "skaz_reply", "evidence_ids": ["reply:13"]},
+            {"text": "Человек попробовал прогулку", "status": "tried",
+             "source_kind": "direct_user", "evidence_ids": ["db:14"]},
+        ]
+    }, {"reply:10", "db:11", "db:12", "reply:13", "db:14"})
+
+    assert [item["status"] for item in parsed["advice"]] == [
+        "offered", "tentative", "tentative", "tentative", "tried"
+    ]
+    assert parsed["advice"][0]["source_kind"] == "skaz_reply"
+    assert parsed["advice"][-1]["source_kind"] == "direct_user"
+
+
+def test_inference_cannot_claim_that_advice_was_tried_or_helpful():
+    previous = empty_continuity()
+    previous["advice"] = [{
+        "text": "Попробовать короткую прогулку вечером",
+        "status": "offered",
+        "source_kind": "skaz_reply",
+        "evidence_ids": ["reply:20"],
+    }]
+    guessed = parse_continuity({
+        "advice": [{
+            "text": "Попробовать короткую прогулку вечером",
+            "status": "helpful",
+            "source_kind": "inference",
+            "evidence_ids": ["db:21"],
+        }]
+    }, {"db:21"})
+    after_guess = merge_continuity(previous, guessed)
+    assert after_guess["advice"][0]["status"] == "offered"
+    assert after_guess["advice"][0]["source_kind"] == "skaz_reply"
+
+    reported = parse_continuity({
+        "advice": [{
+            "text": "Попробовать короткую прогулку вечером",
+            "status": "helpful",
+            "source_kind": "direct_user",
+            "evidence_ids": ["db:22"],
+        }]
+    }, {"db:22"})
+    after_report = merge_continuity(after_guess, reported)
+    assert after_report["advice"][0]["status"] == "helpful"
+    assert after_report["advice"][0]["evidence_ids"] == ["reply:20", "db:21", "db:22"]
+
+
+def test_advice_memory_is_relevant_to_followups_and_hides_superseded_items():
+    memory = empty_continuity()
+    memory["advice"] = [
+        {"text": "Попробовать короткую прогулку вечером", "status": "offered",
+         "source_kind": "skaz_reply", "evidence_ids": ["reply:31"]},
+        {"text": "Дыхательная пауза помогла перед сложным разговором", "status": "helpful",
+         "source_kind": "direct_user", "evidence_ids": ["db:32"]},
+        {"text": "Старый совет, который человек попросил больше не использовать",
+         "status": "superseded", "source_kind": "explicit_correction", "evidence_ids": ["db:33"]},
+    ]
+
+    relevant = format_continuity(memory, "Как сработал совет про прогулку?")
+    assert "Попробовать короткую прогулку вечером" in relevant
+    assert "Старый совет" not in relevant
+
+    vague_followup = format_continuity(memory, "И помогло?")
+    assert "Попробовать короткую прогулку вечером" in vague_followup
+
+
+
+def test_replayed_advice_offer_cannot_overwrite_a_user_reported_outcome():
+    previous = empty_continuity()
+    previous["advice"] = [{
+        "text": "Попробовать короткую прогулку вечером",
+        "status": "helpful",
+        "source_kind": "direct_user",
+        "evidence_ids": ["reply:40", "db:41"],
+    }]
+    replayed_offer = parse_continuity({
+        "advice": [{
+            "text": "Попробовать короткую прогулку вечером",
+            "status": "offered",
+            "source_kind": "skaz_reply",
+            "evidence_ids": ["reply:40"],
+        }]
+    }, {"reply:40"})
+    merged = merge_continuity(previous, replayed_offer)
+    assert merged["advice"][0]["status"] == "helpful"
+    assert merged["advice"][0]["source_kind"] == "direct_user"
+
+    invalid_offer = parse_continuity({
+        "advice": [{
+            "text": "Попробовать короткую прогулку вечером",
+            "status": "offered",
+            "source_kind": "direct_user",
+            "evidence_ids": ["db:42"],
+        }]
+    }, {"db:42"})
+    merged_again = merge_continuity(merged, invalid_offer)
+    assert merged_again["advice"][0]["status"] == "helpful"

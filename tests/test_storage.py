@@ -928,6 +928,10 @@ def test_person_continuity_and_revision_history_survive_process_restart(tmp_path
             {"text": "Сохранить обещание и вернуться к нему",
              "status": "open", "evidence_ids": ["db:103"]}
         ],
+        "advice": [
+            {"text": "Попробовать короткую прогулку вечером", "status": "offered",
+             "source_kind": "skaz_reply", "evidence_ids": ["reply:202"]}
+        ],
         "unresolved_questions": [], "preferences": [], "corrections": [],
         "important_context": [],
     }
@@ -940,6 +944,10 @@ def test_person_continuity_and_revision_history_survive_process_restart(tmp_path
         "open_threads": first["open_threads"] + [
             {"text": "Проверить восстановление истории изменений",
              "status": "open", "evidence_ids": ["db:104"]}
+        ],
+        "advice": [
+            {"text": "Попробовать короткую прогулку вечером", "status": "tried",
+             "source_kind": "direct_user", "evidence_ids": ["reply:202", "db:105"]}
         ],
     }
     storage.save_person_profile(
@@ -971,6 +979,8 @@ def test_person_continuity_and_revision_history_survive_process_restart(tmp_path
     assert recovered["profile"] == "Обновлённый личный портрет"
     assert recovered["group_profile"] == "Обновлённый общий портрет"
     assert recovered["continuity"] == second
+    assert recovered["continuity"]["advice"][-1]["status"] == "tried"
+    assert recovered["continuity"]["advice"][-1]["evidence_ids"] == ["reply:202", "db:105"]
     assert recovered["revision_count"] == 2
     assert len(recovered["revisions"]) == 2
     assert recovered["revisions"][-1]["memory"]["continuity"] == second
