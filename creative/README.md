@@ -8,13 +8,14 @@
 
 1. `SKAZ_REFERENCE_CARD_FOR_CREATIVE_WORK.md` — краткая карточка личности Сказа для творческой работы. Главный источник — `../bot/SKAZ_PERSONA.md`.
 2. `NPC_IDENTITY_AND_CONTINUITY_REGISTER.md` — различение персонажей, повторяющиеся имена и правила переиспользования NPC.
-3. `INTEGRATION_GUIDE_FOR_CORE.md` — целевой порядок интеграции и отыгрыша; это спецификация, а не подтверждение уже работающей функции.
-4. `CHRONICLE_AND_STATE_LEDGER.md` — формат будущей летописи: события, знания и открытые линии.
-5. `SCENARIO_INDEXING_AND_TAGGING.md` — типы материалов, метки, поиск и проверка допустимости.
-6. `WORLD_CONTINUITY_AND_RELATIONSHIPS.md`, `NPC_AGENCY_MOTIVATION_AND_MEMORY.md` и `RELATIONSHIPS_AND_SOCIAL_CIRCLE.md` — непрерывность мира, самостоятельность NPC и отношения.
-7. `RHYTHM_PACING_AND_SCENE_TRANSITIONS.md` — темп, паузы и переходы.
-8. `RUMORS_FRAGMENTS_AND_UNCERTAINTY.md` — источники, слухи и неполные сведения.
-9. `DIALOGUE_BANK.md` и `DIALOGUE_BANK_02_SITUATIONAL_RESPONSES.md` — примеры интонации и ответов, не шаблоны для копирования.
+3. `CREATIVE_CONSISTENCY_AUDIT.md` — результаты проверки папки и список исправлений.
+4. `INTEGRATION_GUIDE_FOR_CORE.md` — целевой порядок интеграции и отыгрыша; это спецификация, а не подтверждение уже работающей функции.
+5. `CHRONICLE_AND_STATE_LEDGER.md` — формат будущей летописи: события, знания и открытые линии.
+6. `SCENARIO_INDEXING_AND_TAGGING.md` — типы материалов, метки, поиск и проверка допустимости.
+7. `WORLD_CONTINUITY_AND_RELATIONSHIPS.md`, `NPC_AGENCY_MOTIVATION_AND_MEMORY.md` и `RELATIONSHIPS_AND_SOCIAL_CIRCLE.md` — непрерывность мира, самостоятельность NPC и отношения.
+8. `RHYTHM_PACING_AND_SCENE_TRANSITIONS.md` — темп, паузы и переходы.
+9. `RUMORS_FRAGMENTS_AND_UNCERTAINTY.md` — источники, слухи и неполные сведения.
+10. `DIALOGUE_BANK.md` и `DIALOGUE_BANK_02_SITUATIONAL_RESPONSES.md` — примеры интонации и ответов, не шаблоны для копирования.
 
 ## Библиотека сюжетов
 
