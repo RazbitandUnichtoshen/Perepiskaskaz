@@ -31,3 +31,13 @@ def test_runtime_lab_passes_real_skaz_persona_and_voice_to_ai_requests():
         assert "РУКОВОДСТВО ПО ЖИВОЙ РЕЧИ И ПОСТРОЕНИЮ ФРАЗ" in system
         assert "не обычным сетевым помощником" in system
         assert "любопытный, наблюдательный, ехидный" in system
+
+def test_runtime_lab_checks_no_ai_routing_per_turn_after_ai_calls():
+    report = run_suite()
+    scenario = next(
+        item for item in report["results"]
+        if item["id"] == "ai_turn_then_offline_no_ai_followups"
+    )
+    assert scenario["passed"], scenario["failures"]
+    assert scenario["ai_calls"] == 1
+    assert scenario["turns"] == 3
