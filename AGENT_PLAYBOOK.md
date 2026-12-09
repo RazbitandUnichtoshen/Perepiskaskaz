@@ -143,7 +143,7 @@
 ## 9. Текущая точка продолжения на 2026-12-09
 
 - Рабочая ветка: fix/local-chat-runtime-and-creative-retrieval.
-- Последний проверенный кодовый HEAD: `de0ac91b3151b2daf721731b04bf37f021d05239`. Validate #1918 (run 48320974156): 502 passed, 4 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли.
+- Последний проверенный кодовый HEAD: `124ecab09063d755ac99f28acdf5b0feae42cd1b`. Validate #1923 (run 48326971015): 504 passed, 4 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли с реальным production persona prompt.
 - APK/Gradle и Windows EXE не собирались.
 - Read-only `diagnostics.build_health_snapshot()` подключён к owner-only Android-панели и проверен Validate #1906 (500 passed, 3 subtests). Следующий шаг — физический Android smoke test только после разрешения на сборку/установку; затем расширять диалоговый benchmark и общий голос.
 - Статус архивов/видимости закреплён в `PROJECT_MEMORY.md`: тестовые переписки; временная Public-видимость из-за GitHub Actions quota; закрытие репозитория владелец выполнит после завершения разработки. Это не блокер текущей разработки.

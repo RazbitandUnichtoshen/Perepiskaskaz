@@ -11,8 +11,8 @@
 ## Рабочее состояние
 
 - Рабочая ветка: `fix/local-chat-runtime-and-creative-retrieval`.
-- Последний проверенный кодовый HEAD: `de0ac91b3151b2daf721731b04bf37f021d05239`.
-- Последний CI: Validate #1918 (run `48320974156`) — SUCCESS, **502 passed, 4 subtests passed**.
+- Последний проверенный кодовый HEAD: `124ecab09063d755ac99f28acdf5b0feae42cd1b`.
+- Последний CI: Validate #1923 (run `48326971015`) — SUCCESS, **504 passed, 4 subtests passed**.
 - Последние пакеты подключили read-only health snapshot к owner panel и расширили synthetic dialogue golden set до 100 кейсов; новые routing edge cases исправлены. Android bundle audit, Python compileall, synthetic production dialogue replay и полный pytest suite прошли.
 - В CI успешно прошли Android Python bundle audit, compileall, synthetic production dialogue regression и полный Python suite.
 - В CI успешно прошли: Android Python bundle/local-chat wiring audit; компиляция всех runtime Python-файлов; synthetic dialogue regression через production response pipeline; полный Python test suite.
@@ -25,7 +25,8 @@
 - Общий маршрут: `process_local_chat_message() → on_message() → respond()`.
 - Windows desktop вызывает общий локальный обработчик; Android local-only и Telegram runtime используют общую логику.
 - Локальный чат не должен запускать Telegram polling, создавать Telegram-клиент или требовать Telegram Bot API token.
-- Персона и голос переведены на общую платформо-независимую формулировку.
+- Персона и голос переведены на общую платформо-независимую формулировку; cloud prompt включает полные `SKAZ_PERSONA.md` и `SKAZ_VOICE.md`, local prompt сохраняет компактное ядро голоса.
+- Synthetic dialogue lab использует настоящий production persona prompt, а не тестовую заглушку; тесты проверяют prompt injection и ключевые правила в compact local prompt. Это проверяет передачу инструкций, но не гарантирует качество конкретной LLM-генерации.
 - Компактный prompt локальной модели распознаёт новый маркер персоны и сохраняет обратную совместимость со старым маркером.
 - Windows/Android не тестировались на физических устройствах в этой сессии; проверены код, CI и Android bundle audit.
 

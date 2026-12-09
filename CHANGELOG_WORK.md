@@ -901,3 +901,11 @@
 - 100 single-turn synthetic cases now pass (13 offline-response checks + 87 director-routing checks); the existing multi-turn suite remains 70 chains / 350+ turns.
 - The expanded set exposed three routing edge cases, now fixed and covered: punctuated conditional follow-up (`«А что будет, если…»`), explicit correction (`«Ты меня неправильно понял»`), and standalone `почему` questions no longer being mistaken for follow-ups.
 - Validate #1918 (`48320974156`) — success: **502 passed, 4 subtests passed**; Android bundle audit, compileall and synthetic production dialogue replay passed.
+
+
+## 2026-12-09 — проверка реального подключения голоса в диалоговой лаборатории
+
+- Выявлена слепая зона тестового стенда: `DialogueHarness` подменял `build_skaz_system_prompt()` нейтральной тестовой строкой. Поэтому прежний synthetic pipeline проверял маршрутизацию и контекст, но не проверял, что в AI-запрос реально попадает личность/голос Сказа.
+- Удалена эта заглушка: лаборатория теперь передаёт настоящий production system prompt, сохраняя подмену только внешнего AI-провайдера.
+- Добавлены тесты, что cloud prompt содержит обе авторские инструкции, а компактный local-model prompt сохраняет характер, необычность по ситуации, естественную краткость и защиту от повторов.
+- Validate #1922 и #1923 прошли: **504 passed, 4 subtests passed**. Это подтверждает подключение инструкций, но не подменяет живую оценку стиля ответов реальной LLM.
