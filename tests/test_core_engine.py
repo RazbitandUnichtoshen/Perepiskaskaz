@@ -643,6 +643,7 @@ class ContextualShortTurnTests(unittest.TestCase):
             with self.subTest(message=message):
                 decision = analyze_message(message, context="Сказ: Это наверняка так.")
                 self.assertEqual(decision["intent"], "disagreement")
+                self.assertEqual(decision["act"], "acknowledge")
                 self.assertEqual(decision["strategy"], "contextual_ai")
                 self.assertFalse(decision["can_handle_offline"])
                 self.assertIsNone(respond(message, context="Сказ: Это наверняка так."))

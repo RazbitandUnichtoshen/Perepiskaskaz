@@ -471,7 +471,7 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
         (r"(?:спасибо|благодарю|спс|спасибо большое)[!. ]*", "gratitude", "acknowledge", "warm", "offline"),
         (r"(?:пока|до свидания|до встречи|увидимся|спокойной ночи|доброй ночи)[!. ]*", "farewell", "farewell", "warm", "offline"),
         (r"(?:да|ага|угу|верно|точно|согласен|согласна|именно|вот именно|ну да|ну ага|конечно|разумеется|ладно,? да|давай|поехали)(?:[, ]+(?:да|ага|угу|верно|точно|именно|согласен|согласна))*[!. ]*", "agreement", "acknowledge", "positive", "contextual_ai"),
-        (r"(?:нет[, ]+не совсем|нет|неа|не|не совсем|не согласен|не согласна|вряд ли|не думаю|сомневаюсь|не уверен|не уверена)[!. ]*", "disagreement", "challenge", "reserved", "contextual_ai"),
+        (r"(?:нет[, ]+не совсем|нет|неа|не|не совсем|не согласен|не согласна|вряд ли|не думаю|сомневаюсь|не уверен|не уверена)[!. ]*", "disagreement", "acknowledge", "reserved", "contextual_ai"),
         (r"(?:интересно|ясно|понятно|хорошо|ладно|неплохо)[!. ]*", "acknowledgment", "acknowledge", "neutral", "offline"),
     )
     for pattern, intent, act, mood, strategy in exact_patterns:
