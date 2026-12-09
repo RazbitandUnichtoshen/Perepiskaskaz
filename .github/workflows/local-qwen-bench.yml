@@ -20,6 +20,14 @@ jobs:
     name: "Ollama ${{ matrix.model }}"
     steps:
       - uses: actions/checkout@v4
+      - name: Validate Windows and Android PowerShell diagnostics
+        shell: pwsh
+        run: |
+          $files = @("tools/check_local_qwen.ps1", "tools/check_android_qwen.ps1")
+          foreach ($file in $files) {
+            [scriptblock]::Create((Get-Content -Raw $file)) | Out-Null
+            Write-Host "PowerShell syntax OK: $file"
+          }
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
