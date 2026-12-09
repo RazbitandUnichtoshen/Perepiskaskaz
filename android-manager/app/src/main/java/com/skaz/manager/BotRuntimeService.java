@@ -60,6 +60,9 @@ public class BotRuntimeService extends Service {
             File lore = new File(root, "lore");
             if (!lore.exists() && !lore.mkdirs()) throw new IllegalStateException("Не удалось создать папку lore");
             copyAssetTree("lore", lore);
+            File creative = new File(root, "creative");
+            if (!creative.exists() && !creative.mkdirs()) throw new IllegalStateException("Не удалось создать папку creative");
+            copyAssetTree("creative", creative);
 
             if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
             setStatus(!openRouterEnabled
