@@ -38,11 +38,16 @@ if ($nvidia) {
 }
 
 $ollama = Get-Command ollama -ErrorAction SilentlyContinue
-if ($ollama) {
-    $report.ollama_path = $ollama.Source
-    $report.ollama_version = (& ollama --version 2>&1 | Out-String).Trim()
+$ollamaPath = if ($ollama) { $ollama.Source } else { $null }
+if (-not $ollamaPath) {
+    $defaultOllamaPath = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"
+    if (Test-Path $defaultOllamaPath) { $ollamaPath = $defaultOllamaPath }
+}
+if ($ollamaPath) {
+    $report.ollama_path = $ollamaPath
+    $report.ollama_version = (& $ollamaPath --version 2>&1 | Out-String).Trim()
 } else {
-    $report.notes += "Ollama не найден в PATH. Скрипт ничего не устанавливает."
+    $report.notes += "Ollama не найден в PATH или стандартной папке установки. Скрипт ничего не устанавливает."
 }
 
 try {
