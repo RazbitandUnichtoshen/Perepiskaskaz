@@ -14,6 +14,10 @@
 | `CROSS_NPC_STORY_CHAIN_09_SHARED_CART_RUNTIME.md` | `CROSS_NPC_STORY_CHAIN_09_THE_CART_SHARED_BY_EVERYONE.md` | Общая тележка, несовпадающие воспоминания, очередь и ответственность |
 | `RECURRING_LOCATION_01_ROOFTOP_TABLE_RUNTIME.md` | `RECURRING_LOCATION_01_THE_ROOFTOP_TABLE.md` | Повторяющееся место встреч и бытовые социальные сцены |
 | `LONG_RUNNING_ARC_08_LETTERS_THAT_WENT_NOWHERE_RUNTIME.md` | `LONG_RUNNING_ARC_08_THE_LETTERS_THAT_WENT_NOWHERE.md` | Возвращённые письма, приватность переписки и необходимость разрешения |
+| `ADVENTURE_15_BOAT_NO_ONE_LEFT_RUNTIME.md` | `ADVENTURE_15_THE_BOAT_NO_ONE_LEFT.md` | Лодка без установленного владельца, проверка источников и несовпадающих воспоминаний |
+| `ADVENTURE_25_ROAD_WITHOUT_SPARE_WHEEL_RUNTIME.md` | `ADVENTURE_25_ROAD_WITHOUT_SPARE_WHEEL.md` | Поездка с Орланом и Лиссой, маршрут, груз и осторожные решения |
+| `ADVENTURE_27_PATH_NOT_ON_SIGNPOST_RUNTIME.md` | `ADVENTURE_27_THE_PATH_NOT_ON_THE_SIGNPOST.md` | Карта и местность, проверка ориентиров и безопасный поиск |
+| `ADVENTURE_34_HOUR_WITHOUT_NOISE_RUNTIME.md` | `ADVENTURE_34_THE_HOUR_WITHOUT_NOISE.md` | Разные нужды соседей, ограниченный компромисс и право не вмешиваться |
 
 ## Материалы, которые работают как справочный контекст
 
