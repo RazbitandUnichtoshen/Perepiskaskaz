@@ -20,9 +20,9 @@
 
 ## Рабочее состояние
 
-- Рабочая ветка: `fix/local-chat-runtime-and-creative-retrieval`.
-- Последний проверенный HEAD: `4c3c1e6530ac5a73e7b1c8c3744477e23fbaeadd`.
-- Последний CI: Validate #1928 (run `48340447510`) — SUCCESS, **508 passed, 4 subtests passed**.
+- Основная ветка: `main`; PR #28 уже слит. Текущий актуальный HEAD сверять через GitHub перед каждым новым изменением.
+- Последняя полная проверка PR #28: оба check-run на HEAD `2e9bf2c5c08a896e3a7ce5b99fbd2eacbf7d92ff` — SUCCESS; контрольная точка полного suite: **508 passed, 4 subtests passed**.
+- После синхронизации документации последний push CI Validate run `48351697711` — SUCCESS.
 - Последние пакеты подключили read-only health snapshot к owner panel и расширили synthetic dialogue golden set до 100 кейсов; новые routing edge cases исправлены. Android bundle audit, Python compileall, synthetic production dialogue replay и полный pytest suite прошли.
 - В CI успешно прошли Android Python bundle audit, compileall, synthetic production dialogue regression и полный Python suite.
 - В CI успешно прошли: Android Python bundle/local-chat wiring audit; компиляция всех runtime Python-файлов; synthetic dialogue regression через production response pipeline; полный Python test suite.
@@ -84,7 +84,7 @@
 - Можно анализировать сохранённые ответы локальной Qwen через `--responses`, не делая сетевых запросов. Live mode требует явного `--live` и `OPENROUTER_API_KEY`; в CI не запускается.
 - Для облачного live-evaluation подготовлен manual-only workflow `.github/workflows/skaz-voice-evaluation.yml`. Он читает уже настроенный repository secret `OPENROUTER_API_KEY2` через env `OPENROUTER_API_KEY`; значение секрета не читается инструментами, не печатается и не сохраняется в артефакт.
 - Workflow имеет inputs для одной или двух моделей, запускает только синтетические сценарии и сохраняет `skaz-voice-report.json` как artifact. Push/PR триггеров нет — API usage только по ручному запуску.
-- Workflow добавлен в feature branch PR #28; GitHub Actions manual run станет доступен после попадания файла в default branch (после merge PR). Сам merge не выполнялся.
+- Workflow находится в `main` после слияния PR #28 и уже доступен через GitHub Actions → Evaluate Skaz voice. Запускать только вручную; live-run ещё не выполнялся.
 - Live-прогоны ещё НЕ выполнялись. Не утверждать, что качество генерации уже подтверждено.
 - Запуск из корня репозитория: `python tools/skaz_voice_eval.py --live --model <model-id> --model <second-model-id> --output voice-report.json` при заданном `OPENROUTER_API_KEY`. Для PowerShell: `$env:OPENROUTER_API_KEY="..."` перед командой. Не вставлять ключ в аргументы, файлы или отчёт.
 - Для локальной Qwen сохранить ответы в JSON вида `{"model":"Qwen3","responses":[{"case_id":"ordinary_greeting","response":"..."}]}` и запустить `python tools/skaz_voice_eval.py --responses qwen-responses.json --output qwen-report.json`.
