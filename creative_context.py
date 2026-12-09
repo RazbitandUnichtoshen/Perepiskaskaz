@@ -1,4 +1,4 @@
-"""Retrieval of non-canonical creative workshop material for Telegram Skaz.
+"""Retrieval of non-canonical creative workshop material for Skaz.
 
 Creative drafts are inspiration only. They are never merged into book canon,
 the lived-world ledger, or confirmed memories by this module.

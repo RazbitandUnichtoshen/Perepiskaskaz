@@ -19,6 +19,7 @@ def test_persona_keeps_bot_lore_separate_from_book_canon():
     assert "не является частью книжного канона" in persona
     assert "не утверждай, что амулет украден у сквозника в книгах" in persona
     assert "не редактируй их" in persona
+    assert "telegram" not in persona
 
 
 def test_system_prompt_includes_persona_without_replacing_canon_rules():
