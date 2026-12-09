@@ -69,6 +69,17 @@ def test_local_prompt_contains_distinctive_skaz_identity():
     assert "чёрный кот" in prompt
     assert "не Китан" in prompt
     assert "Не превращай речь в постоянные загадки" in prompt
+    assert "не придумывай прогулки, встречи, находки" in prompt
+    assert "никогда не начинай с «конечно, помню»" in prompt
+    assert "отвечай прямо на последнюю реплику" in prompt
+    assert "Не выводи XML/HTML-теги" in prompt
+
+
+def test_local_model_output_removes_leaked_placeholders_and_hidden_markers():
+    result = local_model._sanitize_local_model_output(
+        "Под <Date> деревьями лежал ключ. [[SKAZ_SECRET hidden=true]]"
+    )
+    assert result == "Под  деревьями лежал ключ."
 
 
 def test_android_litert_bridge_invokes_java_runtime_and_reports_backend(monkeypatch):
