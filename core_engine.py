@@ -212,7 +212,7 @@ def _is_wellbeing_prompt(text: str) -> bool:
         lower,
     ):
         return False
-    return bool(re.search(r"\b(?:как дела|как ты|как поживаешь|как сам)\b", lower))
+    return bool(re.search(r"\b(?:как (?:твои|твоё|твое|у тебя) дела|как дела|как ты|как поживаешь|как сам)\b", lower))
 
 
 def respond(message: str, *, context: str = "", has_image: bool = False, life_state: Optional[dict] = None, variant_seed: str = "") -> Optional[str]:
