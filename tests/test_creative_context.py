@@ -88,3 +88,19 @@ def test_relationship_reference_does_not_turn_proposed_friendship_into_fact():
     )
     assert "RELATIONSHIPS_AND_SOCIAL_CIRCLE.md" in result
     assert "возможные" in result.casefold() or "черновик" in result.casefold()
+
+
+def test_new_creative_markdown_is_visible_without_process_restart(tmp_path, monkeypatch):
+    monkeypatch.setattr(creative_context, "CREATIVE_DIR", tmp_path)
+    (tmp_path / "first.md").write_text(
+        "# Первая история\\n\\nСказ встретил мастера вывесок.", encoding="utf-8"
+    )
+    first = creative_context.relevant_creative("мастер вывесок")
+    assert "first.md" in first
+
+    (tmp_path / "second.md").write_text(
+        "# Танцы\\n\\nСказ заинтересовался уроками танца.", encoding="utf-8"
+    )
+    second = creative_context.relevant_creative("уроки танца")
+    assert "second.md" in second
+    assert "first.md" not in second
