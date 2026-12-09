@@ -131,3 +131,44 @@ def test_contextual_support_fallback_remembers_the_disclosed_context():
         context_text="Собеседник: Вчера я рассказал о тяжёлой утрате.\nСказ: Я слушаю.",
     )
     assert any(term in answer.casefold() for term in ("повторять", "не забыл", "заново"))
+
+def test_explicit_philosophical_questions_get_personal_offline_reflections():
+    cases = (
+        ("Как ты думаешь, в чём смысл жизни?", "смысл"),
+        ("Что такое свобода?", "свобод"),
+        ("Что важнее — правда или милосердие?", "правд"),
+        ("Чему учит история?", "история"),
+        ("Зачем людям искусство?", "искусств"),
+        ("Можно ли считать сознание просто сложной работой мозга?", "сознани"),
+    )
+    for message, expected in cases:
+        answer = ordinary_fallback(77, message)
+        assert expected in answer.casefold(), (message, answer)
+        assert "как искусственный интеллект" not in answer.casefold()
+        assert "чем могу помочь" not in answer.casefold()
+
+
+def test_reflective_offline_answers_vary_without_losing_the_question():
+    answers = {
+        ordinary_fallback(77, "Как ты думаешь, в чём смысл жизни?", seed=f"reflection-{index}")
+        for index in range(24)
+    }
+    assert len(answers) >= 2
+    assert all("смысл" in answer.casefold() for answer in answers)
+
+
+def test_reflective_fallback_does_not_guess_at_factual_science_questions():
+    world = {
+        "location": "Соляной ряд",
+        "weather": "мелкий дождь",
+        "adventure": "Проверяю следы старого посыльного.",
+    }
+    answer = ordinary_fallback(
+        77, "Как ты думаешь, сколько градусов на поверхности Солнца?",
+        life_state=world,
+    )
+    assert "готовая цель" not in answer.casefold()
+    assert "смысл жизни" not in answer.casefold()
+    assert "жив-здоров" not in answer.casefold()
+    assert "мелкий дождь" not in answer.casefold()
+    assert any(term in answer.casefold() for term in ("не уверен", "не хватает", "не хочу гадать"))

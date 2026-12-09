@@ -1,4 +1,16 @@
-# Обновление статуса — 2026-12-09 (после PR #28)
+# Текущий статус — 2026-12-09, после PR #38
+
+- [x] PR #38 слит в `main`: `3af652d8329a79a6cab8cd21ebc9e520b2fc5374`.
+- [x] Main Validate run `48374280426` завершился SUCCESS: 150/150 core single cases, 71/71 chains (354 turns), full suite 535 passed +61 subtests, Android bundle audit, compileall и synthetic production dialogue replay.
+- [x] Текущая core-оценка — 150 single cases (63 response/boundary +87 director/routing) и 71 chains /354 turns; не считать их полноценными свободными ответами модели.
+- [ ] Расширить production-pipeline scenarios с 16 до 150–200, оценивая естественность и разнообразие; текущая ветка добавляет 11 сценариев и доводит набор до 27, включая философию, этику, науку, историю, искусство, язык, юмор и multi-turn identity.
+- [ ] Продолжить длинные memory/SQLite restart replay, advice-memory, последствия обещаний и решений, cross-platform parity и аудит `bot.py`/`core_engine.py`/fallback.
+- [ ] Открытые PR #14/#19/#24 аудировать отдельно: все ветки существенно отстают от main; переносить только актуальные изолированные изменения.
+- [ ] Live OpenRouter voice evaluation отложена; не запускать без конкретной необходимости. APK/EXE не собирать без прямого распоряжения владельца.
+
+---
+
+## Историческая запись до PR #35–#38
 
 - [x] PR #28 слит в `main` через squash merge: `3371b8987e7f7ab4302d9b6d9e5aacbb40328d4f`.
 - [x] PR #29 с исправлением отрицания кризисных фраз слит в main (`38f3cdb1209651bcea24098051fc0ae6481ae273`); Validate run `48354410263` success: 69 core tests, 510 full-suite tests, 4 subtests.
@@ -16,7 +28,7 @@
 Текущая no-AI база:
 - 67 тестовых функций в `tests/test_core_engine.py` — детерминированная классификация и автономные ответы.
 - 16 синтетических production-сценариев в `eval/runtime_dialogue_scenarios.json`; `must_not_call_ai` проверяется на каждом отдельном ходе.
-- 100 одиночных core-evaluation кейсов и 71 многоходовая цепочка (355 ходов) в `eval/skaz_dialogue_cases.json` и `eval/skaz_dialogue_chains.json`; отдельный запуск `python skaz_eval.py` добавляется в CI через PR #37.
+- 100 одиночных core-evaluation кейсов и 71 многоходовая цепочка (354 хода) в `eval/skaz_dialogue_cases.json` и `eval/skaz_dialogue_chains.json`; отдельный запуск `python skaz_eval.py` добавляется в CI через PR #37.
 - 100 кейсов в `eval/skaz_dialogue_cases.json`, из них 87 проверяют director/intent routing; это не 87 тестов свободной генерации.
 - Полный `pytest -q` запускается в GitHub Actions без OpenRouter; синтетический lab подменяет AI provider и не делает сетевых запросов.
 

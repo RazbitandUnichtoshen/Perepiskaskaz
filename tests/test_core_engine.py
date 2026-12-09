@@ -703,3 +703,26 @@ class ContextualShortTurnTests(unittest.TestCase):
             with self.subTest(message=message):
                 self.assertIsNone(respond(message))
                 self.assertFalse(analyze_message(message)["can_handle_offline"])
+
+
+
+def test_how_do_you_think_is_not_misclassified_as_wellbeing():
+    from core_engine import analyze_message, respond
+
+    world = {
+        "location": "Соляной ряд",
+        "weather": "мелкий дождь",
+        "adventure": "Проверяю следы старого посыльного.",
+    }
+    message = "Как ты думаешь, в чём смысл жизни?"
+    decision = analyze_message(message, life_state=world)
+    assert decision["intent"] == "question"
+    assert decision["strategy"] == "knowledge_or_memory_ai"
+    assert respond(message, life_state=world) is None
+
+    ordinary = analyze_message("Как ты?", life_state=world)
+    assert ordinary["intent"] == "wellbeing"
+    assert respond("Как ты?", life_state=world) is not None
+    ordinary_variant = analyze_message("Ха-ха, всё хорошо, как у тебя дела?", life_state=world)
+    assert ordinary_variant["intent"] == "wellbeing"
+    assert respond("Ха-ха, всё хорошо, как у тебя дела?", life_state=world) is not None

@@ -14,7 +14,8 @@ def test_voice_cases_have_unique_ids_and_cover_core_behaviours():
     categories = {case["category"] for case in cases}
     assert len(cases) >= 8
     assert {"ordinary", "personality", "disagreement", "support", "advice",
-            "continuity", "canon", "naturalness"} <= categories
+            "continuity", "canon", "naturalness", "philosophy", "science",
+            "ethics", "history", "art", "curiosity"} <= categories
 
 
 def test_assessor_flags_generic_assistant_voice_and_forbidden_phrases():
@@ -50,3 +51,13 @@ def test_analysis_detects_near_duplicate_phrasing_without_hard_failing():
 def test_analysis_rejects_unknown_case_ids():
     with pytest.raises(ValueError, match="Unknown case_id"):
         analyze_responses([{"id": "known"}], [{"case_id": "missing", "response": "x"}], "m")
+
+
+
+def test_voice_eval_has_broad_domain_cases_without_live_provider_calls():
+    cases = load_cases()
+    reflection = [case for case in cases if case["category"] in {
+        "philosophy", "science", "ethics", "history", "art", "curiosity"
+    }]
+    assert len(reflection) >= 8
+    assert all(case.get("review_note") and case.get("messages") for case in reflection)

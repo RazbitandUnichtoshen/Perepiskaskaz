@@ -41,3 +41,41 @@ def test_runtime_lab_checks_no_ai_routing_per_turn_after_ai_calls():
     assert scenario["passed"], scenario["failures"]
     assert scenario["ai_calls"] == 1
     assert scenario["turns"] == 3
+
+
+
+def test_runtime_lab_covers_philosophy_science_art_ethics_and_humor():
+    report = run_suite()
+    by_id = {item["id"]: item for item in report["results"]}
+    expected = {
+        "philosophy_meaning_of_life",
+        "philosophy_free_will",
+        "ethics_truth_and_mercy",
+        "science_uncertainty",
+        "art_why_people_create",
+        "history_lessons",
+        "language_and_words",
+        "thoughtful_disagreement",
+        "absurd_imagination",
+        "consciousness_and_evidence",
+        "multi_turn_identity_and_change",
+    }
+    assert expected <= by_id.keys()
+    for scenario_id in expected:
+        assert by_id[scenario_id]["passed"], (scenario_id, by_id[scenario_id]["failures"])
+    assert by_id["multi_turn_identity_and_change"]["turns"] == 2
+    assert by_id["multi_turn_identity_and_change"]["ai_calls"] == 2
+
+
+def test_reflective_scenarios_receive_the_new_voice_guidance():
+    import asyncio
+    from tools.skaz_dialogue_lab import DialogueHarness
+
+    with DialogueHarness([
+        "Не думаю, что у жизни есть одна готовая цель.",
+    ]) as harness:
+        asyncio.run(harness.turn("Как ты думаешь, в чём смысл жизни?"))
+        assert harness.prompts
+        system = harness.prompts[0]["system"].casefold()
+        assert "разговоры о философии, науке и незнакомых темах" in system
+        assert "собственную позицию" in system

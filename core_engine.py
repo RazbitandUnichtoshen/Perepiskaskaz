@@ -204,6 +204,17 @@ def _asks_about_other_weather_location(text: str) -> bool:
     return bool(match and not match.group(1).startswith("кагалот"))
 
 
+def _is_wellbeing_prompt(text: str) -> bool:
+    """Avoid reading 'how do you think' as a question about someone's wellbeing."""
+    lower = str(text or "").casefold()
+    if re.search(
+        r"\bкак ты (?:думаешь|считаешь|полагаешь|объясняешь|понимаешь|видишь|относишься)\b",
+        lower,
+    ):
+        return False
+    return bool(re.search(r"\b(?:как (?:твои|твоё|твое|у тебя) дела|как дела|как ты|как поживаешь|как сам)\b", lower))
+
+
 def respond(message: str, *, context: str = "", has_image: bool = False, life_state: Optional[dict] = None, variant_seed: str = "") -> Optional[str]:
     """Return a grounded offline reply for a clear intent, else None."""
     text = _clean(message)
@@ -317,7 +328,7 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             options = (" ".join(part for part in details if part),)
         return _choose_variant(options, context=context, seed=f"{variant_seed}:{text}")
 
-    if re.search(r"\b(?:как дела|как ты|как поживаешь|как сам)\b", lower):
+    if _is_wellbeing_prompt(lower):
         if life_state:
             location = str(life_state.get("location") or "").strip()
             activity = str(life_state.get("adventure") or "").strip()
@@ -506,7 +517,7 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
                       mood="curious", strategy="offline", can_handle_offline=True,
                       reason="grounded_current_world_state")
         return result
-    if re.search(r"\b(?:как дела|как ты|как поживаешь|как сам)\b", lower) and life_state:
+    if _is_wellbeing_prompt(lower) and life_state:
         result.update(intent="wellbeing", act="share", confidence=0.92,
                       mood="neutral", strategy="offline", can_handle_offline=True,
                       reason="grounded_current_world_state")
