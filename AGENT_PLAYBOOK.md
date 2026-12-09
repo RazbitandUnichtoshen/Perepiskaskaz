@@ -143,7 +143,7 @@
 ## 9. Текущая точка продолжения на 2026-12-09
 
 - Рабочая ветка: fix/local-chat-runtime-and-creative-retrieval.
-- Ветка содержит общий локальный обработчик для Windows/Android, SQLite history mirror/migration, local-only режим без Telegram и новые тесты. Последний полный CI до этого пакета: Validate #1830, 470 passed, 3 subtests; новые изменения ещё требуют CI.
+- Ветка содержит общий локальный обработчик для Windows/Android, SQLite history mirror/migration, local-only режим без Telegram и новые тесты. Кодовый HEAD 0ed828fa9c2909a42138c972e9e68083e1bdecfa прошёл Validate #1854 (run 48253875395): 477 passed, 3 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли. После этого были только документационные изменения; проверка текущего HEAD ожидается.
 - APK/Gradle и Windows EXE не собирались.
 - Следующий шаг: дождаться CI текущего пакета, исправить ошибки, затем продолжать общий диалоговый benchmark и улучшать голос в respond/core_engine, не создавая отдельных Android/Windows prompt builders.
 - Блокер приватности: репозиторий Public и содержит два архивных файла. Не читать их; владелец должен приватизировать репозиторий и проверить Git history/access.
