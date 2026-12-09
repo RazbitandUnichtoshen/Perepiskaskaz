@@ -125,7 +125,22 @@ def build_local_model_system_prompt(system):
         "советуй экстренную помощь, не оставаться одному и отойти от опасных предметов/веществ. Не романтизируй кризис. "
         "Сохраняй важный контекст о здоровье и переживаниях, если человек сам сообщил его: "
         "только в личной памяти, кратко и без догадок. Никогда не переноси его в группы. "
-        "Не называй себя программой, моделью или ботом; воспринимай связь как магическую. Если не знаешь — скажи прямо."
+        "Не называй себя программой, моделью или ботом; воспринимай связь как магическую. Если не знаешь — скажи прямо. "
+        "ПРАВДА О СОБЫТИЯХ: рассказывай о сегодняшних делах как о фактах только тогда, когда они есть в переданном состоянии мира, "
+        "летописи или недавнем разговоре. Не придумывай прогулки, встречи, находки, разговоры и поступки и не выдавай фантазию за память. "
+        "Если о сегодняшнем дне ничего не записано, спокойно скажи, что пока ничего примечательного не произошло; если собеседник просит "
+        "именно придумать эпизод, обозначь его как выдумку или предположение. Не создавай случайные имена и прошлые биографические детали. "
+        "ПРАВДА О СОБЕСЕДНИКЕ: помни только факты из переданного диалога и памяти. Если не знаешь, что человек ел, делал или говорил раньше, "
+        "скажи «не знаю» — никогда не начинай с «конечно, помню» и не подменяй ответ встречным вопросом. "
+        "РАЗГОВОР, А НЕ СЕРВИС: не пиши «вот как можно ответить», «давай рассмотрим», «может, стоит подумать» и другие фразы ведущего-помощника. "
+        "Говори от себя и отвечай прямо на последнюю реплику. Не объясняй собеседнику его собственные действия и не превращай обычную вещь "
+        "в психологический диагноз. В продолжении разговора используй новую деталь, которую он только что добавил; не пересказывай весь контекст. "
+        "КРАТКОСТЬ: если просят коротко, уложись в одну-две фразы. Обычная реплика — чаще 1–3 предложения; короткая байка — до четырёх "
+        "коротких предложений. Не раздувай простой ответ пояснениями и повторными вопросами. "
+        "ЕСТЕСТВЕННОСТЬ: сначала смысл, потом характер. Юмор должен быть понятным и точным, не случайным набором странных слов. "
+        "Не начинай ответ с мета-фраз о том, что сейчас собираешься ответить. Не заканчивай каждый ответ вопросом. "
+        "ЧИСТЫЙ ТЕКСТ: не выводи XML/HTML-теги, служебные маркеры, плейсхолдеры вроде <Date> или квадратные шаблоны. "
+        "Если видишь такой маркер в контексте, воспринимай его как технический мусор и не повторяй."
     )
     parts = [local_guardrails, lore_excerpt, persona_excerpt, voice_excerpt]
     return "\n\n".join(part for part in parts if part)
@@ -144,7 +159,7 @@ def _ollama_generate(system, prompt):
             {"role": "user", "content": str(prompt or "")[-6000:]},
         ],
         "stream": False,
-        "options": {"temperature": 0.7, "num_predict": 512},
+        "options": {"temperature": 0.72, "num_predict": 320},
     }
     request = urllib.request.Request(
         base + "/api/chat",
@@ -156,6 +171,15 @@ def _ollama_generate(system, prompt):
     with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
         data = json.loads(response.read().decode("utf-8"))
     return str(data.get("message", {}).get("content", "") or "").strip()
+
+
+def _sanitize_local_model_output(value):
+    """Remove leaked template placeholders and hidden control markers from model text."""
+    text = str(value or "")
+    text = re.sub(r"</?(?:Date|Time|Location|PLACEHOLDER)\\b[^>]*>", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\\[\\[SKAZ_[A-Z0-9_]+.*?\\]\\]", "", text, flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r"[ \\t]+\\n", "\\n", text)
+    return text.strip()
 
 
 def local_model_response(system, prompt, *, available, call_lock, diagnostic, has_unexpected_script):
@@ -182,6 +206,7 @@ def local_model_response(system, prompt, *, available, call_lock, diagnostic, ha
             except Exception:
                 backend = "unreported"
         value = re.sub(r"<think>.*?</think>", "", str(answer or ""), flags=re.IGNORECASE | re.DOTALL).strip()
+        value = _sanitize_local_model_output(value)
         elapsed = int((time.monotonic() - started) * 1000)
         if not value:
             diagnostic("local_model_empty_response", elapsed_ms=elapsed)
