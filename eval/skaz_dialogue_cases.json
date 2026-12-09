@@ -1230,7 +1230,7 @@
   {
     "id": "latency_why_silent_02",
     "category": "ordinary",
-    "message": "Почему ты так долго молчишь?",
+    "message": "Почему долго молчишь?",
     "expected_any": [
       "амулет",
       "границ",
