@@ -26,7 +26,7 @@ jobs:
       - name: Create Windows icon from Android app icon
         run: python desktop/build_icon.py
       - name: Build standalone executable
-        run: pyinstaller --noconfirm --clean --onedir --windowed --name Skaz --icon desktop/skaz.ico --paths . desktop/skaz_desktop.py --collect-all telegram --collect-all aiohttp --hidden-import dotenv --hidden-import bot --hidden-import storage --hidden-import owner_panel --hidden-import ai_orchestrator --hidden-import core_engine --add-data "bot;bot" --add-data "lore;lore" --add-data "creative;creative" --add-data "creative;creative" --add-data "desktop/skaz.ico;."
+        run: pyinstaller --noconfirm --clean --onedir --windowed --name Skaz --icon desktop/skaz.ico --paths . desktop/skaz_desktop.py --collect-all telegram --collect-all aiohttp --hidden-import dotenv --hidden-import bot --hidden-import storage --hidden-import owner_panel --hidden-import ai_orchestrator --hidden-import core_engine --add-data "bot;bot" --add-data "lore;lore" --add-data "creative;creative" --add-data "desktop/skaz.ico;."
       - name: Build console smoke-test executable
         run: pyinstaller --noconfirm --clean --onedir --console --name SkazSmokeTest --distpath dist-smoke --workpath build-smoke --paths . desktop/skaz_bundle_smoke.py --collect-all telegram --collect-all aiohttp --hidden-import dotenv --hidden-import bot --hidden-import storage --hidden-import owner_panel --hidden-import ai_orchestrator --hidden-import core_engine --add-data "bot;bot" --add-data "lore;lore"
       - name: Frozen runtime import smoke test
