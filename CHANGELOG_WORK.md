@@ -5,7 +5,8 @@
 - По подтверждению владельца, OpenRouter API key уже находится в GitHub Secrets. По ранее зафиксированной конфигурации используется имя `OPENROUTER_API_KEY2`.
 - Добавлен `.github/workflows/skaz-voice-evaluation.yml`: ручной `workflow_dispatch`, выбор одной/двух моделей, передача секрета только через environment variable `OPENROUTER_API_KEY`, отчёт загружается как artifact.
 - Workflow намеренно не запускается на push/PR, чтобы не расходовать API usage при каждом коммите. Секрет не читается и не выводится.
-- Workflow находится в PR #28; GitHub Actions позволяет ручной запуск после появления workflow в default branch. PR не сливался, live-run пока не выполнялся.
+- PR #28 слит в `main` (merge commit `3371b8987e7f7ab4302d9b6d9e5aacbb40328d4f`); workflow теперь доступен в default branch через GitHub Actions → Evaluate Skaz voice.
+- Последний HEAD PR прошёл оба GitHub Actions check-run; полный Python suite и Android bundle audit завершились успешно. Live-run пока не выполнялся; его нужно запустить вручную, чтобы не расходовать API автоматически.
 
 ---
 
@@ -16,7 +17,7 @@
 - Добавлен импорт сохранённых ответов через `--responses`, чтобы оценивать локальную Qwen без доступа к Android/устройству. Отчёт считает предупреждения о шаблонных фразах, повторах, разнообразии слов и задержке; художественная оценка остаётся ручной.
 - Live режим запускается только явно через `--live`; секрет не записывается в отчёт и не печатается. Сетевой прогон не добавлен в CI и пока не выполнялся.
 - Validate #1926 (run `48340190056`): **508 passed, 4 subtests passed**. После исправления пути импорта Validate #1928 (run `48340447510`): **508 passed, 4 subtests passed**; Android bundle audit, compileall, synthetic dialogue lab и полный pytest suite прошли.
-- APK/EXE не собирались; PR #28 остаётся открытым.
+- APK/EXE не собирались; PR #28 впоследствии слит в `main` через squash merge `3371b8987e7f7ab4302d9b6d9e5aacbb40328d4f`.
 
 ---
 
