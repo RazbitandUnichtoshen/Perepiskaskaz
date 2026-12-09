@@ -509,3 +509,11 @@ def test_followup_after_disclosed_loss_uses_existing_context():
     answer = respond("Мне всё ещё тяжело.", context=context)
     assert answer
     assert "не нужно пересказывать" in answer.casefold()
+
+
+
+def test_leading_no_not_quite_is_classified_as_disagreement():
+    decision = analyze_message("Нет, не совсем.")
+    assert decision["intent"] == "disagreement"
+    assert decision["act"] == "challenge"
+    assert decision["strategy"] == "contextual_ai"
