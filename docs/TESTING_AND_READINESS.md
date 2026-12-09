@@ -1,5 +1,9 @@
 # Тестирование и готовность Сказа к внешним испытаниям
 
+## Актуальный статус — 2026-12-09
+
+PR #28 слит в `main` (`3371b8987e7f7ab4302d9b6d9e5aacbb40328d4f`). На последнем HEAD PR оба GitHub Actions check-run завершились `success`: Android Python bundle audit, compileall, synthetic production dialogue replay и полный pytest suite прошли. Контрольная точка полного набора — 508 passed, 4 subtests. Manual-only workflow `Evaluate Skaz voice` доступен в GitHub Actions и использует уже настроенный secret `OPENROUTER_API_KEY2`; live evaluation ещё не выполнялась. APK/EXE, физический Android/Windows и live Telegram не проверялись.
+
 Оценка на 2026-12-08. Проценты ниже — инженерная оценка состояния проекта, а не измеренный продуктовый KPI.
 
 ## Нужны ли гигабайты готовых ответов?
