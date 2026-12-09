@@ -379,3 +379,47 @@ def test_parse_and_merge_preserve_optional_scope_without_changing_legacy_entries
 
     assert merged["open_threads"][0]["scope"] == "проект Сказ"
     assert "scope" not in merged["open_threads"][1]
+
+
+def test_scoped_continuity_replay_keeps_project_context_across_short_followups():
+    from conversation_memory import build_continuity_query
+
+    memory = empty_continuity()
+    memory["open_threads"] = [
+        {"text": "Подготовить экран управления", "scope": "проект Сказ",
+         "status": "open", "source_kind": "direct_user", "evidence_ids": ["db:401"]},
+        {"text": "Подготовить экран управления", "scope": "проект Маяк",
+         "status": "open", "source_kind": "direct_user", "evidence_ids": ["db:402"]},
+    ]
+    memory["corrections"] = [
+        {"text": "Поправка: экран управления в проекте Сказ должен использовать общее ядро",
+         "scope": "проект Сказ", "status": "confirmed",
+         "source_kind": "explicit_correction", "evidence_ids": ["db:403"]},
+    ]
+
+    skaz_query = build_continuity_query(
+        "А что дальше?",
+        "Человек: Вернёмся к проекту Сказ. Экран управления должен использовать общее ядро.",
+    )
+    skaz_context = format_continuity(memory, skaz_query)
+
+    assert "scope: проект Сказ" in skaz_context
+    assert "scope: проект Маяк" not in skaz_context
+    assert "Поправка: экран управления" in skaz_context
+    assert skaz_context.index("corrections") < skaz_context.index("open_threads")
+
+    mayak_query = build_continuity_query(
+        "А что дальше?",
+        "Человек: Теперь переключимся на проект Маяк. Там тоже нужен экран управления.",
+    )
+    mayak_context = format_continuity(memory, mayak_query)
+
+    assert "scope: проект Маяк" in mayak_context
+    assert "scope: проект Сказ" not in mayak_context
+    assert "Поправка: экран управления" not in mayak_context
+
+    # Without an explicit project in the recent conversation, both relevant
+    # project threads remain available instead of guessing the intended scope.
+    general_context = format_continuity(memory, "Как продвигается экран управления?")
+    assert "scope: проект Сказ" in general_context
+    assert "scope: проект Маяк" in general_context

@@ -1,3 +1,16 @@
+# Актуальный checkpoint — 2026-12-09, после PR #34
+
+- База main: merge commit PR #34 795efaae12f60e21a9ea3cec7152c43fe6c701bb.
+- PR #32 (trusted continuity merge): Validate run 48364046923 SUCCESS — 528 passed, 61 subtests.
+- PR #33 (SQLite restart/replay): Validate run 48364619608 SUCCESS — 529 passed, 61 subtests.
+- PR #34 (project scope/correction priority): Validate run 48367319316 SUCCESS — 533 passed, 61 subtests; Android Python bundle audit, compileall и synthetic production dialogue replay прошли.
+- Неподтверждённые предположения больше не понижают доверенную память; scope сохраняется и участвует в дедупликации/retrieval; явные поправки имеют более высокий приоритет.
+- Текущая дополнительная проверка в ветке test/scoped-continuity-replay-coverage: связать build_continuity_query() с переключением между проектами и короткими follow-up, сохранив обе ветки контекста без смешивания. CI для этой ветки ещё не подтверждён.
+- Следующий большой приоритет после этой регрессии: расширять no-AI corpus и многоходовые production replay-цепочки; отдельно считать false positives/false negatives и проверять variety.
+- Квоту OpenRouter беречь. Не запускать live evaluation, не собирать APK/Gradle или Windows EXE без прямого распоряжения. Физические Windows/Android smoke tests остаются неподтверждёнными.
+
+---
+
 # Приоритет работы после решения владельца — 2026-12-09
 
 - Главное направление — развивать собственное офлайн-ядро и автономный runtime Сказа. Не тратить OpenRouter/free квоту на регулярные тесты; live voice evaluation отложена и остаётся опциональной, не блокирует разработку.
