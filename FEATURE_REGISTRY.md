@@ -1,6 +1,6 @@
 # Реестр функций Сказа
 
-Последняя подтверждённая сверка: 2026-12-09. Validate #1856 (run 48255854517) — 477 passed, 3 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли. Рабочая ветка fix/local-chat-runtime-and-creative-retrieval; APK/EXE не собирались.
+Последняя подтверждённая сверка: 2026-12-09. Validate #1882 (run 48314016127) — 495 passed, 3 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли. Рабочая ветка fix/local-chat-runtime-and-creative-retrieval; APK/EXE не собирались.
 
 ## Работает в коде
 
@@ -22,8 +22,8 @@
 | Межмировые находки | Артефакты, тетрадь, советы собеседников и последствия решений — `interworld_research.py` |
 | Лавка | Посещения и покупки — `shop.py` |
 | Инициатива | Редкие личные/групповые сообщения с паузами и ограничителями — `bot.py`, настройки хранения |
-| Архив переписок | Отдельные gzip JSONL snapshots в приватном GitHub; без шифрования; debounce и ограничение частоты — `bot.py`, `diagnostics.py` |
-| Диагностика | Отдельный поток технических событий без текста переписок и секретов — `diagnostics.py`; ограниченная телеметрия классификатора (intent/act/strategy/confidence) |
+| Архив переписок | Тексты переписок остаются в локальной SQLite; runtime export в GitHub отключён в `bot.py`, низкоуровневая compatibility-функция в `diagnostics.py` закрыта fail-closed. Исторические архивы в Git history — отдельный риск публичности, не считать их безопасными или зашифрованными. |
+| Диагностика | Allowlist технических событий, redaction, ротация JSONL и read-only SQLite health checks — `diagnostics.py`; загрузка отчёта блокируется, если GitHub API не подтвердил `private == true`; единый агрегированный health snapshot ещё не реализован. |
 | AI runtime state | Общие блокировки, дедупликация уведомлений о квоте и runtime-status — `ai_runtime_state.py` |
 | Восстановление анализа памяти | SQLite остаётся источником очереди: после запуска и по умолчанию каждые 5 минут (`SKAZ_MEMORY_RECOVERY_SECONDS`) цикл подбирает consent-разрешённые необработанные сообщения, запускает по одной личной/групповой задаче, чередуя области; не запускается при выключенном OpenRouter или активной дневной квоте — `bot.py`, `storage.py` |
 

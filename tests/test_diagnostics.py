@@ -148,56 +148,19 @@ def test_conversation_archive_paths_are_versioned_and_do_not_expose_raw_chat_ids
 
 
 
-def test_chat_archive_upload_uses_v2_path_and_completes_with_mock_github():
-    class FakeResponse:
-        def __init__(self, status, payload=None):
-            self.status = status
-            self.payload = payload or {}
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, exc_type, exc, traceback):
-            return False
-
-        async def json(self, content_type=None):
-            return self.payload
-
-    class FakeSession:
-        last_url = None
-        put_payload = None
-
-        def __init__(self, *args, **kwargs):
-            pass
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, exc_type, exc, traceback):
-            return False
-
-        def get(self, url, **kwargs):
-            type(self).last_url = url
-            return FakeResponse(404)
-
-        def put(self, url, **kwargs):
-            type(self).last_url = url
-            type(self).put_payload = kwargs.get("json")
-            return FakeResponse(201)
-
+def test_chat_archive_upload_is_a_fail_closed_compatibility_stub():
     records = [
         {"role": "user", "speaker": "Путник", "time": "2026-12-08T10:00:00Z", "text": "Привет"},
-        {"role": "assistant", "speaker": "Сказ", "time": "2026-12-08T10:00:01Z", "text": "Здравствуй"},
     ]
-    with patch.object(diagnostics.aiohttp, "ClientSession", FakeSession), \
-         patch.object(diagnostics, "record_diagnostic"):
+    with patch.object(
+        diagnostics.aiohttp,
+        "ClientSession",
+        side_effect=AssertionError("conversation export must never access GitHub"),
+    ), patch.object(diagnostics, "record_diagnostic") as record:
         result = asyncio.run(diagnostics.upload_chat_conversation("token", 270083159, records))
 
-    assert result is True
-    assert "conversations/v2/private_" in FakeSession.last_url
-    assert "270083159" not in FakeSession.last_url
-    assert FakeSession.put_payload["content"]
-    assert FakeSession.put_payload["message"].startswith("chore(conversations)")
+    assert result is False
+    record.assert_called_once_with("conversation_upload_skipped", stage="disabled")
 
 class SQLiteHealthInspectionTests(unittest.TestCase):
     def test_missing_database_is_reported_without_creating_it(self):
@@ -340,6 +303,8 @@ class AndroidPanelDiagnosticUploadTests(unittest.TestCase):
                 return False
 
             def get(self, url, **kwargs):
+                if url.endswith("/repos/" + diagnostics.REPOSITORY):
+                    return FakeResponse(200, {"private": True})
                 return FakeResponse(404)
 
             def put(self, url, **kwargs):
@@ -378,3 +343,55 @@ class AndroidPanelDiagnosticUploadTests(unittest.TestCase):
         report = gzip.decompress(compressed).decode("utf-8")
         assert "owner_panel_android_state_read_failed" in report
         assert "telegram_connected" in report
+    def test_android_panel_diagnostic_upload_refuses_public_repository(self):
+        class FakeResponse:
+            def __init__(self, status, payload=None):
+                self.status = status
+                self.payload = payload or {}
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, traceback):
+                return False
+
+            async def json(self, content_type=None):
+                return self.payload
+
+        class FakeSession:
+            put_called = False
+
+            def __init__(self, *args, **kwargs):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, traceback):
+                return False
+
+            def get(self, url, **kwargs):
+                return FakeResponse(200, {"private": False})
+
+            def put(self, url, **kwargs):
+                type(self).put_called = True
+                return FakeResponse(201)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            core_log = directory / "diagnostics.jsonl"
+            core_log.write_text(json.dumps({
+                "timestamp": "2026-12-09T10:00:00Z",
+                "event": "runtime_started",
+            }) + "\\n", encoding="utf-8")
+            with (
+                patch.object(diagnostics, "DATA_DIR", directory),
+                patch.object(diagnostics, "DIAGNOSTICS_FILE", core_log),
+                patch.object(diagnostics.aiohttp, "ClientSession", FakeSession),
+                patch.object(diagnostics, "record_diagnostic"),
+            ):
+                result = asyncio.run(diagnostics.upload_diagnostics("test-token"))
+
+        assert result is False
+        assert FakeSession.put_called is False
+\n

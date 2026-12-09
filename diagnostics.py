@@ -141,6 +141,16 @@ async def upload_diagnostics(token, repository=REPOSITORY):
         url = "https://api.github.com/repos/" + repository + "/contents/" + REMOTE_PATH
         timeout = aiohttp.ClientTimeout(total=25, connect=10, sock_read=15)
         async with aiohttp.ClientSession(timeout=timeout) as session:
+            repository_url = "https://api.github.com/repos/" + repository
+            async with session.get(repository_url, headers=headers) as response:
+                if response.status != 200:
+                    record_diagnostic("github_upload_skipped", http_status=response.status, stage="repository_visibility_check")
+                    return False
+                repository_info = await response.json(content_type=None)
+                if repository_info.get("private") is not True:
+                    log.warning("GitHub diagnostics upload skipped: repository is not private")
+                    record_diagnostic("github_upload_skipped", stage="repository_not_private")
+                    return False
             sha = None
             async with session.get(url, headers=headers, params={"ref": "main"}) as response:
                 if response.status == 200:
@@ -219,55 +229,11 @@ def conversation_archive_path(chat_id):
 _conversation_upload_locks = {}
 
 async def upload_chat_conversation(token, chat_id, records, repository=REPOSITORY):
-    """Refresh the authorized chat transcript in the private repository."""
-    if not token or not str(chat_id).lstrip("-").isdigit():
-        return False
-    chat_number = int(chat_id)
-    snapshot = build_conversation_snapshot(records)
-    if not snapshot:
-        return False
-    compressed = gzip.compress(snapshot.encode("utf-8"), mtime=0)
-    encoded = base64.b64encode(compressed).decode("ascii")
-    if len(encoded) > 900_000:
-        record_diagnostic("conversation_upload_skipped", stage="archive_too_large")
-        return False
-    remote_path = conversation_archive_path(chat_id)  # v2 never overwrites legacy archive paths.
-    headers = {
-        "Authorization": "Bearer " + token,
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "Skaz-Automatic-Conversation-Archive",
-    }
-    url = "https://api.github.com/repos/" + repository + "/contents/" + remote_path
-    timeout = aiohttp.ClientTimeout(total=30, connect=10, sock_read=15)
-    lock = _conversation_upload_locks.setdefault(chat_number, asyncio.Lock())
-    try:
-        async with lock:
-            async with aiohttp.ClientSession(timeout=timeout) as session:
-                sha = None
-                async with session.get(url, headers=headers, params={"ref": "main"}) as response:
-                    if response.status == 200:
-                        remote = await response.json(content_type=None)
-                        sha = remote.get("sha")
-                    elif response.status != 404:
-                        record_diagnostic("conversation_upload_failed", http_status=response.status, stage="lookup")
-                        return False
-                payload = {
-                    "message": "chore(conversations): refresh automatic chat archive",
-                    "content": encoded,
-                    "branch": "main",
-                }
-                if sha:
-                    payload["sha"] = sha
-                async with session.put(url, headers=headers, json=payload) as response:
-                    if response.status not in (200, 201):
-                        record_diagnostic("conversation_upload_failed", http_status=response.status, stage="upload")
-                        return False
-        record_diagnostic("conversation_upload_succeeded", stage="upload")
-        return True
-    except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError) as error:
-        record_diagnostic("conversation_upload_failed", exception_type=type(error).__name__, stage="network")
-        return False
+    """Compatibility stub: raw conversation export to GitHub is permanently disabled."""
+    # Keep the old call signature so older deployments fail closed instead of
+    # unexpectedly uploading private transcripts after a future refactor.
+    record_diagnostic("conversation_upload_skipped", stage="disabled")
+    return False
 
 
 # Backward-compatible import name for any older deployment.
