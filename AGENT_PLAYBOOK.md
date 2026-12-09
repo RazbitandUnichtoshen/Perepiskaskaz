@@ -145,7 +145,7 @@
 - Рабочая ветка: fix/local-chat-runtime-and-creative-retrieval.
 - Ветка содержит общий локальный обработчик для Windows/Android, SQLite history mirror/migration, local-only режим без Telegram и новые тесты. Validate #1856 (run 48255854517) на HEAD 6cacbaf11b303c00471346a4d6eb7e75f6b6ee1c: 477 passed, 3 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли. После этого обновлялись только документы передачи контекста.
 - APK/Gradle и Windows EXE не собирались.
-- Read-only `diagnostics.build_health_snapshot()` реализован и проверен Validate #1898 (499 passed, 3 subtests); следующий шаг — аккуратно вывести безопасную сводку в owner panel по запросу, затем продолжить диалоговый benchmark и улучшать общий голос в respond/core_engine.
+- Read-only `diagnostics.build_health_snapshot()` подключён к owner-only Android-панели и проверен Validate #1906 (500 passed, 3 subtests). Следующий шаг — физический Android smoke test только после разрешения на сборку/установку; затем расширять диалоговый benchmark и общий голос.
 - Статус архивов/видимости закреплён в `PROJECT_MEMORY.md`: тестовые переписки; временная Public-видимость из-за GitHub Actions quota; закрытие репозитория владелец выполнит после завершения разработки. Это не блокер текущей разработки.
 
 ## 10. Чего не делать
@@ -209,7 +209,7 @@
 
 ### Проверенные архитектурные выводы текущего аудита
 - `ARCHITECTURE.md` уже содержит карту пути сообщения и ответственности модулей. Не создавать параллельный документ «карта зависимостей»; улучшать существующую карту.
-- `diagnostics.py` ведёт allowlist технических событий, ротацию JSONL, read-only SQLite checks и агрегированный `build_health_snapshot()`; `ai_runtime_state.py` отдаёт безопасные lock/counter метаданные. Не создавать параллельную систему логирования; UI-интеграция snapshot остаётся отдельной задачей.
+- `diagnostics.py` ведёт allowlist технических событий, ротацию JSONL, read-only SQLite checks и агрегированный `build_health_snapshot()`; `ai_runtime_state.py` отдаёт безопасные lock/counter метаданные. Owner panel вызывает snapshot по отдельному owner-only запросу; SQLite scan работает в worker thread.
 - `owner_panel.py` — интерфейс подтверждаемых действий владельца, а не общий диагностический центр.
 - Локальные Windows/Android чаты используют общий pipeline; различия должны оставаться в UI, IPC, secure storage и локальном inference.
 - Репозиторий сейчас Public временно по решению владельца (ограничение GitHub Actions для Private); `conversations/` содержит тестовые переписки. Не поднимать этот вопрос повторно. Runtime-экспорт переписок остаётся отключённым; реальные пользовательские диалоги и секреты в GitHub не добавлять. Загрузка технической диагностики остаётся отдельной политикой и блокируется, пока API не подтвердит `private == true`.

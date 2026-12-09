@@ -262,3 +262,11 @@ Validate #1279 (`48073719656`) passed on 2026-12-08, including Python compilatio
 - Snapshot не читает содержимое status-файлов, owner-panel drafts, переписки или prompts; пути файлов не возвращаются. Он не запускает ремонт/создание БД.
 - Validate #1898 (run `48317490260`) — success: **499 passed, 3 subtests passed**; Android bundle audit, compileall и synthetic production dialogue replay также прошли.
 - Snapshot пока не подключён к UI панели владельца; интегрировать отдельным действием, не выполнять тяжёлый integrity scan на каждом heartbeat.
+
+
+## Health snapshot в панели владельца — 2026-12-09
+- Android `OwnerPanelActivity` получила кнопку «Проверить состояние» и блок безопасного отображения health snapshot.
+- IPC request `health` проходит обязательную проверку закреплённого owner ID; чужой запрос не запускает сбор snapshot.
+- `owner_panel_loop` вызывает SQLite/diagnostic inspection через `asyncio.to_thread`, чтобы не блокировать основной event loop. Снимок сохраняется в `owner_panel/state.json` и остаётся доступен UI после обработки запроса.
+- Validate #1906 (run `48318950368`) — success: **500 passed, 3 subtests passed**; Android bundle audit, compileall и synthetic production dialogue replay прошли.
+- Gradle/APK и физический Android UI smoke test не запускались; выполнить только после прямого разрешения владельца.

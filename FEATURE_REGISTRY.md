@@ -23,7 +23,7 @@
 | Лавка | Посещения и покупки — `shop.py` |
 | Инициатива | Редкие личные/групповые сообщения с паузами и ограничителями — `bot.py`, настройки хранения |
 | Архив переписок | Runtime export реальных переписок в GitHub отключён в `bot.py`; compatibility-функция закрыта fail-closed. Владелец подтвердил: существующие `conversations/` — тестовые переписки. Репозиторий временно Public из-за лимита GitHub Actions для Private; владелец сам закроет его после завершения разработки. Не блокирует текущую работу. |
-| Диагностика | Allowlist событий, redaction, ротация JSONL, read-only SQLite checks и `build_health_snapshot()` (SQLite + AI runtime locks/counters + status-file metadata + diagnostic event summary). Тексты и содержимое status-файлов не читаются. Upload требует подтверждённой `private == true`. Snapshot пока не выведен в UI панели владельца. |
+| Диагностика | `build_health_snapshot()` объединяет SQLite, AI runtime locks/counters, метаданные status-файлов и сводку diagnostic events. Android OwnerPanelActivity имеет owner-only кнопку «Проверить состояние»; запрос проверяет owner ID, выполняет SQLite inspection в worker thread и выводит только безопасные статусы. Python CI зелёный; физический Android UI не проверен. Upload требует `private == true`. |
 | AI runtime state | Общие блокировки, дедупликация уведомлений о квоте и runtime-status — `ai_runtime_state.py` |
 | Восстановление анализа памяти | SQLite остаётся источником очереди: после запуска и по умолчанию каждые 5 минут (`SKAZ_MEMORY_RECOVERY_SECONDS`) цикл подбирает consent-разрешённые необработанные сообщения, запускает по одной личной/групповой задаче, чередуя области; не запускается при выключенном OpenRouter или активной дневной квоте — `bot.py`, `storage.py` |
 

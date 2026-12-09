@@ -877,3 +877,13 @@
 - Регрессионные тесты доказывают, что тексты БД, bearer-секреты из status-файла и черновики панели не попадают в snapshot; отсутствующая/повреждённая БД не создаётся и не исправляется.
 - Validate #1898 (`48317490260`) — success: **499 passed, 3 subtests passed**; Android bundle audit, compileall и synthetic production dialogue replay прошли.
 - UI-интеграция snapshot в owner panel остаётся следующим шагом.
+
+
+## 2026-12-09 — health snapshot подключён к панели владельца
+
+- Добавлен owner-only IPC запрос `health`, защищённый тем же pinned owner ID, что и остальные команды панели.
+- Android OwnerPanelActivity получила кнопку «Проверить состояние» и отдельный блок для безопасного отчёта о SQLite, AI locks/quota counters, состоянии файла панели и последних диагностических событиях.
+- Результат сохраняется в `state.json`; полная SQLite-проверка выполняется в `asyncio.to_thread`, чтобы не блокировать event loop.
+- Добавлены регрессии на owner gate, async provider и сохранение snapshot в state-файл.
+- Validate #1906 (`48318950368`) — success: **500 passed, 3 subtests passed**; Android bundle audit, compileall и synthetic production dialogue replay прошли.
+- APK/Gradle и физический Android smoke test не выполнялись.

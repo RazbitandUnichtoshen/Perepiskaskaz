@@ -72,7 +72,7 @@ flowchart TD
 | `living_world.py` | Суточный цикл мира, связывание доменов и летопись | Дублировать хранилище/SQL или определять Telegram-команды |
 | `npc_life.py` | Распорядок NPC, инициативы, встречи, отношения и последствия | Владеть общим временем/географией или Telegram transport |
 | `adventures.py`, `skaz_projects.py`, `interworld_research.py`, `shop.py` | Отдельные игровые домены: приключения, проекты, находки, лавка | Дублировать друг друга или напрямую отправлять сообщения |
-| `owner_panel.py` | Панель владельца: запросы, черновики, подтверждение, очередь и календарь владельца | Подменять календарь/встречи NPC из `npc_life.py` |
+| `owner_panel.py` | Панель владельца: запросы, черновики, подтверждение, очередь, календарь и owner-only health snapshot по запросу; SQLite health inspection выполняется в worker thread | Подменять календарь/встречи NPC из `npc_life.py` |
 | `diagnostics.py` | Allowlist технических событий, ротация JSONL, redaction секретов, read-only SQLite checks и агрегированный `build_health_snapshot()`; диагностическая выгрузка требует подтверждённой Private-видимости репозитория | Записывать тексты переписок, промпты, черновики владельца, токены и секреты; выгружать переписки в GitHub |
 
 ## Почему некоторые файлы не объединяем
@@ -137,4 +137,5 @@ desktop/skaz_desktop.py is a Windows UI/host adapter. Its local chat calls bot.p
 - Перед любой загрузкой диагностического отчёта код обязан запросить метаданные репозитория через GitHub API и убедиться, что `private == true`. Для Public репозитория загрузка запрещена.
 - Экспорт переписок в GitHub отключён на уровне bot runtime и дополнительно закрыт fail-closed compatibility-функцией в `diagnostics.py`. Наличие токена не включает архивирование.
 - `diagnostics.build_health_snapshot()` объединяет read-only SQLite checks, безопасный снимок `AIRuntimeState`, метаданные status-файлов (только `stat`, без чтения содержимого) и сводку allowlisted diagnostic log (только имена событий/времена). Секреты, пути, тексты переписок, prompts и owner drafts не возвращаются.
-- Helper покрыт тестами, но пока не подключён к экрану панели владельца; следующий этап — отдельное безопасное отображение/запрос из панели без тяжёлого integrity scan на каждом heartbeat.
+- Snapshot вызывается из Android-панели владельца отдельным owner-only запросом `health`; результат сохраняется в `state.json` и отображается в блоке «Состояние ядра». Полная SQLite-проверка выполняется в `asyncio.to_thread`, а не блокирует event loop.
+- Источник `state.json` и UI проверены статически и Python-регрессиями; физический Android smoke test/Gradle build не выполнялись.

@@ -44,7 +44,8 @@
 
 ## P1 — панель владельца и Android runtime
 - [x] Реализовать `diagnostics.build_health_snapshot()` поверх `diagnostics.py`, `ai_runtime_state.py`, SQLite, status-файлов и allowlisted diagnostic log; snapshot не читает переписки, prompts, owner drafts или status-file contents. Validate #1898: 499 passed, 3 subtests.
-- [ ] Подключить snapshot к панели владельца по отдельному запросу/обновлению; не запускать полный SQLite integrity scan на каждом heartbeat и не выводить черновики/секреты.
+- [x] Подключить snapshot к Android-панели владельца: отдельная owner-only кнопка/IPC request `health`, сохранение результата в `state.json`, безопасный краткий вывод. SQLite inspection уходит в worker thread; тесты проверяют owner gate и сохранение snapshot. Validate #1906: 500 passed, 3 subtests.
+- [ ] Физически проверить кнопку и отображение health snapshot на Android после отдельного разрешения на сборку/установку.
 - [ ] На физическом Android проверить экран владельца и полный цикл: адресат → черновик → предпросмотр → подтверждение/отмена → журнал; проверить календарь и отложенную отправку.
 - [ ] Проверить запуск/остановку Android-службы, force-stop/relaunch и сохранность локальной SQLite-памяти.
 - [ ] Проверить реальный inference Qwen3/LiteRT-LM на устройстве: backend, скорость, удержание контекста и возврат к офлайн-ядру. Не делать вывод по одной компиляции.
