@@ -154,4 +154,4 @@
 - Local chat не регистрирует нового Telegram private contact и не запускает повторные background loops, если Telegram runtime уже активен.
 - Тесты покрывают ошибки IPC, пустую/повреждённую историю, повторный импорт, отказ ИИ и отсутствие Telegram/OpenRouter.
 
-Текущая ветка fix/local-chat-runtime-and-creative-retrieval содержит реализацию общего пути и новые регрессии; CI после последнего изменения ещё ожидается. APK/Gradle, Windows EXE и физические устройства не проверялись и не запускаются без прямого распоряжения владельца.
+Validate #1854 (run 48253875395) на кодовом HEAD 0ed828fa9c2909a42138c972e9e68083e1bdecfa: success, 477 passed, 3 subtests. Android bundle audit: 29 root modules packaged, 27 reachable modules checked; compileall и synthetic dialogue lab прошли. Документационные изменения после этого CI не меняли Python runtime. APK/Gradle, Windows EXE и физические устройства не проверялись и не запускаются без прямого распоряжения владельца.

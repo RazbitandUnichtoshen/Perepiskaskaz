@@ -3,7 +3,7 @@
 Windows-пульт использует те же Python-модули и правила диалога, что Android: bot.py, core_engine.py, ai_orchestrator.py, storage.py, owner_panel.py, книжный поиск, память, мир и диагностику. Это не отдельный персонаж и не отдельная реализация логики общения.
 
 ## Запуск
-1. Останови службу Сказа на Android. Один Telegram Bot Token нельзя одновременно обслуживать двумя polling-процессами.
+1. Если хочешь запускать Telegram polling из Windows, останови Telegram-службу на Android: один Bot Token нельзя одновременно обслуживать двумя polling-процессами. Для одного только локального окна общения ничего останавливать не нужно — оно не подключается к Telegram.
 2. Установи Ollama (необязательно) и загрузи модель: ollama pull qwen2.5:3b.
 3. Открой Skaz.exe, введи Telegram Bot Token и при необходимости OpenRouter API Key / GitHub token.
 4. Сохрани настройки, подтверди, что Android runtime остановлен, и нажми запуск.
