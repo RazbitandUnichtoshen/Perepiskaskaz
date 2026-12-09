@@ -158,7 +158,17 @@ def test_reflective_offline_answers_vary_without_losing_the_question():
 
 
 def test_reflective_fallback_does_not_guess_at_factual_science_questions():
-    answer = ordinary_fallback(77, "Как ты думаешь, сколько градусов на поверхности Солнца?")
+    world = {
+        "location": "Соляной ряд",
+        "weather": "мелкий дождь",
+        "adventure": "Проверяю следы старого посыльного.",
+    }
+    answer = ordinary_fallback(
+        77, "Как ты думаешь, сколько градусов на поверхности Солнца?",
+        life_state=world,
+    )
     assert "готовая цель" not in answer.casefold()
     assert "смысл жизни" not in answer.casefold()
+    assert "жив-здоров" not in answer.casefold()
+    assert "мелкий дождь" not in answer.casefold()
     assert any(term in answer.casefold() for term in ("не уверен", "не хватает", "не хочу гадать"))
