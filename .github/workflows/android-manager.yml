@@ -2,6 +2,24 @@ name: Build Skaz Manager APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android-manager/**'
+      - '*.py'
+      - 'bot/**'
+      - 'lore/**'
+      - 'creative/**'
+      - '.github/workflows/android-manager.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'android-manager/**'
+      - '*.py'
+      - 'bot/**'
+      - 'lore/**'
+      - 'creative/**'
+      - '.github/workflows/android-manager.yml'
 
 concurrency:
   group: skaz-android-${{ github.ref }}
