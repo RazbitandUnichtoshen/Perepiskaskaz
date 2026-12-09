@@ -1270,8 +1270,10 @@ async def respond(update,context):
         # offline turn, regardless of provider availability. Only uncertain
         # turns are routed to OpenRouter/Qwen; their failure falls back again
         # through the deterministic core before ordinary canned dialogue.
-        creative_life_needs_model = bool(creative_life_context) and dialogue_decision["intent"] not in {"crisis", "crisis_support", "emotional_support", "self_harm", "emergency", "safety"}
-        if (not artifact_consultation or artifact_consultation.get("status") != "advice_received") and not creative_life_needs_model:
+        # The deterministic core gets first refusal even when a story is available.
+        # A known offline answer (e.g. current activity/weather) must not be hijacked
+        # by an unrelated active story; uncertain/story turns still fall through to AI.
+        if not artifact_consultation or artifact_consultation.get("status") != "advice_received":
             core_answer = core_respond(
                 content, context=context_text, has_image=bool(image_bytes),
                 life_state=life_state_for_core, variant_seed=str(chat_id),
