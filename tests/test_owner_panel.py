@@ -69,6 +69,30 @@ def test_publish_state_contains_fresh_health_and_owner(tmp_path, monkeypatch):
     assert state["inbox_depth"] == 0
 
 
+def test_owner_panel_health_request_is_owner_gated_and_returns_snapshot(tmp_path, monkeypatch):
+    setup_database(tmp_path, monkeypatch)
+    calls = []
+    provider = lambda: calls.append(True) or {"schema_version": 1, "database": {"readable": True}}
+
+    class FakeApp:
+        bot = object()
+
+    rejected = asyncio.run(owner_panel._handle_request(
+        {"type": "health", "owner_id": "901"}, FakeApp(), "900", lambda: "system", None, None,
+        health_snapshot_provider=provider,
+    ))
+    assert rejected["status"] == "rejected"
+    assert calls == []
+
+    accepted = asyncio.run(owner_panel._handle_request(
+        {"type": "health", "owner_id": "900"}, FakeApp(), "900", lambda: "system", None, None,
+        health_snapshot_provider=provider,
+    ))
+    assert accepted["status"] == "health_ready"
+    assert accepted["health_snapshot"]["schema_version"] == 1
+    assert calls == [True]
+
+
 def test_owner_panel_draft_requires_pinned_owner_and_known_private_chat(tmp_path, monkeypatch):
     setup_database(tmp_path, monkeypatch)
     storage.register_private_contact(101, "2026-12-08T10:00:00Z")

@@ -2298,7 +2298,8 @@ async def start_background_loops(app):
     panel_data_dir = Path(os.getenv("SKAZ_DATA_DIR", str(Path(__file__).parent)))
     app.create_task(
         owner_panel_loop(app, panel_data_dir, SUPERADMIN_TELEGRAM_ID,
-                         build_skaz_system_prompt, ask_ai, schedule_chat_archive_sync),
+                         build_skaz_system_prompt, ask_ai, schedule_chat_archive_sync,
+                         runtime_state=ai_runtime_state),
         name="skaz-owner-panel",
     )
     app.create_task(

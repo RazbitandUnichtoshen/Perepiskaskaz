@@ -458,6 +458,8 @@ class AggregateHealthSnapshotTests(unittest.TestCase):
             assert snapshot["database"]["exists"] is False
             assert snapshot["status_files"]["runtime"]["configured"] is False
             assert snapshot["diagnostics"]["exists"] is False
+            empty_status_map = diagnostics.build_health_snapshot(db_path=missing, status_paths={}, diagnostics_path=root / "missing.jsonl")
+            assert empty_status_map["status_files"] == {}
             damaged = diagnostics.build_health_snapshot(db_path=corrupt, status_paths={}, diagnostics_path=root / "missing.jsonl")
             assert damaged["database"]["exists"] is True
             assert damaged["database"]["readable"] is False

@@ -324,7 +324,7 @@ def _diagnostic_log_summary(path):
 def build_health_snapshot(runtime_state=None, db_path=None, status_paths=None, diagnostics_path=None):
     """Build a read-only operational snapshot without opening conversations, prompts, or owner drafts."""
     database = inspect_sqlite_database(db_path)
-    configured_status_paths = status_paths or {
+    configured_status_paths = status_paths if status_paths is not None else {
         "runtime": os.getenv("SKAZ_STATUS_FILE", "").strip(),
         "owner_panel": DATA_DIR / "owner_panel" / "state.json",
     }

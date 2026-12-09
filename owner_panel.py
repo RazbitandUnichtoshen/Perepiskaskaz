@@ -15,7 +15,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 from storage import connect, get_person_profile, get_chat_archive_records, save_skaz_diary, register_private_contact
-from diagnostics import record_diagnostic
+from diagnostics import record_diagnostic, build_health_snapshot
 
 log = logging.getLogger("chronicle.owner_panel")
 ACTION_TYPES = {"message", "reply", "event"}
@@ -209,11 +209,22 @@ def _build_draft_prompt(action_type, intention, profile, recent, event_at='', ev
     )
 
 
-async def _handle_request(request, app, owner_id, build_system_prompt, ask_ai, schedule_archive):
+async def _handle_request(request, app, owner_id, build_system_prompt, ask_ai, schedule_archive, health_snapshot_provider=None):
     request_type = str(request.get("type") or "")
     supplied_owner = str(request.get("owner_id") or "")
     if not owner_id or supplied_owner != str(owner_id):
         return {"status": "rejected", "message": "Проверка владельца не пройдена."}
+
+    if request_type == "health":
+        if health_snapshot_provider is None:
+            return {"status": "failed", "message": "Диагностика пока недоступна."}
+        try:
+            return {"status": "health_ready", "message": "Снимок состояния обновлён.",
+                    "health_snapshot": health_snapshot_provider()}
+        except Exception as error:
+            record_diagnostic("owner_panel_health_snapshot_failed", component="python_panel",
+                              operation="health_snapshot", status="failed", error_type=type(error).__name__)
+            return {"status": "failed", "message": "Не удалось собрать снимок состояния."}
 
     if request_type == "draft":
         target_id = int(request.get("target_chat_id") or 0)
@@ -339,7 +350,7 @@ async def _handle_request(request, app, owner_id, build_system_prompt, ask_ai, s
     return {"status": "rejected", "message": "Неизвестный запрос."}
 
 
-def _publish_state(data_dir, owner_id, last_result=None):
+def _publish_state(data_dir, owner_id, last_result=None, health_snapshot=None):
     root, inbox, state_path = _panel_paths(data_dir)
     _ensure_schema()
     with connect() as db:
@@ -372,6 +383,7 @@ def _publish_state(data_dir, owner_id, last_result=None):
             "recipient_count": len(recipients),
         },
         "last_result": last_result or {},
+        "health_snapshot": health_snapshot or {},
     })
 
 
@@ -382,7 +394,7 @@ def _ensure_owner_contact(owner_id):
     return _list_private_recipients(owner_id) if owner_id else []
 
 
-async def owner_panel_loop(app, data_dir, owner_id, build_system_prompt, ask_ai, schedule_archive):
+async def owner_panel_loop(app, data_dir, owner_id, build_system_prompt, ask_ai, schedule_archive, runtime_state=None):
     """Poll app-private requests; all Telegram operations stay on the bot event loop."""
     _, inbox, _ = _panel_paths(data_dir)
     _ensure_schema()
@@ -392,6 +404,7 @@ async def owner_panel_loop(app, data_dir, owner_id, build_system_prompt, ask_ai,
         _ensure_owner_contact(owner_id)
     started = time.monotonic()
     last_heartbeat = 0.0
+    last_health_snapshot = None
     log.info("Owner panel IPC started")
     record_diagnostic(
         "owner_panel_started", component="python_panel", operation="startup",
@@ -441,9 +454,21 @@ async def owner_panel_loop(app, data_dir, owner_id, build_system_prompt, ask_ai,
                     target_is_owner=int(request.get("target_chat_id") or 0) == int(owner_id or 0),
                 )
                 try:
+                    def collect_health():
+                        return build_health_snapshot(
+                            runtime_state=runtime_state,
+                            db_path=Path(data_dir) / "group_chronicle.db",
+                            status_paths={
+                                "runtime": os.getenv("SKAZ_STATUS_FILE", "").strip(),
+                                "owner_panel": Path(data_dir) / "owner_panel" / "state.json",
+                            },
+                        )
                     last_result = await _handle_request(
-                        request, app, owner_id, build_system_prompt, ask_ai, schedule_archive
+                        request, app, owner_id, build_system_prompt, ask_ai, schedule_archive,
+                        health_snapshot_provider=collect_health,
                     )
+                    if last_result.get("health_snapshot") is not None:
+                        last_health_snapshot = last_result.pop("health_snapshot")
                 except Exception as error:
                     log.exception("Owner panel request failed (%s)", type(error).__name__)
                     last_result = {"status": "failed", "message": "Внутренняя ошибка панели."}
@@ -461,7 +486,7 @@ async def owner_panel_loop(app, data_dir, owner_id, build_system_prompt, ask_ai,
             due_result = await _deliver_due_actions(app, owner_id, schedule_archive)
             if due_result:
                 last_result = due_result
-            _publish_state(data_dir, owner_id, last_result)
+            _publish_state(data_dir, owner_id, last_result, health_snapshot=last_health_snapshot)
         except asyncio.CancelledError:
             raise
         except Exception as error:

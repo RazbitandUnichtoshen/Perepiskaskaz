@@ -47,6 +47,7 @@ public class OwnerPanelActivity extends Activity {
     private EditText deliverAtField;
     private TextView calendarView;
     private TextView statusView;
+    private TextView healthView;
     private TextView previewView;
     private TextView historyView;
     private Button draftButton;
@@ -121,6 +122,13 @@ public class OwnerPanelActivity extends Activity {
         statusView.setPadding(dp(13), dp(12), dp(13), dp(12));
         statusView.setBackgroundColor(0xFF202833);
         root.addView(statusView, matchWrap());
+
+        section(root, "СОСТОЯНИЕ ЯДРА");
+        healthView = text("Снимок ещё не запрашивали.", 0xFF9BA7B4, 12);
+        healthView.setPadding(dp(12), dp(10), dp(12), dp(10));
+        healthView.setBackgroundColor(0xFF1A2029);
+        root.addView(healthView, matchWrap());
+        root.addView(button("ПРОВЕРИТЬ СОСТОЯНИЕ", v -> requestHealthCheck()), buttonParams());
 
         section(root, "КОМУ ОБРАТИТЬСЯ");
         recipientSpinner = new Spinner(this);
@@ -224,6 +232,19 @@ public class OwnerPanelActivity extends Activity {
         View view = actionGroup.findViewById(selected);
         if (view instanceof RadioButton && view.getTag() != null) return String.valueOf(view.getTag());
         return "message";
+    }
+
+    private void requestHealthCheck() {
+        JSONObject request = new JSONObject();
+        try {
+            request.put("type", "health");
+            request.put("owner_id", OWNER_TELEGRAM_ID);
+            enqueue(request);
+            statusView.setText("Проверяю ядро, базу и служебные сигналы…");
+        } catch (Exception error) {
+            recordPanelEvent("health_request_enqueue_failed", "health", "error", error.getClass().getSimpleName(), -1, -1);
+            statusView.setText("Не удалось запросить диагностику.");
+        }
     }
 
     private void requestDraft() {
@@ -370,6 +391,7 @@ public class OwnerPanelActivity extends Activity {
             if (health != null && !"ok".equals(health.optString("database", "ok"))) {
                 recordPanelEvent("backend_health_warning", "read_state", "warning", "", -1, -1);
             }
+            renderHealthSnapshot(data.optJSONObject("health_snapshot"));
         } catch (Exception error) {
             String type = error.getClass().getSimpleName();
             if (!type.equals(lastLoggedStateError) || System.currentTimeMillis() - lastStateDiagnosticAt > 60000) {
@@ -379,6 +401,37 @@ public class OwnerPanelActivity extends Activity {
             }
             statusView.setText("Не удалось прочитать состояние панели: " + type);
         }
+    }
+
+    private void renderHealthSnapshot(JSONObject snapshot) {
+        if (snapshot == null || snapshot.length() == 0) return;
+        JSONObject database = snapshot.optJSONObject("database");
+        JSONObject runtime = snapshot.optJSONObject("runtime");
+        JSONObject statuses = snapshot.optJSONObject("status_files");
+        JSONObject ownerStatus = statuses == null ? null : statuses.optJSONObject("owner_panel");
+        JSONObject diagnostic = snapshot.optJSONObject("diagnostics");
+        boolean databaseOk = database != null && database.optBoolean("exists")
+                && database.optBoolean("readable") && database.optBoolean("quick_check_ok")
+                && database.optBoolean("integrity_check_ok");
+        StringBuilder report = new StringBuilder();
+        report.append("База данных: ").append(databaseOk ? "исправна" : "есть проблема/не проверена");
+        if (database != null) report.append(" · ").append(database.optLong("size_bytes", 0) / 1024).append(" КБ");
+        if (runtime != null) {
+            report.append("\\nAI очередь: ").append(runtime.optBoolean("request_lock_locked") ? "занята" : "свободна");
+            report.append(" · локальная модель: ").append(runtime.optBoolean("local_model_lock_locked") ? "занята" : "свободна");
+            report.append(" · квотных уведомлений: ").append(runtime.optInt("quota_notice_count", 0));
+        }
+        if (ownerStatus != null) {
+            report.append("\\nПанель: ").append(ownerStatus.optBoolean("exists") ? "файл состояния есть" : "файл состояния отсутствует");
+            if (ownerStatus.has("age_seconds")) report.append(" · возраст ").append(ownerStatus.optLong("age_seconds")).append(" сек.");
+        }
+        if (diagnostic != null) {
+            report.append("\\nСобытий в журнале: ").append(diagnostic.optInt("event_count", 0));
+            String latest = diagnostic.optString("latest_event", "");
+            if (!latest.isEmpty()) report.append(" · последнее: ").append(latest);
+        }
+        healthView.setText(report.toString());
+        if (!databaseOk) recordPanelEvent("backend_health_warning", "health_snapshot", "warning", "", -1, -1);
     }
 
     private long stateAgeSeconds(String timestamp) {
