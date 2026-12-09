@@ -77,7 +77,7 @@ def test_local_prompt_contains_distinctive_skaz_identity():
 
 def test_local_model_output_removes_leaked_placeholders_and_hidden_markers():
     result = local_model._sanitize_local_model_output(
-        "Под <Date> деревьями лежал ключ. [[SKAZ_SECRET hidden=true]]"
+        "Сказ: /think\nПод <Date> деревьями лежал ключ. [[SKAZ_SECRET hidden=true]]"
     )
     assert result == "Под деревьями лежал ключ."
 
