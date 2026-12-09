@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import bot  # noqa: E402
+import creative_life  # noqa: E402
 
 SCENARIOS_PATH = ROOT / "eval" / "runtime_dialogue_scenarios.json"
 
@@ -51,6 +52,8 @@ class DialogueHarness:
         self.transcript = []
         self.prompts = []
         self.sent = []
+        self.creative_events = []
+        self.world_day = 1
         self.turn_number = 0
         self._stack = None
 
@@ -72,7 +75,7 @@ class DialogueHarness:
             "is_superadmin_user": lambda *a, **k: False,
             "get_preferred_name": lambda *a, **k: "Тестовый собеседник",
             "search_messages": lambda *a, **k: [],
-            "advance_living_world": _world_state,
+            "advance_living_world": self._advance_living_world,
             "format_world_context": lambda *a, **k: "Изолированное тестовое состояние мира.",
             "format_interworld_context": lambda *a, **k: "",
             "format_adventure_context": lambda *a, **k: "",
@@ -90,6 +93,8 @@ class DialogueHarness:
             "record_diagnostic": lambda *a, **k: None,
             "send_reply_parts": self._send_reply_parts,
             "record_canon_stories_from_reply": lambda *a, **k: None,
+            "build_creative_life_context": self._creative_life_context,
+            "record_creative_life_event": self._record_creative_life_event,
             "save_skaz_diary": self._save_diary,
             "schedule_chat_archive_sync": lambda *a, **k: None,
             "ask_ai": self._ask_ai,
@@ -107,6 +112,76 @@ class DialogueHarness:
         if self._stack:
             self._stack.close()
         return False
+
+    def _advance_living_world(self):
+        state = _world_state()
+        state["snapshot"]["day_index"] = self.world_day
+        state["life_ledger_context"] = "\n".join(
+            "- Прожитое событие: " + str(event.get("summary") or "")
+            for event in self.creative_events
+        )
+        self.world_day += 1
+        return state
+
+    def _creative_life_context(self, query, day_index=None):
+        stories = creative_life.load_creative_life_stories()
+        folded_query = str(query).casefold()
+        generic_life = folded_query.strip(" ?!.") in {
+            "как дела", "как у тебя дела", "как ты", "чем занимаешься",
+            "что делаешь", "что нового",
+        }
+        story = None
+        scene = None
+        active = False
+        previous_outcomes = []
+        if self.creative_events:
+            last = self.creative_events[-1]
+            if day_index is not None and int(day_index) <= int(last["day_index"]):
+                return "", set()
+            story_id = last["story"]["story_id"]
+            story = next((item for item in stories if item["story_id"] == story_id), None)
+            next_scene = last["choice"].get("next_scene_id")
+            if not story or not next_scene:
+                return "", set()
+            scene = next((item for item in story["scenes"] if item["scene_id"] == next_scene), None)
+            active = True
+            previous_outcomes = [
+                str(item.get("summary") or "")
+                for item in self.creative_events
+                if item["story"]["story_id"] == story_id
+            ]
+            if not scene or not generic_life and not any(
+                keyword in folded_query for keyword in scene.get("trigger_keywords", [])
+            ):
+                return "", set()
+        else:
+            for candidate in stories:
+                opening = candidate["scenes"][0]
+                if any(keyword in folded_query for keyword in opening.get("trigger_keywords", [])):
+                    story, scene = candidate, opening
+                    break
+            if not story:
+                return "", set()
+        context = (
+            "ВОЗМОЖНОЕ ПРОДОЛЖЕНИЕ ТВОЕЙ ЛИЧНОЙ ЖИЗНИ (не книжный канон): "
+            f"{story['title']} [{story['story_id']}], сцена {scene['scene_id']}. "
+            + ("Статус: уже начатая ветка. " if active else "Статус: авторская возможность, ещё не прожита. ")
+            + str(scene.get("prompt") or "")
+            + " Варианты: " + "; ".join(choice.get("label", choice["choice_id"]) for choice in scene["choices"])
+            + ". Выбери сам, участвовать ли; можешь отказаться или уйти. "
+            + ("Уже прожито: " + " ".join(previous_outcomes) + ". " if previous_outcomes else "")
+            + "Если сцена реально произошла, добавь служебную метку в конце ответа."
+        )
+        return context, {(story["story_id"], scene["scene_id"])}
+
+    def _record_creative_life_event(self, event, day_index, created_at):
+        self.creative_events.append({**event, "day_index": int(day_index)})
+        return {
+            "created": True,
+            "story_id": event["story"]["story_id"],
+            "scene_id": event["scene"]["scene_id"],
+            "choice_id": event["choice"]["choice_id"],
+        }
 
     def _get_recent_messages(self, chat_id, limit=100):
         return list(self.messages[-limit:])
@@ -238,6 +313,15 @@ def run_suite(path=SCENARIOS_PATH):
                         failures.append({"turn": index, "reason": "forbidden_signal:" + str(token)})
                 if turn.get("must_differ_from_previous") and answer == previous:
                     failures.append({"turn": index, "reason": "repeated_previous_reply"})
+                expected_event_count = turn.get("expected_creative_event_count")
+                if expected_event_count is not None and len(harness.creative_events) != expected_event_count:
+                    failures.append({"turn": index, "reason": "creative_event_count_mismatch"})
+                expected_choice = turn.get("expected_creative_choice")
+                if expected_choice and (
+                    not harness.creative_events
+                    or harness.creative_events[-1]["choice"]["choice_id"] != expected_choice
+                ):
+                    failures.append({"turn": index, "reason": "creative_choice_not_persisted"})
                 for token in turn.get("prompt_contains", []):
                     prompt = harness.prompts[-1]["prompt"] if harness.prompts else ""
                     if str(token).casefold() not in prompt.casefold():
