@@ -3,11 +3,31 @@
 - [x] PR #28 слит в `main` через squash merge: `3371b8987e7f7ab4302d9b6d9e5aacbb40328d4f`.
 - [x] Последний HEAD PR прошёл оба GitHub Actions check-run; основной job завершился success (bundle audit, compileall, synthetic production dialogue replay, полный Python suite).
 - [x] Workflow `.github/workflows/skaz-voice-evaluation.yml` доступен в main и использует уже существующий GitHub Secret `OPENROUTER_API_KEY2`; секрет передаётся как env `OPENROUTER_API_KEY`. Не запрашивать ключ повторно и не раскрывать его.
-- [ ] Вручную запустить GitHub Actions → Evaluate Skaz voice с `openrouter/free`; при желании указать вторую модель. Изучить artifact `skaz-voice-evaluation` и сделать ручную качественную оценку.
+- [ ] Live voice evaluation отложена по решению владельца: не запускать без конкретной необходимости; квоту OpenRouter беречь.
 
 ---
 
 # Актуальный рабочий список Сказа
+
+## Обновлённый приоритет — офлайн-ядро и самостоятельные тесты
+
+По прямому указанию владельца от 2026-12-09: ограниченную квоту внешнего ИИ не расходовать на рутинные тесты. Основной фокус — собственное ядро, автономная логика, память, состояние мира и общий pipeline Windows/Android/Telegram. Live OpenRouter evaluation отложена; она необязательна и не должна блокировать разработку.
+
+Текущая no-AI база:
+- 67 тестовых функций в `tests/test_core_engine.py` — детерминированная классификация и автономные ответы.
+- 15 синтетических сценариев в `eval/runtime_dialogue_scenarios.json`; 10 ходов явно проверяют `must_not_call_ai`.
+- 100 кейсов в `eval/skaz_dialogue_cases.json`, из них 87 проверяют director/intent routing; это не 87 тестов свободной генерации.
+- Полный `pytest -q` запускается в GitHub Actions без OpenRouter; синтетический lab подменяет AI provider и не делает сетевых запросов.
+
+Следующие задачи:
+- [ ] Расширить offline core corpus: варианты формулировок, опечатки, отрицания, разговорные фразы, смешанные намерения и пограничные случаи; отдельно считать корректные попадания и ложные срабатывания.
+- [ ] Добавить больше многоходовых no-AI цепочек: продолжение темы, поправки, несогласие, уточнения, повторные приветствия, смена темы и восстановление контекста.
+- [ ] Усилить offline variety audit: длинные серии однотипных сообщений, повтор фраз, одинаковые начала/окончания и зависимость вариантов от контекста.
+- [ ] Расширить SQLite memory/restart tests: несколько диалогов, восстановление после перезапуска, evidence/provenance, защита от дублей и разделение личной/групповой памяти.
+- [ ] Проверить, что offline core никогда не вызывает AI/network, не выдумывает канон/факты и корректно отдаёт сложные вопросы на следующий слой.
+- [ ] Включить отдельный явный CI-шаг для `tests/test_core_engine.py`, чтобы результат чистого no-AI ядра был виден отдельно от общего suite.
+- [ ] После каждого изменения core запускать целевые offline tests, затем полный suite и Android bundle audit. Не собирать APK/EXE без разрешения.
+
 
 PR #28 слит в `main` (merge commit `3371b8987e7f7ab4302d9b6d9e5aacbb40328d4f`). Последний CI после синхронизации документации: Validate run `48351697711` — success; Android bundle audit, compileall, synthetic production dialogue replay и полный pytest прошли. Контрольная точка полного suite PR #28 — **508 passed, 4 subtests passed**. APK/Gradle и Windows EXE сборки manual-only и не запускаются до прямого распоряжения владельца. FEATURE_REGISTRY.md — единственный реестр функционального статуса; CHANGELOG_WORK.md — история; HANDOFF.md — текущая передача контекста. Старые чек-листы и планы не являются вторым backlog.
 
