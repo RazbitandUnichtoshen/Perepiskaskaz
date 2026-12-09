@@ -15,6 +15,7 @@ def configure_runtime_paths(data_dir, lore_dir):
         raise RuntimeError("Локальная папка lore не найдена")
     os.environ["SKAZ_DATA_DIR"] = str(data)
     os.environ["SKAZ_LORE_DIR"] = str(lore)
+    os.environ["SKAZ_CREATIVE_DIR"] = str(data / "creative")
     os.environ["SKAZ_STATUS_FILE"] = str(data / "status.txt")
     return data, lore
 
