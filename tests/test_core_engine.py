@@ -263,7 +263,7 @@ class ContextualDialogueActTests(unittest.TestCase):
 
     def test_alternative_follow_up_phrasings_are_contextual(self):
         from core_engine import analyze_message
-        for message in ("А что насчёт второго варианта?", "В таком случае что дальше?", "И тогда?"):
+        for message in ("А что насчёт второго варианта?", "В таком случае что дальше?", "И тогда?", "А что будет, если он уйдёт?"):
             with self.subTest(message=message):
                 self.assertEqual(analyze_message(message)["intent"], "follow_up")
 
