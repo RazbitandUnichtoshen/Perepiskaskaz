@@ -1,13 +1,14 @@
-# Актуальный checkpoint — 2026-12-09, после PR #37
+# Актуальный checkpoint — 2026-12-09, после PR #38
 
-- main: PR #35 merged at e774c7e3a960c956780fa48ad1488532cdfd0bb0; PR #36 merged at 1bda1c134b35c103b9d7f48ad1488532cdfd0bb0; PR #37 merged at 9503e174cb7e6adb0a4dcc05a6dc517f49959c88.
-- PR #35 Validate run 48370729053 SUCCESS. PR #36 Validate run 48372410728 SUCCESS; post-merge main Validate run 48372774792 SUCCESS: core 83 passed, 61 subtests; full suite 535 passed, 61 subtests.
-- PR #37 Validate run 48373267519 SUCCESS: offline evaluator 100/100 single cases and 71/71 chains (354 turns); full suite 535 passed, 61 subtests; Android bundle audit, compileall and synthetic production dialogue replay passed.
-- CI now runs `python skaz_eval.py`, so deterministic offline corpus is part of every normal validation.
-- Current corpus before PR #38: 100 single cases (13 core response + 87 director) and 71 multi-turn chains / 354 turns. PR #38 branch eval/expand-offline-cases-to-150 adds 50 response/boundary cases, bringing single-case corpus to 150 (63 response/boundary + 87 director); Validate run 48374008112 SUCCESS: 150/150 cases, 71/71 chains (354 turns), full suite 535 passed, 61 subtests; Android bundle audit, compileall and synthetic production dialogue replay passed.
-- Runtime production scenarios: 16; per-turn no-AI guard is merged.
-- Next priorities after PR #38: production dialogue pipeline benchmark to 150–200; memory/SQLite restart chains; offline variety audit; cross-platform parity; interworld consequences; review bot.py/core_engine.py boundaries.
-- Preserve owner's restrictions: no routine OpenRouter calls, no live voice evaluation, no APK/Gradle or Windows EXE build without explicit permission. Physical Windows/Android smoke tests remain unverified.
+- Подтверждённый HEAD `main`: `3af652d8329a79a6cab8cd21ebc9e520b2fc5374` (PR #38 merged).
+- PR #35–#38 находятся в `main`. Последний main Validate run `48374280426` — SUCCESS: offline core, `skaz_eval.py`, Android Python bundle audit, compileall, synthetic production dialogue replay и полный pytest suite прошли.
+- Core evaluation: 150 single cases (63 response/boundary + 87 director/routing); 71 multi-turn chains / 354 turns. Это deterministic core evaluation, не production LLM benchmark.
+- Production dialogue harness: 16 scenarios в `main`; новая ветка `feature/skaz-reflective-dialogue-depth` расширяет их до 27 с философией, этикой, наукой, историей, искусством, языком, абсурдным юмором и многоходовым рассуждением. Fake provider; никакого live AI/Telegram.
+- Voice evaluation: 21 synthetic case в новой ветке; live OpenRouter evaluation не запускалась. Новые примеры проверяют философию, научную неопределённость, этику, историю, искусство, язык и чувство юмора.
+- Offline fallback получил ограниченные самостоятельные размышления на явно философские вопросы; фактические научные вопросы без источников не превращаются в выдуманные ответы.
+- Открытые PR #14 (Windows), #19 (living world) и #24 (local Qwen) существенно отстают от `main`; не вливать их целиком без переноса/аудита отдельных изменений.
+- Ограничения владельца: не запускать OpenRouter/live Telegram, не собирать APK/EXE без прямого разрешения. Физические Windows/Android smoke tests остаются непроверенными.
+
 
 ---
 
