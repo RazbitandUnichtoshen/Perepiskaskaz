@@ -1,11 +1,11 @@
-# Актуальный checkpoint — 2026-12-09, после PR #40
+# Актуальный checkpoint — 2026-12-09, после PR #41
 
-- Подтверждённый HEAD `main`: `fda3c0a18b3cc0a9f14db242203c057a5a857e37` (PR #39 с кодом и PR #40 с handoff/docs merged).
-- Post-merge main Validate run `48381251963` — SUCCESS: 84 core tests +61 subtests; `skaz_eval.py` — 150/150 single cases и 71/71 chains (354 turns); production dialogue 27/27; full pytest 543 passed +61 subtests; Android Python bundle audit и compileall.
-- Production dialogue harness в main: 27 сценариев. PR #41 добавляет 23 сценария и доводит набор до 50 (71 synthetic turns), включая личные интересы, доверие, обещания, науку, технологии, музыку, логику, юмор и multi-turn correction/topic return. Validate run `48382879278` — SUCCESS: 50/50.
-- Voice evaluation в main: 21 synthetic case; PR #41 доводит набор до 37. Live OpenRouter evaluation не запускалась.
-- PR #39 добавил философское и междисциплинарное рассуждение; PR #41 связывает позицию Сказа с уже утверждёнными интересами из `SKAZ_PERSONA.md` — картами, заметками, механизмами, ремеслом, уважением к свидетельствам и неприязнью к пустым обещаниям. Не добавлять ему новую биографию.
-- Offline fallback в main отвечает на ограниченный круг философских вопросов; PR #41 расширяет его на доверие, обещания, любопытство, смелость и память. Фактические вопросы по-прежнему не должны получать выдуманные ответы.
+- Подтверждённый HEAD `main`: `bb88949586720c126a7bc95d9eb67ea80a945f41` (PR #39, #40 и #41 merged).
+- Post-merge main Validate run `48383340477` — SUCCESS: core 84 passed +61 subtests; `skaz_eval.py` — 150/150 single cases и 71/71 chains (354 turns); production dialogue 50/50 scenarios (71 turns); full pytest 548 passed +61 subtests; Android Python bundle audit и compileall.
+- Production dialogue corpus в main: 50 сценариев /71 synthetic turns. Он охватывает характер и интересы Сказа, доверие, обещания, любопытство, страх, память, науку, технологии, музыку, логику, юмор, коррекцию ошибки и возвращение к прежней теме.
+- Voice evaluation corpus: 37 synthetic cases с ручными review notes. Live OpenRouter evaluation не запускалась.
+- Голос Сказа опирается на утверждённые детали `SKAZ_PERSONA.md`: старые карты, полевые заметки, книги с пометками, небольшие механизмы, ремесло и вещи с историей. Не добавлять ему новую биографию и не превращать личные детали в повторяющуюся декорацию.
+- Offline fallback теперь имеет ограниченные вариативные ответы на явно философские вопросы о смысле, свободе, этике, истории, сознании, доверии, обещаниях, любопытстве, смелости и памяти. Фактические вопросы не должны получать выдуманные ответы.
 - Открытые PR #14 (Windows), #19 (living world) и #24 (local Qwen) существенно отстают от `main`; не вливать их целиком без аудита/переноса отдельных изменений.
 - Ограничения владельца: не запускать OpenRouter/live Telegram, не собирать APK/EXE без прямого разрешения. Физические Windows/Android smoke tests остаются непроверенными.
 
