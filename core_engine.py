@@ -427,6 +427,12 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
                       strategy="multimodal_ai", reason="image_requires_visual_model")
         return result
 
+    if re.fullmatch(r"нет[, ]+не совсем[!. ]*", lower):
+        result.update(intent="disagreement", act="challenge", confidence=0.88,
+                      mood="reserved", strategy="contextual_ai",
+                      reason="qualified_disagreement")
+        return result
+
     exact_patterns = (
         (r"(?:привет|здравствуй|доброе утро|добрый день|добрый вечер|хай|ку)[!. ]*", "greeting", "greet", "friendly", "offline"),
         (r"(?:спасибо|благодарю|спс|спасибо большое)[!. ]*", "gratitude", "acknowledge", "warm", "offline"),
