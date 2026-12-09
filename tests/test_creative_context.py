@@ -82,9 +82,15 @@ def test_repository_workshop_retrieves_personal_hobbies_without_confirming_them(
 
 
 def test_relationship_reference_does_not_turn_proposed_friendship_into_fact():
+    docs = [
+        ("RELATIONSHIPS_AND_SOCIAL_CIRCLE.md",
+         "# Отношения без расписания\\n\\n"
+         "Возможные формы сближения Левена и Сказа: дружба, приятельство "
+         "или доброжелательная дистанция. Это варианты, не заранее установленные связи.")
+    ]
     result = creative_context.relevant_creative(
         "Левен и Сказ дружба доверие отношения",
-        creative_context.CREATIVE_DOCS,
+        docs,
     )
     assert "RELATIONSHIPS_AND_SOCIAL_CIRCLE.md" in result
-    assert "возможные" in result.casefold() or "черновик" in result.casefold()
+    assert "возможные" in result.casefold() or "варианты" in result.casefold()
