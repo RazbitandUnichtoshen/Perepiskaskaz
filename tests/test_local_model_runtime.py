@@ -70,7 +70,7 @@ def test_local_prompt_contains_distinctive_skaz_identity():
     assert "не Китан" in prompt
     assert "Не превращай речь в постоянные загадки" in prompt
     assert "факты о сегодняшних делах сообщай только" in prompt.casefold()
-    assert "никогда не начинай с «конечно, помню»" in prompt
+    assert "не притворяйся и не меняй тему" in prompt
     assert "отвечай прямо на последнюю реплику" in prompt
     assert "не выводи xml/html" in prompt.casefold()
 
