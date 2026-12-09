@@ -41,8 +41,10 @@ public class ChatActivity extends Activity {
     private TextView statusView;
     private String pendingId = "";
     private String renderedHistory = "";
+    private boolean runtimeReady;
     private final Runnable poll = new Runnable() {
         @Override public void run() {
+            refreshRuntimeStatus();
             refreshHistory();
             checkResponse();
             handler.postDelayed(this, 700);
@@ -55,8 +57,13 @@ public class ChatActivity extends Activity {
         getWindow().setNavigationBarColor(0xFF11151B);
         setupPaths();
         buildUi();
+        pendingId = getPreferences(MODE_PRIVATE).getString("pendingChatId", "");
         refreshHistory();
         startRuntimeIfConfigured();
+        if (!pendingId.isEmpty()) {
+            sendButton.setEnabled(false);
+            sendButton.setText("ЖДУ…");
+        }
     }
 
     @Override protected void onResume() {
@@ -152,21 +159,59 @@ public class ChatActivity extends Activity {
         try {
             String token = CredentialStore.get(this, "telegram_token");
             if (token == null || token.trim().isEmpty()) {
+                runtimeReady = false;
+                composer.setEnabled(false);
+                sendButton.setEnabled(false);
                 statusView.setText("Сначала укажи Telegram Bot Token в настройках приложения. OpenRouter необязателен.");
                 return;
             }
+            composer.setEnabled(false);
+            sendButton.setEnabled(false);
             Intent service = new Intent(this, BotRuntimeService.class);
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(service);
             else startService(service);
-            statusView.setText("Запускаю ядро Сказа. Чат будет готов после подключения службы.");
+            statusView.setText("Запускаю ядро Сказа. Чат откроется после готовности службы.");
         } catch (Exception error) {
+            runtimeReady = false;
+            composer.setEnabled(false);
+            sendButton.setEnabled(false);
             statusView.setText("Не удалось запустить Сказа: " + error.getClass().getSimpleName());
+        }
+    }
+
+    private void refreshRuntimeStatus() {
+        File statusFile = new File(new File(getFilesDir(), "skaz"), "status.txt");
+        if (!statusFile.isFile()) return;
+        try {
+            String value = readFile(statusFile).trim();
+            boolean ready = value.contains("Сказ подключился к Telegram и готов к работе.");
+            if (ready != runtimeReady) {
+                runtimeReady = ready;
+                composer.setEnabled(ready);
+                sendButton.setEnabled(ready && pendingId.isEmpty());
+            }
+            if (ready) {
+                if (pendingId.isEmpty()) statusView.setText("Сказ на связи. Можно говорить.");
+            } else if (value.contains("Ошибка") || value.contains("Не удалось") || value.contains("не задан")) {
+                statusView.setText(value);
+            } else if (pendingId.isEmpty()) {
+                statusView.setText("Подключаю Сказа… " + value);
+            }
+        } catch (Exception error) {
+            runtimeReady = false;
+            composer.setEnabled(false);
+            sendButton.setEnabled(false);
+            statusView.setText("Не удалось прочитать состояние Сказа.");
         }
     }
 
     private void sendMessage() {
         String message = composer.getText().toString().trim();
         if (message.isEmpty()) return;
+        if (!runtimeReady) {
+            statusView.setText("Сказ ещё не подключился. Подожди завершения запуска.");
+            return;
+        }
         if (message.length() > 4000) {
             Toast.makeText(this, "Сообщение длиннее 4000 символов.", Toast.LENGTH_SHORT).show();
             return;
@@ -186,6 +231,7 @@ public class ChatActivity extends Activity {
             File requestFile = new File(inbox, id + ".json");
             writeAtomic(requestFile, request.toString());
             pendingId = id;
+            getPreferences(MODE_PRIVATE).edit().putString("pendingChatId", id).apply();
             composer.setText("");
             sendButton.setEnabled(false);
             sendButton.setText("ЖДУ…");
@@ -211,7 +257,8 @@ public class ChatActivity extends Activity {
             }
             response.delete();
             pendingId = "";
-            sendButton.setEnabled(true);
+            getPreferences(MODE_PRIVATE).edit().remove("pendingChatId").apply();
+            sendButton.setEnabled(runtimeReady);
             sendButton.setText("ОТПРАВИТЬ");
             refreshHistory();
         } catch (Exception error) {
