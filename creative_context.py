@@ -61,6 +61,13 @@ def load_creative_docs(directory=None):
 def _chunks(docs):
     chunks = []
     for name, content in docs:
+        # Structured life metadata belongs to creative_life.py, not literary retrieval.
+        content = re.sub(
+            r"<!--\\s*SKAZ_LIFE_STORY\\b.*?SKAZ_LIFE_STORY\\s*-->",
+            "",
+            content,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
         for section in re.split(r"(?=^#{1,3} )", content, flags=re.M):
             section = section.strip()
             if not section:
@@ -110,7 +117,7 @@ def relevant_creative(query, docs=None, limit=DEFAULT_LIMIT):
     query_tokens = _tokens(query)
     if not query_tokens:
         return ""
-    source = CREATIVE_DOCS if docs is None else docs
+    source = refresh_creative_docs() if docs is None else docs
     snapshot = tuple((str(name), str(body)) for name, body in source)
     rows, df, total, average = _index(snapshot)
     if not rows:
@@ -169,6 +176,13 @@ def relevant_creative(query, docs=None, limit=DEFAULT_LIMIT):
         "Не переноси содержание черновиков в память и не исправляй ими канон.\n\n"
         + "\n\n---\n\n".join(output)
     )
+
+
+def refresh_creative_docs(directory=None):
+    """Reload Markdown drafts so external author updates appear without a process restart."""
+    global CREATIVE_DOCS
+    CREATIVE_DOCS = load_creative_docs(directory)
+    return CREATIVE_DOCS
 
 
 CREATIVE_DOCS = load_creative_docs()
