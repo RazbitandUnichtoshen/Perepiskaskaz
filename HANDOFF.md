@@ -8,7 +8,7 @@ Telegram-бот и приложения «Сказ» по серии книг «
 ## Рабочая ветка
 - fix/local-chat-runtime-and-creative-retrieval.
 - Работа ведётся отдельно от main; не считать изменения влитым релизом.
-- Последний контрольный прогон до текущего пакета: Validate #1830 — 470 passed, 3 subtests; последующие изменения общего local-chat pipeline, истории и документов ожидают нового CI.
+- Validate #1856 (run 48255854517) на HEAD 6cacbaf11b303c00471346a4d6eb7e75f6b6ee1c — success: 477 passed, 3 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли. После этого менялись только handoff/playbook-документы.
 - APK/Gradle и Windows EXE не собирались и не должны собираться до прямого распоряжения владельца.
 
 ## Главное архитектурное правило
@@ -21,10 +21,10 @@ Telegram-бот и приложения «Сказ» по серии книг «
 - Android JSON transcript становится UI-зеркалом SQLite; старые JSON-сообщения мигрируют в SQLite с сохранением времён и проверкой повторного импорта.
 - Локальный чат не регистрирует новый Telegram-контакт, не вызывает Telegram API и не требует Telegram token.
 - В общий prompt добавлена turn-specific директива по типу диалога; вариативность offline core использует контекст хода, а не только chat ID.
-- Добавлены parity/history migration tests. Текущий CI для последнего HEAD ещё не подтверждён.
+- Добавлены parity/history migration tests; Validate #1856 подтвердил полный Python suite и Android bundle audit.
 
 ## Проверки и ограничения
-- Предыдущий Validate #1830: 470 passed, 3 subtests, Android bundle audit, compileall и synthetic dialogue lab.
+- Validate #1856: 477 passed, 3 subtests; Android bundle audit (29 root modules, 27 reachable), compileall и synthetic dialogue lab успешны.
 - Новый пакет требует полного pytest/compileall/synthetic lab и Android bundle audit.
 - Физический Android, Windows EXE, Android Gradle/APK, live Telegram/OpenRouter не проверялись.
 - Не отправлять реальные Telegram-сообщения, не перезапускать хост и не публиковать сборки.
@@ -34,7 +34,7 @@ Telegram-бот и приложения «Сказ» по серии книг «
 На 2026-12-09 репозиторий был Public и содержал два исторических gzip-архива в conversations/. Содержимое не открывалось. Не читать/копировать эти архивы. Владелец должен приватизировать репозиторий и проверить Git history/access; простое удаление текущих файлов не убирает историю. Runtime upload отключён.
 
 ## Следующие задачи
-1. Дождаться CI последнего пакета, исправить все ошибки до зелёного прогона.
+1. Python CI зелёный. Следующий шаг — расширить диалоговый benchmark и подготовить безопасные platform smoke tests без сборки.
 2. Проверить полный parity path: одинаковый prompt/context/memory/fallback, миграцию старой Android JSON history, локальный режим без Telegram.
 3. Продолжить диалоговый benchmark: follow-up, смена темы, коррекция, несогласие, юмор, small talk, советы, эмоциональная/кризисная поддержка, вопросы о каноне, слухи, повторяемость и возврат к теме после перезапуска.
 4. Сверять новые тестовые ответы с bot/SKAZ_PERSONA.md, bot/SKAZ_VOICE.md, creative/ и lore/. Не выдавать черновики creative за произошедшие события или книжный канон.

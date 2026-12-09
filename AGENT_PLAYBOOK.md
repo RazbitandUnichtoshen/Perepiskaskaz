@@ -143,9 +143,9 @@
 ## 9. Текущая точка продолжения на 2026-12-09
 
 - Рабочая ветка: fix/local-chat-runtime-and-creative-retrieval.
-- Ветка содержит общий локальный обработчик для Windows/Android, SQLite history mirror/migration, local-only режим без Telegram и новые тесты. Кодовый HEAD 0ed828fa9c2909a42138c972e9e68083e1bdecfa прошёл Validate #1854 (run 48253875395): 477 passed, 3 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли. После этого были только документационные изменения; проверка текущего HEAD ожидается.
+- Ветка содержит общий локальный обработчик для Windows/Android, SQLite history mirror/migration, local-only режим без Telegram и новые тесты. Validate #1856 (run 48255854517) на HEAD 6cacbaf11b303c00471346a4d6eb7e75f6b6ee1c: 477 passed, 3 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли. После этого обновлялись только документы передачи контекста.
 - APK/Gradle и Windows EXE не собирались.
-- Следующий шаг: дождаться CI текущего пакета, исправить ошибки, затем продолжать общий диалоговый benchmark и улучшать голос в respond/core_engine, не создавая отдельных Android/Windows prompt builders.
+- Следующий шаг: продолжать общий диалоговый benchmark и улучшать голос в respond/core_engine, не создавая отдельных Android/Windows prompt builders.
 - Блокер приватности: репозиторий Public и содержит два архивных файла. Не читать их; владелец должен приватизировать репозиторий и проверить Git history/access.
 
 ## 10. Чего не делать

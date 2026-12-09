@@ -1,10 +1,10 @@
 # Актуальный рабочий список Сказа
 
-Текущая работа ведётся в ветке fix/local-chat-runtime-and-creative-retrieval. Последний подтверждённый CI до общего cross-platform пакета: Validate #1830 — 470 passed, 3 subtests. Новые изменения общего local-chat pipeline и документов ожидают CI. APK/Gradle и Windows EXE сборки manual-only и не запускаются до прямого распоряжения владельца. FEATURE_REGISTRY.md — единственный реестр функционального статуса; CHANGELOG_WORK.md — история; HANDOFF.md — текущая передача контекста. Старые чек-листы и планы не являются вторым backlog.
+Текущая работа ведётся в ветке fix/local-chat-runtime-and-creative-retrieval. Последний подтверждённый CI: Validate #1856 (run 48255854517) — 477 passed, 3 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли. APK/Gradle и Windows EXE сборки manual-only и не запускаются до прямого распоряжения владельца. FEATURE_REGISTRY.md — единственный реестр функционального статуса; CHANGELOG_WORK.md — история; HANDOFF.md — текущая передача контекста. Старые чек-листы и планы не являются вторым backlog.
 
 [x] означает подтверждение кодом/тестами/CI. Успешный CI не доказывает работу на физическом Android или живом Telegram.
 
-## Рабочий пакет 2026-12-09 — ожидает проверки
+## Рабочий пакет 2026-12-09 — Python CI green; platform smoke tests pending
 
 Ветка: `fix/local-chat-runtime-and-creative-retrieval`.
 
@@ -15,7 +15,7 @@
 - [x] Синхронизировать packaged creative/lore assets без оставления устаревших файлов.
 - [x] Добавить тесты на creative retrieval, local-only runtime, разнообразие fallback, дублирование реплик и инструкции диалогового director.
 - [x] В local-only режиме запустить автономный living-world heartbeat без Telegram.
-- [x] Python Validate #1830 (run 48251197819): bundle audit, compileall, synthetic dialogue lab; **470 passed, 3 subtests**. APK/Gradle не запускать.
+- [x] Python Validate #1856 (run 48255854517): bundle audit (29 root modules, 27 reachable), compileall, synthetic dialogue lab; **477 passed, 3 subtests**. APK/Gradle не запускать.
 - [ ] После зелёных тестов сделать повторный code review Android service lifecycle; физический Android-тест оставить до отдельной сборки и разрешения.
 
 ## P0 — качество диалога и памяти
@@ -30,7 +30,8 @@
 - [x] Проверена параллельная лаборатория: независимые сценарии запускаются в отдельных процессах, без смешивания истории и подменённых зависимостей.
 - [ ] Продолжить межмировые находки: решение Сказа должно менять конкретное состояние предмета/мира, а поздний рассказ — опираться на сохранённый результат. Не смешивать эту линию с книжным каноном.
 - [ ] Провести ревизию пересечений bot.py и core_engine.py: описать границы ответственности и убрать только подтверждённые дубли fallback/intent logic, обязательно с регрессионными тестами.
-- [ ] P0 cross-platform: завершить проверку единого обработчика Windows/Android (process_local_chat_message → on_message → respond), SQLite source-of-truth и миграции Android JSON; CI для текущего пакета ещё не подтверждён.
+- [x] P0 cross-platform code path: общий обработчик Windows/Android, SQLite source-of-truth и миграция Android JSON реализованы и покрыты Python parity/history tests; Validate #1856 green.
+- [ ] P0 cross-platform: выполнить platform smoke tests на Windows и Android после отдельного разрешения на сборку/установку.
 - [ ] P0 cross-platform: расширить диалоговые replay-цепочки и проверить одинаковые сценарии на Windows/Android без сборки приложений.
 
 ## P1 — архивы и безопасность данных

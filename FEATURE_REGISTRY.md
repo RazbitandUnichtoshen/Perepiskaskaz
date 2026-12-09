@@ -1,6 +1,6 @@
 # Реестр функций Сказа
 
-Последняя подтверждённая сверка: 2026-12-09. Validate #1830 — 470 passed, 3 subtests на предыдущем HEAD; единый Windows/Android local-chat пакет после него ожидает CI. Рабочая ветка fix/local-chat-runtime-and-creative-retrieval; APK/EXE не собирались.
+Последняя подтверждённая сверка: 2026-12-09. Validate #1856 (run 48255854517) — 477 passed, 3 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли. Рабочая ветка fix/local-chat-runtime-and-creative-retrieval; APK/EXE не собирались.
 
 ## Работает в коде
 
@@ -15,7 +15,7 @@
 | Персона и голос | Канон личности, естественная русская речь, поддержка без роли психолога — `bot/SKAZ_PERSONA.md`, `bot/SKAZ_VOICE.md` |
 | Облачный ИИ и fallback | OpenRouter HTTP-транспорт/retry/failover — `ai_gateway.py`; circuit breaker (3 ошибки/60 секунд/recovery probe), приоритет очереди и локальный fallback — `ai_orchestrator.py`, `provider_resilience.py`; Android LiteRT-LM и compact prompt — `local_model.py`; Telegram-контекст и интеграция — `bot.py`; состояние очереди/локальные блокировки и runtime-status — `ai_runtime_state.py`; лимиты — `openrouter_policy.py`; классификация и автономные ответы — `core_engine.py`; резерв после сбоя провайдера — `fallback_responses.py` |
 | Android runtime | Встроенная Python-среда, foreground service, локальная модель и управление — `android-manager/` |
-| Единый локальный чат Windows/Android | В рабочей ветке обе оболочки используют bot.process_local_chat_message() и общий on_message() → respond(). Android JSON — UI mirror SQLite; legacy JSON migration добавлена. CI ожидает подтверждения. |
+| Единый локальный чат Windows/Android | В рабочей ветке обе оболочки используют bot.process_local_chat_message() и общий on_message() → respond(). Android JSON — UI mirror SQLite; legacy JSON migration добавлена. Validate #1856 — 477 passed, 3 subtests. |
 | Офлайн-ядро | Узкие ответы и приоритетная кризисная маршрутизация — `core_engine.py` |
 | Мир Сказа | Календарь, погода, путешествия, NPC, отношения, встречи, долги и обещания — `world.py`, `npc_life.py`, `living_world.py` и смежные модули |
 | Приключения и проекты | Долгие дела, выборы, последствия и личная жизнь — `adventures.py`, `skaz_projects.py`, `living_world.py` |
@@ -34,8 +34,8 @@
 | Обучение на истории | Структурированная память и анализ накопленных сообщений работают; отложенные задачи восстанавливаются из SQLite после перезапуска/квотной паузы. Полного автоматического анализа gzip-архивов, обновления eval и обратного применения результатов всё ещё нет. Это не fine-tuning весов модели. |
 | Архивы переписок | Runtime upload отключён; автоматическая выгрузка не выполняется. В публичном репозитории есть два исторических архива — содержимое не открывалось, требуется приватизация и проверка Git history. |
 | Qwen3 на Android | Интеграция и compile-check есть; реальный inference и сравнение моделей на устройстве ещё нужно проверить. |
-| Творческая мастерская | В рабочей ветке исправлен startup lookup, добавлена диагностика каталога, рекурсивный Markdown retrieval и тесты новых/повреждённых файлов; структурированные сцены обрабатываются отдельно. Validate #1830 — success, 470 passed, 3 subtests; физическая Android-проверка не выполнена. |
-| Локальный Android-чат | В рабочей ветке добавлен local-only режим службы без чтения Telegram-токена и без polling; при уже работающем Telegram runtime используется существующий IPC loop. Validate #1830 — success, 470 passed, 3 subtests; local-only режим дополнен world heartbeat; APK намеренно не собирался, Android runtime на устройстве не проверен. |
+| Творческая мастерская | В рабочей ветке исправлен startup lookup, добавлена диагностика каталога, рекурсивный Markdown retrieval и тесты новых/повреждённых файлов; структурированные сцены обрабатываются отдельно. Validate #1856 — success, 477 passed, 3 subtests; физическая Android-проверка не выполнена. |
+| Локальный Android-чат | В рабочей ветке добавлен local-only режим службы без чтения Telegram-токена и без polling; при уже работающем Telegram runtime используется существующий IPC loop. Validate #1856 — success, 477 passed, 3 subtests; local-only режим дополнен world/memory loops; APK намеренно не собирался, Android runtime на устройстве не проверен. |
 | Поддержка | Правила и кризисный offline path есть; качество нужно проверить в реальных цепочках после обновления хоста. |
 | Панель владельца | В main: закрытый Android-экран, выбор личных чатов, черновик/предпросмотр/подтверждение, owner ID gate, SQLite-журнал, persistent календарь событий (адресат/время/место/день мира), учёт в летописи и очередь отложенной доставки с отменой. Validate #1229 (313 passed, 3 subtests) прошёл; Android Kotlin compile check #27 прошёл, включая date/time pickers и локальное отображение времени. APK и живое устройство не проверены. Подтверждение фактического участия в событии ещё не реализовано. |
 

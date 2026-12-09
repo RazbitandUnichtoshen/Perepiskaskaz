@@ -857,3 +857,5 @@
 - GitHub repository был Public на момент аудита и содержит два исторических gzip-архива в conversations/; их содержимое не открывалось. Runtime upload отключён; владельцу требуется приватизировать репозиторий и проверить Git history/access.
 - Upstream research: promptfoo MIT (1ea21afd3887f8ccff4a164e8553dbe51f0dcff9) — eval methodology; Mem0 Apache-2.0 (50d6f4435b39a94fcc410fc25b45e237849d3bc5) — temporal/provenance memory ideas. Код не копировался, зависимости не добавлялись.
 - CI для последнего пакета ожидается. Предыдущий Validate #1830: 470 passed, 3 subtests. Физический Android, APK, Windows EXE и live Telegram не проверялись.
+
+- Validate #1856 (run 48255854517) — success: **477 passed, 3 subtests passed**; Android bundle audit (29 root modules packaged, 27 reachable), Python compileall и synthetic dialogue lab прошли. APK/Gradle и Windows EXE не запускались.
