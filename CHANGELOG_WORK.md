@@ -894,3 +894,10 @@
 - `eval/skaz_dialogue_cases.json` расширен с 60 до 100 уникальных сценариев; новые 40 кейсов проверяют варианты формулировок и устойчивость маршрутизации.
 - Набор сейчас содержит 13 проверок offline-ответов и 87 director-routing проверок; это не следует путать со 100 полноценными диалогами или проверкой качества внешней LLM.
 - `tests/test_skaz_eval_suite.py` поднял минимальные пороги до 100 кейсов и 85 director checks; multi-turn suite остаётся 70 цепочек / 350 ходов.
+
+
+### Дополнение — Validate #1918
+
+- 100 single-turn synthetic cases now pass (13 offline-response checks + 87 director-routing checks); the existing multi-turn suite remains 70 chains / 350+ turns.
+- The expanded set exposed three routing edge cases, now fixed and covered: punctuated conditional follow-up (`«А что будет, если…»`), explicit correction (`«Ты меня неправильно понял»`), and standalone `почему` questions no longer being mistaken for follow-ups.
+- Validate #1918 (`48320974156`) — success: **502 passed, 4 subtests passed**; Android bundle audit, compileall and synthetic production dialogue replay passed.

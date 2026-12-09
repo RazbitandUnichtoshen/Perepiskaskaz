@@ -11,9 +11,9 @@
 ## Рабочее состояние
 
 - Рабочая ветка: `fix/local-chat-runtime-and-creative-retrieval`.
-- Последний проверенный кодовый HEAD: `cf3abed5867aeb985eaa839bdfccca1de7d64b89`.
-- Последний CI: Validate #1908 (run `48319238959`) — SUCCESS, **500 passed, 3 subtests passed**.
-- Последний пакет подключил read-only health snapshot к owner panel; Android bundle audit, Python compileall, synthetic production dialogue replay и полный pytest suite прошли.
+- Последний проверенный кодовый HEAD: `de0ac91b3151b2daf721731b04bf37f021d05239`.
+- Последний CI: Validate #1918 (run `48320974156`) — SUCCESS, **502 passed, 4 subtests passed**.
+- Последние пакеты подключили read-only health snapshot к owner panel и расширили synthetic dialogue golden set до 100 кейсов; новые routing edge cases исправлены. Android bundle audit, Python compileall, synthetic production dialogue replay и полный pytest suite прошли.
 - В CI успешно прошли Android Python bundle audit, compileall, synthetic production dialogue regression и полный Python suite.
 - В CI успешно прошли: Android Python bundle/local-chat wiring audit; компиляция всех runtime Python-файлов; synthetic dialogue regression через production response pipeline; полный Python test suite.
 - Изменения находятся в feature-ветке. Это не merge в `main` и не релиз.

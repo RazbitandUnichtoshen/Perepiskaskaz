@@ -1,6 +1,6 @@
 # Актуальный рабочий список Сказа
 
-Текущая работа ведётся в ветке fix/local-chat-runtime-and-creative-retrieval. Последний подтверждённый CI: Validate #1908 (run 48319238959) — 500 passed, 3 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли. APK/Gradle и Windows EXE сборки manual-only и не запускаются до прямого распоряжения владельца. FEATURE_REGISTRY.md — единственный реестр функционального статуса; CHANGELOG_WORK.md — история; HANDOFF.md — текущая передача контекста. Старые чек-листы и планы не являются вторым backlog.
+Текущая работа ведётся в ветке fix/local-chat-runtime-and-creative-retrieval. Последний подтверждённый CI: Validate #1918 (run 48320974156) — 502 passed, 4 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли. APK/Gradle и Windows EXE сборки manual-only и не запускаются до прямого распоряжения владельца. FEATURE_REGISTRY.md — единственный реестр функционального статуса; CHANGELOG_WORK.md — история; HANDOFF.md — текущая передача контекста. Старые чек-листы и планы не являются вторым backlog.
 
 [x] означает подтверждение кодом/тестами/CI. Успешный CI не доказывает работу на физическом Android или живом Telegram.
 
