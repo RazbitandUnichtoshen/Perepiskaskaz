@@ -4,8 +4,8 @@
 - PR #35 Validate run 48370729053 SUCCESS.
 - PR #36 Validate run 48372410728 SUCCESS: core 83 passed, 61 subtests; full suite 535 passed, 61 subtests. Post-merge main Validate run 48372774792 SUCCESS with the same 535 passed, 61 subtests; Android bundle audit, compileall and synthetic production dialogue replay passed.
 - Continuity: trusted provenance, SQLite restart/replay, project scopes and explicit correction priority are merged. Per-turn no-AI routing guard is merged; runtime dialogue scenario count is 16.
-- Existing offline evaluation corpus: 100 single cases (13 response cases + 87 director cases) and 71 multi-turn chains / 355 turns. The standalone `python skaz_eval.py` runner was not yet part of CI; PR #37 adds it as a deterministic no-network validation step.
-- PR #37 branch ci/offline-eval-runner: workflow + docs update only; CI pending. No APK/EXE, live model, Telegram or private archives.
+- Existing offline evaluation corpus: 100 single cases (13 response cases + 87 director cases) and 71 multi-turn chains / 354 turns. The standalone `python skaz_eval.py` runner was not yet part of CI; PR #37 adds it as a deterministic no-network validation step.
+- PR #37 branch ci/offline-eval-runner: new CI step passed — 100/100 single cases and 71/71 chains (354 turns); full suite 535 passed, 61 subtests. No APK/EXE, live model, Telegram or private archives.
 - Next priorities: run/extend the offline corpus; add production-pipeline chains to the 150–200 target; SQLite/memory restart chains; variety audit; cross-platform parity; interworld consequences; review bot.py/core_engine.py boundaries.
 - Preserve the owner's restrictions: no routine OpenRouter calls, no live voice evaluation, no APK/Gradle or Windows EXE build without explicit permission. Physical Windows/Android smoke tests remain unverified.
 
