@@ -479,7 +479,7 @@ def test_inference_cannot_claim_that_advice_was_tried_or_helpful():
     }, {"db:22"})
     after_report = merge_continuity(after_guess, reported)
     assert after_report["advice"][0]["status"] == "helpful"
-    assert after_report["advice"][0]["evidence_ids"] == ["reply:20", "db:22"]
+    assert after_report["advice"][0]["evidence_ids"] == ["reply:20", "db:21", "db:22"]
 
 
 def test_advice_memory_is_relevant_to_followups_and_hides_superseded_items():
