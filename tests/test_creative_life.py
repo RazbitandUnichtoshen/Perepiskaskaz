@@ -558,3 +558,12 @@ def test_city_news_question_does_not_interrupt_active_personal_story(tmp_path, m
         context, offered = creative_life.build_creative_life_context(message, day_index=11)
         assert context == ""
         assert offered == set()
+
+
+def test_explicit_ordinary_reply_request_suppresses_matching_story_scene(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    context, offered = creative_life.build_creative_life_context(
+        "Левен под дождём, но без истории — просто ответь на вопрос.", day_index=11
+    )
+    assert context == ""
+    assert offered == set()
