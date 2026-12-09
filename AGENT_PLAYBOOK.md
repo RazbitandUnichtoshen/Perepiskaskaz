@@ -143,7 +143,7 @@
 ## 9. Текущая точка продолжения на 2026-12-09
 
 - Рабочая ветка: fix/local-chat-runtime-and-creative-retrieval.
-- Ветка содержит общий локальный обработчик для Windows/Android, SQLite history mirror/migration, local-only режим без Telegram и новые тесты. Validate #1856 (run 48255854517) на HEAD 6cacbaf11b303c00471346a4d6eb7e75f6b6ee1c: 477 passed, 3 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли. После этого обновлялись только документы передачи контекста.
+- Текущий docs HEAD перед этой записью: `289c7b87df94ba22e54b64faf7db5dfecebc6023`; последний кодовый HEAD: `cf3abed5867aeb985eaa839bdfccca1de7d64b89`. Validate #1908 (run 48319238959): 500 passed, 3 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли.
 - APK/Gradle и Windows EXE не собирались.
 - Read-only `diagnostics.build_health_snapshot()` подключён к owner-only Android-панели и проверен Validate #1906 (500 passed, 3 subtests). Следующий шаг — физический Android smoke test только после разрешения на сборку/установку; затем расширять диалоговый benchmark и общий голос.
 - Статус архивов/видимости закреплён в `PROJECT_MEMORY.md`: тестовые переписки; временная Public-видимость из-за GitHub Actions quota; закрытие репозитория владелец выполнит после завершения разработки. Это не блокер текущей разработки.
