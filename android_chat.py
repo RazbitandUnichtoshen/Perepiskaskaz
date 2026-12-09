@@ -70,7 +70,10 @@ async def process_chat_request(request, data_dir, owner_id, reply_callback):
     request_id = str(request.get("id") or "")
     if not REQUEST_ID_RE.fullmatch(request_id):
         return {"status": "rejected", "message": "Некорректный идентификатор сообщения."}
-    if not owner_id or str(request.get("owner_id") or "") != str(owner_id):
+    # The inbox lives in app-private storage; an omitted owner field means
+    # this trusted local caller is the configured owner. If supplied, it must match.
+    request_owner = str(request.get("owner_id") or owner_id or "")
+    if not owner_id or request_owner != str(owner_id):
         return {"status": "rejected", "message": "Проверка владельца не пройдена."}
     user_text = str(request.get("text") or "").strip()
     if not user_text or len(user_text) > MAX_MESSAGE_CHARS:
