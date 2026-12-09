@@ -117,3 +117,31 @@ def test_dialogue_director_keeps_safety_and_self_disclosure_grounded():
     wellbeing = bot.android_dialogue_directive({"intent": "wellbeing"})
     assert "непосредственном риске" in crisis
     assert "состояние мира" in wellbeing
+
+
+def test_android_chat_loop_migrates_legacy_json_and_refreshes_from_sqlite(tmp_path):
+    async def run():
+        android_chat._save_history(tmp_path, [
+            {"role": "user", "text": "Старая реплика", "created_at": "2026-12-08T10:00:00+00:00"},
+        ])
+        seen = {}
+        def migrate(history):
+            seen["legacy"] = history
+        def load():
+            return [
+                {"role": "user", "text": "Из SQLite", "created_at": "2026-12-09T10:00:00+00:00"},
+                {"role": "assistant", "text": "Ответ из общего ядра", "created_at": "2026-12-09T10:00:01+00:00"},
+            ]
+        task = asyncio.create_task(android_chat.android_chat_loop(
+            tmp_path, "owner", lambda _text, _history: "unused",
+            history_loader=load, history_migrator=migrate,
+        ))
+        await asyncio.sleep(0.02)
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        assert seen["legacy"][0]["text"] == "Старая реплика"
+        assert android_chat.load_history(tmp_path) == load()
+    asyncio.run(run())
