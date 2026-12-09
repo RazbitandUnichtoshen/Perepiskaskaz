@@ -11,8 +11,8 @@
 ## Рабочее состояние
 
 - Рабочая ветка: `fix/local-chat-runtime-and-creative-retrieval`.
-- Последний проверенный кодовый HEAD: `124ecab09063d755ac99f28acdf5b0feae42cd1b`.
-- Последний CI: Validate #1923 (run `48326971015`) — SUCCESS, **504 passed, 4 subtests passed**.
+- Последний проверенный HEAD: `4c3c1e6530ac5a73e7b1c8c3744477e23fbaeadd`.
+- Последний CI: Validate #1928 (run `48340447510`) — SUCCESS, **508 passed, 4 subtests passed**.
 - Последние пакеты подключили read-only health snapshot к owner panel и расширили synthetic dialogue golden set до 100 кейсов; новые routing edge cases исправлены. Android bundle audit, Python compileall, synthetic production dialogue replay и полный pytest suite прошли.
 - В CI успешно прошли Android Python bundle audit, compileall, synthetic production dialogue regression и полный Python suite.
 - В CI успешно прошли: Android Python bundle/local-chat wiring audit; компиляция всех runtime Python-файлов; synthetic dialogue regression через production response pipeline; полный Python test suite.
@@ -72,7 +72,7 @@
 - 10 случаев покрывают приветствие, личное мнение, мягкое несогласие, ситуативный юмор, поддержку, конкретный совет, принятие поправки, возврат к теме, честное незнание канона и простой точный ответ.
 - Автоматический анализ отмечает общие фразы, заготовленные окончания, повторы триграмм, повторные начала, лексическое разнообразие и задержку. Он не выставляет художественную оценку; `human_review` остаётся пустым до ручной проверки.
 - Можно анализировать сохранённые ответы локальной Qwen через `--responses`, не делая сетевых запросов. Live mode требует явного `--live` и `OPENROUTER_API_KEY`; в CI не запускается.
-- Живые прогоны OpenRouter/Qwen пока НЕ выполнялись. Не утверждать, что качество генерации уже подтверждено.
+- Живые прогоны OpenRouter/Qwen пока НЕ выполнялись: live-доступ к OpenRouter и локальной Qwen в этой рабочей сессии не настроен. Не утверждать, что качество генерации уже подтверждено.
 - Запуск из корня репозитория: `python tools/skaz_voice_eval.py --live --model <model-id> --model <second-model-id> --output voice-report.json` при заданном `OPENROUTER_API_KEY`. Для PowerShell: `$env:OPENROUTER_API_KEY="..."` перед командой. Не вставлять ключ в аргументы, файлы или отчёт.
 - Для локальной Qwen сохранить ответы в JSON вида `{"model":"Qwen3","responses":[{"case_id":"ordinary_greeting","response":"..."}]}` и запустить `python tools/skaz_voice_eval.py --responses qwen-responses.json --output qwen-report.json`.
 
