@@ -125,6 +125,14 @@ def test_qwen_benchmark_judge_catches_false_memory_and_sentence_overrun():
     assert "too_many_sentences" in too_many
 
 
+def test_qwen_benchmark_expected_any_accepts_one_valid_alternative():
+    from tools.local_model_bench import _judge
+
+    assert _judge("Здравствуй, путник!", {"expected_any": ["привет", "здравствуй"]}) == []
+    issues = _judge("Пока.", {"expected_any": ["привет", "здравствуй"]})
+    assert issues == ["missing_any_expected:привет|здравствуй"]
+
+
 def test_qwen_benchmark_judge_requires_all_scene_anchors():
     from tools.local_model_bench import _judge
 
