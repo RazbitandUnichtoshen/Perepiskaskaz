@@ -1,5 +1,5 @@
 param(
-    [string[]]$Models = @("qwen2.5:3b", "qwen3:0.6b"),
+    [string[]]$Models = @("qwen2.5:3b", "qwen3:1.7b", "qwen3:0.6b"),
     [switch]$Benchmark
 )
 
