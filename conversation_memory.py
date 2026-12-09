@@ -151,9 +151,21 @@ def merge_continuity(previous, incoming, per_category_limit=80):
                     }
                     order.append(key)
                 target = by_key[key]
-                if status in statuses:
+                # A model may repeat a confirmed item as an inference or an
+                # uncertain guess. Such a repetition must not downgrade trusted
+                # evidence or change its provenance. Only direct statements,
+                # explicit corrections, and Skaz's own replies can change state.
+                trusted_sources = {"direct_user", "explicit_correction", "skaz_reply"}
+                trusted_incoming = source_kind in trusted_sources
+                trusted_existing = target["source_kind"] in trusted_sources
+                if status in statuses and status != "tentative":
+                    if trusted_incoming or not trusted_existing:
+                        target["status"] = status
+                elif status == "tentative" and not trusted_existing:
                     target["status"] = status
-                if source_kind != "legacy_unclassified":
+                if trusted_incoming or (
+                    source_kind != "legacy_unclassified" and not trusted_existing
+                ):
                     target["source_kind"] = source_kind
                 for evidence_id in evidence:
                     evidence_id = str(evidence_id)
