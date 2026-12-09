@@ -1179,3 +1179,94 @@ def test_pending_memory_work_lists_only_consent_eligible_backlogs(tmp_path, monk
         )
     assert storage.get_chats_with_pending_analysis(min_count=5) == []
     assert storage.get_users_with_pending_person_analysis(min_count=5) == []
+
+
+
+def test_current_continuity_survives_restart_and_replay_without_cross_user_leakage(tmp_path, monkeypatch):
+    from conversation_memory import (
+        empty_continuity,
+        format_continuity,
+        merge_continuity,
+        parse_continuity,
+    )
+
+    monkeypatch.setattr(storage, "DB", tmp_path / "continuity_restart_replay.db")
+    storage.init_db()
+    user_id = 731
+    other_user_id = 732
+
+    first = parse_continuity(
+        {
+            "open_threads": [{
+                "text": "Продолжить проверку памяти Сказа после перезапуска",
+                "status": "open",
+                "source_kind": "direct_user",
+                "evidence_ids": ["db:101"],
+            }],
+            "preferences": [{
+                "text": "Предпочитает офлайн-проверки без расхода квоты ИИ",
+                "status": "confirmed",
+                "source_kind": "direct_user",
+                "evidence_ids": ["db:101"],
+            }],
+        },
+        {"db:101"},
+    )
+    storage.save_person_profile(
+        user_id,
+        "Синтетический собеседник",
+        "Тестовый профиль",
+        "2026-12-09T17:00:00+00:00",
+        continuity=merge_continuity(empty_continuity(), first),
+    )
+
+    # Simulate a process restart: close handles, reinitialize schema, reload state.
+    with storage.connect() as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    storage.init_db()
+    restored = storage.get_person_continuity(user_id)
+    assert restored["open_threads"][0]["text"] == (
+        "Продолжить проверку памяти Сказа после перезапуска"
+    )
+    assert "Продолжить проверку памяти Сказа после перезапуска" in format_continuity(
+        restored, "А что теперь?"
+    )
+
+    # A later uncertain summary must not erase the confirmed preference.
+    second = parse_continuity(
+        {
+            "preferences": [{
+                "text": "Предпочитает офлайн-проверки без расхода квоты ИИ",
+                "status": "tentative",
+                "source_kind": "inference",
+                "evidence_ids": ["db:102"],
+            }],
+            "corrections": [{
+                "text": "Явно уточнил: сначала проверяем память без вызовов ИИ",
+                "status": "confirmed",
+                "source_kind": "explicit_correction",
+                "evidence_ids": ["db:103"],
+            }],
+        },
+        {"db:102", "db:103"},
+    )
+    updated = merge_continuity(restored, second)
+    storage.save_person_profile(
+        user_id,
+        "Синтетический собеседник",
+        "Тестовый профиль после продолжения",
+        "2026-12-09T17:05:00+00:00",
+        continuity=updated,
+    )
+
+    # Reload again and verify both continuity and user isolation.
+    storage.init_db()
+    replayed = storage.get_person_continuity(user_id)
+    preference = replayed["preferences"][0]
+    assert preference["status"] == "confirmed"
+    assert preference["source_kind"] == "direct_user"
+    assert replayed["corrections"][0]["source_kind"] == "explicit_correction"
+    assert "без вызовов ИИ" in format_continuity(
+        replayed, "Я уточнил, что проверяем без вызовов ИИ"
+    )
+    assert storage.get_person_continuity(other_user_id) == {}
