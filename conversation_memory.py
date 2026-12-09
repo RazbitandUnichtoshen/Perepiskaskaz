@@ -287,6 +287,8 @@ def relevant_continuity(memory, query, limit=8):
                     continue
                 if category == "unresolved_questions" and status not in {"open", "tentative"}:
                     continue
+                if category == "advice" and status == "superseded":
+                    continue
                 text = str(item.get("text", "")).strip()
                 if not text:
                     continue
