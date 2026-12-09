@@ -1,0 +1,52 @@
+import json
+
+import pytest
+
+from tools.skaz_voice_eval import (
+    analyze_responses,
+    assess_answer,
+    load_cases,
+)
+
+
+def test_voice_cases_have_unique_ids_and_cover_core_behaviours():
+    cases = load_cases()
+    categories = {case["category"] for case in cases}
+    assert len(cases) >= 8
+    assert {"ordinary", "personality", "disagreement", "support", "advice",
+            "continuity", "canon", "naturalness"} <= categories
+
+
+def test_assessor_flags_generic_assistant_voice_and_forbidden_phrases():
+    case = {
+        "forbidden": ["сам виноват"],
+        "expected_any": ["Понимаю"],
+        "max_chars": 80,
+    }
+    review = assess_answer(case, "Как искусственный интеллект, я рад помочь вам. Сам виноват.")
+    assert review["passed_basic_checks"] is False
+    assert "forbidden_phrase:сам виноват" in review["issues"]
+    assert "generic_assistant_phrase" in review["warnings"]
+    assert "expected_signal_not_found" in review["warnings"]
+
+
+def test_analysis_detects_near_duplicate_phrasing_without_hard_failing():
+    cases = [
+        {"id": "a", "category": "ordinary"},
+        {"id": "b", "category": "humor"},
+    ]
+    entries = [
+        {"case_id": "a", "response": "Ну вот, опять дождь стучит в окно и мешает дороге."},
+        {"case_id": "b", "response": "Ну вот, опять дождь стучит в окно и мешает дороге."},
+    ]
+    report = analyze_responses(cases, entries, "test-model")
+    assert report["basic_check_passed"] == 2
+    assert report["results"][1]["review"]["warnings"] == [
+        "high_phrase_overlap_with:a"
+    ]
+    assert report["repeated_openings"] == [{"opening": "ну вот", "count": 2}]
+
+
+def test_analysis_rejects_unknown_case_ids():
+    with pytest.raises(ValueError, match="Unknown case_id"):
+        analyze_responses([{"id": "known"}], [{"case_id": "missing", "response": "x"}], "m")
