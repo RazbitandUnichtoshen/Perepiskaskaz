@@ -193,6 +193,8 @@ def format_android_chat_history(user_text, history, limit=32):
 def dialogue_response_directive(decision):
     """Translate the deterministic dialogue director into one concise response rule."""
     intent = str((decision or {}).get("intent") or "unknown")
+    if intent in {"crisis", "self_harm", "emergency", "safety"}:
+        intent = "crisis_support"
     return {
         "follow_up": "Продолжай именно предыдущую мысль и отвечай на короткое уточнение в её контексте; не начинай новую тему.",
         "correction": "Признай возможное недопонимание, обнови трактовку по поправке собеседника и не защищай прежний ошибочный ответ.",
