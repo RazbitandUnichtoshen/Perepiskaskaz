@@ -1,6 +1,6 @@
 # Реестр функций Сказа
 
-Последняя подтверждённая сверка: 2026-12-09. Validate #1888 (run 48314844467) — 497 passed, 3 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли. Рабочая ветка fix/local-chat-runtime-and-creative-retrieval; APK/EXE не собирались.
+Последняя подтверждённая сверка: 2026-12-09. PR #28 слит в main (commit `3371b8987e7f7ab4302d9b6d9e5aacbb40328d4f`). На HEAD PR `2e9bf2c5c08a896e3a7ce5b99fbd2eacbf7d92ff` оба GitHub Actions check-run — success; полный Python suite, Android bundle audit, compileall и synthetic production dialogue replay прошли. Live voice evaluation подготовлен, но ещё не запускался. APK/EXE и физические устройства не проверялись.
 
 ## Работает в коде
 
@@ -15,7 +15,7 @@
 | Персона и голос | Общая персона `bot/SKAZ_PERSONA.md` и руководство `bot/SKAZ_VOICE.md` включаются в cloud system prompt и компактный local-model prompt. Synthetic dialogue lab теперь использует настоящий production persona prompt вместо тестовой заглушки; тесты проверяют передачу голоса в AI route и сохранение ключевых правил после local prompt compaction. Реальное качество генерации внешней/локальной модели всё ещё требует живых сравнительных прогонов. Для них добавлен opt-in `tools/skaz_voice_eval.py` (10 синтетических сценариев, OpenRouter live mode и импорт ответов локальной Qwen); стенд не запускается в CI, автоматические метрики не заменяют ручную оценку. |
 | Облачный ИИ и fallback | OpenRouter HTTP-транспорт/retry/failover — `ai_gateway.py`; circuit breaker (3 ошибки/60 секунд/recovery probe), приоритет очереди и локальный fallback — `ai_orchestrator.py`, `provider_resilience.py`; Android LiteRT-LM и compact prompt — `local_model.py`; Telegram-контекст и интеграция — `bot.py`; состояние очереди/локальные блокировки и runtime-status — `ai_runtime_state.py`; лимиты — `openrouter_policy.py`; классификация и автономные ответы — `core_engine.py`; резерв после сбоя провайдера — `fallback_responses.py` |
 | Android runtime | Встроенная Python-среда, foreground service, локальная модель и управление — `android-manager/` |
-| Единый локальный чат Windows/Android | В рабочей ветке обе оболочки используют bot.process_local_chat_message() и общий on_message() → respond(). Android JSON — UI mirror SQLite; legacy JSON migration добавлена. Validate #1856 — 477 passed, 3 subtests. |
+| Единый локальный чат Windows/Android | В main обе оболочки используют `bot.process_local_chat_message()` и общий `on_message() → respond()`. Android JSON — UI mirror SQLite; legacy JSON migration добавлена. Последняя проверка PR #28: оба check-run success; Android bundle audit и полный Python suite прошли. Физические приложения не запускались. |
 | Офлайн-ядро | Узкие ответы и приоритетная кризисная маршрутизация — `core_engine.py` |
 | Мир Сказа | Календарь, погода, путешествия, NPC, отношения, встречи, долги и обещания — `world.py`, `npc_life.py`, `living_world.py` и смежные модули |
 | Приключения и проекты | Долгие дела, выборы, последствия и личная жизнь — `adventures.py`, `skaz_projects.py`, `living_world.py` |
