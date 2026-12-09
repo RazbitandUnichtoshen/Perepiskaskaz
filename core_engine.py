@@ -73,6 +73,17 @@ _EMOTIONAL_FOLLOWUP_RE = re.compile(
     re.IGNORECASE,
 )
 
+_COMPOUND_GREETING_RE = re.compile(
+    r"^(?:привет|здравствуй|здравствуйте|доброе утро|добрый день|добрый вечер|хай|ку|здорово)\b"
+    r"[\s,!.—-]*(?:а\s*)?(?:как дела|как ты|как поживаешь|как сам|что нового|чем занимаешься|что делаешь|что поделываешь)[?!., ]*$",
+    re.IGNORECASE,
+)
+_COMPOUND_STATEFUL_RE = re.compile(
+    r"^(?:привет|здравствуй|здравствуйте|доброе утро|добрый день|добрый вечер|хай|ку|здорово)\b"
+    r"[\s,!.—-]*(?:а\s*)?(?:как дела|как ты|как поживаешь|как сам|чем занимаешься|что делаешь|что поделываешь)[?!., ]*$",
+    re.IGNORECASE,
+)
+
 
 def _ongoing_distress_reply(message: str, context: str = "") -> str:
     combined = (str(message or "") + " " + str(context or "")[-1800:]).casefold()
@@ -219,6 +230,14 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
         )
     if has_image:
         return None
+
+    if _COMPOUND_GREETING_RE.fullmatch(lower) and not (_COMPOUND_STATEFUL_RE.fullmatch(lower) and life_state):
+        return _choose_variant((
+            "О, привет. Я здесь. Что у тебя нового?",
+            "Привет! Рад тебя слышать. Как сам, что интересного принёс день?",
+            "Здравствуй. Я на месте — рассказывай, как ты там.",
+            "О, знакомый голос. Привет! Как поживаешь?",
+        ), context=context, seed=f"{variant_seed}:{text}")
 
     if re.search(r"(?<!\w)(?:почему|что за) долго (?:отвечаешь|молчишь)|задержк[аи] (?:связи|ответа)", lower):
         return _choose_variant((
@@ -433,6 +452,12 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
     if has_image:
         result.update(intent="image", act="analyze", confidence=1.0,
                       strategy="multimodal_ai", reason="image_requires_visual_model")
+        return result
+
+    if _COMPOUND_GREETING_RE.fullmatch(lower):
+        result.update(intent="greeting", act="greet_and_check_in", confidence=0.96,
+                      mood="friendly", strategy="offline", can_handle_offline=True,
+                      reason="compound_social_greeting")
         return result
 
     if re.fullmatch(r"нет[, ]+не совсем[!. ]*", lower):
