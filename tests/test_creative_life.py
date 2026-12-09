@@ -53,7 +53,9 @@ def test_generic_daily_question_can_surface_active_branch_only(tmp_path, monkeyp
         {"story": story, "scene": scene, "choice": choice, "summary": choice["outcome"]},
         10, "2026-12-09T00:00:00+00:00",
     )
-    context, offered = creative_life.build_creative_life_context("Как у тебя дела?", day_index=11)
+    context, offered = creative_life.build_creative_life_context(
+        "Как у тебя дела?", day_index=11, allow_new=True
+    )
     assert offered == {("neighbor_in_the_rain", "second_meeting")}
     assert "second_meeting" in context
     assert "уже начатая ветка" in context
@@ -548,8 +550,7 @@ def test_city_news_question_does_not_interrupt_active_personal_story(tmp_path, m
         {"story": story, "scene": scene, "choice": choice, "summary": choice["outcome"]},
         10, "2026-12-09T00:00:00+00:00",
     )
-    context, offered = creative_life.build_creative_life_context(
-        "Что нового в Кагалоте?", day_index=11
-    )
-    assert context == ""
-    assert offered == set()
+    for message in ("Чем занимаешься?", "Что нового в Кагалоте?"):
+        context, offered = creative_life.build_creative_life_context(message, day_index=11)
+        assert context == ""
+        assert offered == set()
