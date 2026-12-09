@@ -176,7 +176,7 @@ SKAZ_VOICE=load_skaz_voice()
 async def reply_to_android_chat(user_text, history):
     """Answer in the app using the same persona, memory, world and AI router as Telegram."""
     owner_id = int(SUPERADMIN_TELEGRAM_ID)
-    history_text = "\\n".join(
+    history_text = "\n".join(
         ("Собеседник" if item.get("role") == "user" else "Сказ") + ": " + str(item.get("text") or "")[:1200]
         for item in history[-32:]
     )
@@ -210,16 +210,16 @@ async def reply_to_android_chat(user_text, history):
         if memory_enabled else "Личная непрерывность пока недоступна."
     )
     recalled = search_messages(owner_id, continuity_query, limit=8) if memory_enabled else []
-    recalled_text = "\\n".join(
+    recalled_text = "\n".join(
         f"[{item.get('created_at') or 'дата неизвестна'}] {item.get('display_name')}: {item.get('message', '')[:500]}"
         for item in recalled
     )
     diary = get_skaz_diary(owner_id, limit=12, user_id=owner_id) if memory_enabled else []
-    diary_text = "\\n".join(
+    diary_text = "\n".join(
         f"[{item.get('created_at') or 'дата неизвестна'}] Сказ ранее говорил: {item.get('reply', '')[:500]}"
         for item in diary[-10:]
     )
-    combined_query = user_text + "\\n" + history_text
+    combined_query = user_text + "\n" + history_text
     canon = relevant_lore(combined_query)
     creative = relevant_creative(combined_query)
     day_index = int(snapshot.get("day_index") or 0)
@@ -232,24 +232,24 @@ async def reply_to_android_chat(user_text, history):
     life_ledger = living.get("life_ledger_context", "")
     prompt = (
         "Это личный разговор с Сказом внутри его Android-приложения. Отвечай как самостоятельный собеседник, "
-        "а не как техническая справка. История приложения ниже — реальная переписка, не выдумывай события.\\n\\n"
-        f"КАНОН КНИГ:\\n{canon}\\n\\n"
-        f"ТВОРЧЕСКАЯ МАСТЕРСКАЯ (черновики, не канон):\\n{creative or 'Нет подходящих материалов.'}\\n\\n"
-        f"ПРЕДЛОЖЕННЫЕ СЦЕНЫ ЛИЧНОЙ ЖИЗНИ (не прожиты до выбора):\\n{life_context or 'Нет подходящей сцены.'}\\n\\n"
-        f"МИР СЕЙЧАС:\\n{world_context}\\n{adventure_context}\\n{npc_context}\\n{life_ledger}\\n\\n"
-        f"ЛИЧНАЯ ПАМЯТЬ СОБЕСЕДНИКА:\\n{profile or 'Пока нет подтверждённого портрета.'}\\n"
-        f"НЕЗАВЕРШЁННЫЕ ТЕМЫ И ОБЕЩАНИЯ:\\n{continuity}\\n"
-        f"РЕЛЕВАНТНЫЕ ПРЕЖНИЕ СООБЩЕНИЯ:\\n{recalled_text or 'Не найдено.'}\\n"
-        f"ПРЕЖНИЕ ОТВЕТЫ СКАЗА:\\n{diary_text or 'Пока нет.'}\\n\\n"
-        f"ИСТОРИЯ ЭТОГО ЧАТА:\\n{history_text}\\n\\n"
-        f"ТЕКУЩЕЕ СООБЩЕНИЕ:\\n{user_text}\\n\\n"
+        "а не как техническая справка. История приложения ниже — реальная переписка, не выдумывай события.\n\n"
+        f"КАНОН КНИГ:\n{canon}\n\n"
+        f"ТВОРЧЕСКАЯ МАСТЕРСКАЯ (черновики, не канон):\n{creative or 'Нет подходящих материалов.'}\n\n"
+        f"ПРЕДЛОЖЕННЫЕ СЦЕНЫ ЛИЧНОЙ ЖИЗНИ (не прожиты до выбора):\n{life_context or 'Нет подходящей сцены.'}\n\n"
+        f"МИР СЕЙЧАС:\n{world_context}\n{adventure_context}\n{npc_context}\n{life_ledger}\n\n"
+        f"ЛИЧНАЯ ПАМЯТЬ СОБЕСЕДНИКА:\n{profile or 'Пока нет подтверждённого портрета.'}\n"
+        f"НЕЗАВЕРШЁННЫЕ ТЕМЫ И ОБЕЩАНИЯ:\n{continuity}\n"
+        f"РЕЛЕВАНТНЫЕ ПРЕЖНИЕ СООБЩЕНИЯ:\n{recalled_text or 'Не найдено.'}\n"
+        f"ПРЕЖНИЕ ОТВЕТЫ СКАЗА:\n{diary_text or 'Пока нет.'}\n\n"
+        f"ИСТОРИЯ ЭТОГО ЧАТА:\n{history_text}\n\n"
+        f"ТЕКУЩЕЕ СООБЩЕНИЕ:\n{user_text}\n\n"
         "Отвечай по существу, обычно 1–5 предложений. Не повторяй недавние формулировки, "
         "не задавай вопрос автоматически. Не выдумывай воспоминания и не раскрывай другим людям личный контекст. "
         "Если сцена предлагает выбор, оставь пользователю возможность придумать собственное действие, отказаться или сменить тему. "
         "Сцену можно записать в летопись только после реального выбора и служебной метки события."
     )
     system = build_skaz_system_prompt() + (
-        "\\n\\nОСОБАЯ СВЯЗЬ С ДЕМЕНЦИЕЙ: этот Android-чат открыт владельцем, которого Сказ знает как Деменцию. "
+        "\n\nОСОБАЯ СВЯЗЬ С ДЕМЕНЦИЕЙ: этот Android-чат открыт владельцем, которого Сказ знает как Деменцию. "
         "Это факт отдельной биографии Telegram-Сказа, не книжный канон. Относись с доверием, но не льсти и не соглашайся автоматически."
     )
     answer = await ask_ai(system, prompt, temperature=0.72)
