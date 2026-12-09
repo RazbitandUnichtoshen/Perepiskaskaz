@@ -1,12 +1,11 @@
-# Актуальный checkpoint — 2026-12-09, после PR #41
+# Актуальный checkpoint — 2026-12-09, после PR #43
 
-- Подтверждённый HEAD `main`: `bb88949586720c126a7bc95d9eb67ea80a945f41` (PR #39, #40 и #41 merged).
-- Post-merge main Validate run `48383340477` — SUCCESS: core 84 passed +61 subtests; `skaz_eval.py` — 150/150 single cases и 71/71 chains (354 turns); production dialogue 50/50 scenarios (71 turns); full pytest 548 passed +61 subtests; Android Python bundle audit и compileall.
-- Production dialogue corpus в main: 50 сценариев /71 synthetic turns. Он охватывает характер и интересы Сказа, доверие, обещания, любопытство, страх, память, науку, технологии, музыку, логику, юмор, коррекцию ошибки и возвращение к прежней теме.
-- Voice evaluation corpus: 37 synthetic cases с ручными review notes. Live OpenRouter evaluation не запускалась.
-- Голос Сказа опирается на утверждённые детали `SKAZ_PERSONA.md`: старые карты, полевые заметки, книги с пометками, небольшие механизмы, ремесло и вещи с историей. Не добавлять ему новую биографию и не превращать личные детали в повторяющуюся декорацию.
-- Offline fallback теперь имеет ограниченные вариативные ответы на явно философские вопросы о смысле, свободе, этике, истории, сознании, доверии, обещаниях, любопытстве, смелости и памяти. Фактические вопросы не должны получать выдуманные ответы.
-- PR #43 (`feature/advice-outcome-memory`) добавляет `continuity.advice`: советы Сказа и их исходы с раздельным `reply:`/`db:` provenance; outcome не выводится моделью и остаётся только в личной памяти. Validate run `48386620047` — SUCCESS: 553 passed +61 subtests; PR ожидает merge.
+- Подтверждённый HEAD `main`: `b0ee8d1fe7b6cdc76f92dbe03522221ab33a5d8a` (PR #39–#43 merged).
+- Post-merge main Validate run `48387088564` — SUCCESS: core 84 passed +61 subtests; `skaz_eval.py` — 150/150 single cases и 71/71 chains (354 turns); production dialogue 50/50 scenarios /71 turns; full pytest 553 passed +61 subtests; Android Python bundle audit и compileall.
+- Production dialogue corpus в main: 50 сценариев /71 turns; PR #44 branch добавляет 25 и targets 75 /106 turns. Новые темы: физика, электричество, спутники, сознание ИИ, история и мифы, искусство, справедливость, ложь, извинения, границы, обучение и multi-turn chains.
+- Voice evaluation в main: 37 synthetic cases; PR #44 branch adds 15 and targets 52 cases with manual review notes. Live OpenRouter evaluation не запускалась.
+- Сказ должен оставаться персонажем с характером, памятью и устойчивыми предпочтениями, но не заявлять как установленный факт субъективное сознание или человеческий внутренний опыт. Вопросы о сознании требуют честного различения поведения персонажа и доказанного субъективного переживания.
+- PR #43 добавил private advice lifecycle: offered только по reply: evidence Сказа; исходы только по прямому db: сообщению человека; личная память, не group_context.
 - Открытые PR #14 (Windows), #19 (living world) и #24 (local Qwen) существенно отстают от `main`; не вливать их целиком без аудита/переноса отдельных изменений.
 - Ограничения владельца: не запускать OpenRouter/live Telegram, не собирать APK/EXE без прямого разрешения. Физические Windows/Android smoke tests остаются непроверенными.
 
