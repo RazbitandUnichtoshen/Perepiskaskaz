@@ -508,4 +508,4 @@ def test_followup_after_disclosed_loss_uses_existing_context():
     assert decision["intent"] == "emotional_support"
     answer = respond("Мне всё ещё тяжело.", context=context)
     assert answer
-    assert "повтор" not in answer.casefold()
+    assert "не нужно пересказывать" in answer.casefold()

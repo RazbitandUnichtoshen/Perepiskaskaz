@@ -62,6 +62,16 @@ _DISTRESS_FOLLOWUP_RE = re.compile(
     r"что мне делать|что делать|как дальше",
     re.IGNORECASE,
 )
+_EMOTIONAL_HISTORY_RE = re.compile(
+    r"утрат\w*|потер\w* близк|смерт\w* близк|умер\w* близк|горе|"
+    r"тяжёл(?:ая|ой|ое|ую) утрат|расставан\w*",
+    re.IGNORECASE,
+)
+_EMOTIONAL_FOLLOWUP_RE = re.compile(
+    r"мне всё ещё тяжело|мне по-прежнему тяжело|до сих пор тяжело|"
+    r"не становится легче|не отпускает|всё ещё больно",
+    re.IGNORECASE,
+)
 
 
 def _ongoing_distress_reply(message: str, context: str = "") -> str:
@@ -184,6 +194,8 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
         or re.search(r"\b(?:мне всё ещё тяжело|мне по-прежнему тяжело|до сих пор тяжело|не становится легче|не отпускает)\b", lower)
     ):
         return _ongoing_distress_reply(text, recent_context)
+    if _EMOTIONAL_HISTORY_RE.search(recent_context) and _EMOTIONAL_FOLLOWUP_RE.search(lower):
+        return "Я помню, ты рассказывал о тяжёлом. Не нужно пересказывать всё заново. Что сейчас сильнее всего отзывается?"
     if re.search(
         r"\b(?:не собираюсь|не планирую|не намерен|не намерена|не хочу)\b.{0,55}\b(?:причинить себе вред|навредить себе|покончить с собой|умереть)\b",
         lower,
@@ -238,7 +250,7 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             return _choose_variant((
                 f"{where}сейчас {weather.lower()}. А у вас там как?",
                 f"Сейчас у меня {weather.lower()}; нахожусь {_location_phrase(location) if location else 'в Кагалоте'}.",
-                f"У нас {weather.lower()} {_location_phrase(location) if location else 'в Кагалоте'}. Погода сегодня не балует.",
+                f"У нас {weather.lower()} {_location_phrase(location) if location else 'в Кагалоте'}. Погода сегодня не балует. А у вас там как?",
             ), context=context, seed=f"{variant_seed}:{text}")
     if re.search(r"\b(?:что нового в кагалоте|как там кагалот|что происходит в кагалоте|какие новости в кагалоте)\b", lower) and life_state:
         location = str(life_state.get("location") or "").strip()
@@ -391,6 +403,11 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
         result.update(intent="emotional_support", act="protect", confidence=0.96,
                       mood="serious", strategy="offline", can_handle_offline=True,
                       reason="ongoing_distress_safety_check")
+        return result
+    if _EMOTIONAL_HISTORY_RE.search(recent_context) and _EMOTIONAL_FOLLOWUP_RE.search(lower):
+        result.update(intent="emotional_support", act="support", confidence=0.94,
+                      mood="concerned", strategy="offline", can_handle_offline=True,
+                      reason="contextual_grief_support")
         return result
     if re.search(
         r"\b(?:не собираюсь|не планирую|не намерен|не намерена|не хочу)\b.{0,55}\b(?:причинить себе вред|навредить себе|покончить с собой|умереть)\b",
