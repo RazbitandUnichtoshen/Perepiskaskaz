@@ -130,3 +130,31 @@ def test_qwen_benchmark_judge_requires_all_scene_anchors():
 
     issues = _judge("Чайник спорил у печи.", {"expected_all": ["чайник", "сапог"]})
     assert "missing_expected:сапог" in issues
+
+
+def test_ollama_payload_disables_qwen_thinking_and_limits_generation(monkeypatch):
+    import json
+
+    monkeypatch.setenv("SKAZ_OLLAMA_MODEL", "qwen3:0.6b")
+    monkeypatch.setenv("SKAZ_OLLAMA_URL", "http://127.0.0.1:11434")
+    captured = {}
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self):
+            return json.dumps({"message": {"content": "Короткий ответ."}}).encode("utf-8")
+
+    def fake_urlopen(request, timeout):
+        captured["payload"] = json.loads(request.data.decode("utf-8"))
+        captured["timeout"] = timeout
+        return FakeResponse()
+
+    monkeypatch.setattr(local_model.urllib.request, "urlopen", fake_urlopen)
+    answer = local_model._ollama_generate("system", "hello")
+    assert answer == "Короткий ответ."
+    assert captured["payload"]["think"] is False
+    assert captured["payload"]["options"]["num_predict"] == 320
+    assert captured["timeout"] >= 30
