@@ -274,6 +274,12 @@ class ContextualDialogueActTests(unittest.TestCase):
         self.assertEqual(decision["act"], "repair")
         self.assertEqual(decision["strategy"], "contextual_ai")
 
+    def test_correction_with_adverb_before_understood_is_recognized(self):
+        decision = analyze_message("Ты меня неправильно понял.")
+        self.assertEqual(decision["intent"], "correction")
+        self.assertEqual(decision["act"], "repair")
+        self.assertEqual(decision["strategy"], "contextual_ai")
+
     def test_explicit_clarification_request_is_not_misclassified_as_generic_question(self):
         from core_engine import analyze_message
         decision = analyze_message("Объясни проще, я не понял")
