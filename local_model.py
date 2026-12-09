@@ -179,6 +179,8 @@ def _ollama_generate(system, prompt):
 def _sanitize_local_model_output(value):
     """Remove leaked template placeholders and hidden control markers from model text."""
     text = str(value or "")
+    text = re.sub(r"(?im)^\s*Сказ:\s*(?:/think\s*)?", "", text)
+    text = re.sub(r"(?im)^\s*/(?:think|no_think|analysis)\s*", "", text)
     text = re.sub(r"</?(?:Date|Time|Location|PLACEHOLDER)\b[^>]*>", "", text, flags=re.IGNORECASE)
     text = re.sub(r"\[\[SKAZ_[A-Z0-9_]+.*?\]\]", "", text, flags=re.IGNORECASE | re.DOTALL)
     text = re.sub(r" {2,}", " ", text)
