@@ -4,6 +4,35 @@
 
 Эта карта объясняет, какой модуль владеет какой ответственностью, как проходит сообщение и где безопасно делать изменения. Перед добавлением функции сверяй эту карту, затем FEATURE_REGISTRY.md и тесты.
 
+
+## Карта потоков и зависимостей
+
+```mermaid
+flowchart TD
+    TG["Telegram updates"] --> BOT["bot.py: общий оркестратор"]
+    WIN["Windows UI"] --> LOCAL["process_local_chat_message()"]
+    AND["Android UI / IPC"] --> LOCAL
+    LOCAL --> BOT
+    BOT --> CORE["core_engine.py: intent и offline"]
+    BOT --> MEM["conversation_memory.py"]
+    MEM --> DB["storage.py: SQLite"]
+    BOT --> LORE["lore retrieval"]
+    BOT --> CREATIVE["creative_context.py / creative_life.py"]
+    BOT --> WORLD["living_world.py и доменные модули"]
+    BOT --> ROUTER["ai_orchestrator.py"]
+    ROUTER --> GATE["ai_gateway.py: OpenRouter"]
+    ROUTER --> MODEL["local_model.py: локальный inference"]
+    ROUTER --> FALLBACK["fallback_responses.py"]
+    BOT --> DELIVERY["telegram_delivery.py"]
+    DELIVERY --> OUT["Telegram delivery"]
+    BOT --> DIAG["diagnostics.py"]
+    WIN -. "DPAPI / Ollama adapter" .-> LOCAL
+    AND -. "Keystore / LiteRT-LM / app-private IPC" .-> LOCAL
+```
+
+**Границы:** UI-оболочки не владеют личностью и правилами диалога. `bot.py` собирает контекст и связывает домены; чистая классификация находится в `core_engine.py`; выбор AI-маршрута — в `ai_orchestrator.py`; сетевой и локальный транспорт разделены. SQLite — источник истины локальной истории на каждом устройстве, но Windows и Android базы пока не синхронизируются друг с другом. Пунктиром показаны платформенные адаптеры, а не отдельные реализации персонажа.
+
+
 ## Путь одного сообщения
 
 1. **Три входа → один обработчик:** Telegram on_message(), Windows desktop и Android IPC. Два локальных клиента вызывают bot.process_local_chat_message(), который адаптирует текст к общему on_message() → respond() без Telegram API/polling.
