@@ -1,6 +1,6 @@
 # Память и архивы переписок Сказа
 
-Актуализация: 2026-12-09. PR #28 слит в main; общая память, provenance/evidence continuity, SQLite revisions и recovery worker покрыты тестами. Advice outcome memory добавлена отдельной категорией в PR #43; Validate run `48385519350` — SUCCESS (552 passed +61 subtests), PR ожидает merge. Есть subprocess-тест, подтверждающий сохранение личной continuity и истории версий после перезапуска процесса. Это проверяет persistence/recovery-хранилища, но не полноценный live replay нескольких разговоров через реальный Telegram/Android.
+Актуализация: 2026-12-09. PR #28 слит в main; общая память, provenance/evidence continuity, SQLite revisions и recovery worker покрыты тестами. Advice outcome memory добавлена отдельной категорией в PR #43; Validate run `48386125508` — SUCCESS (553 passed +61 subtests), PR ожидает merge. Есть subprocess-тест, подтверждающий сохранение личной continuity и истории версий после перезапуска процесса. Это проверяет persistence/recovery-хранилища, но не полноценный live replay нескольких разговоров через реальный Telegram/Android.
 
 Последняя сверка: 2026-12-08. Этот документ описывает фактическую архитектуру, а не будущую схему.
 
