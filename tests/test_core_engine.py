@@ -490,3 +490,22 @@ def test_disagreement_with_a_leading_no_is_not_misclassified_as_correction():
 def test_correction_with_a_leading_no_remains_a_repair():
     decision = analyze_message("Нет, я имел в виду старый мост, а не башню.")
     assert decision["intent"] == "correction"
+
+
+
+def test_non_crisis_safety_denial_is_acknowledged_without_becoming_a_correction():
+    decision = analyze_message("Нет, я не собираюсь причинять себе вред.")
+    assert decision["intent"] == "emotional_support"
+    assert decision["act"] == "reassure"
+    assert decision["can_handle_offline"]
+    answer = respond("Нет, я не собираюсь причинять себе вред.")
+    assert "Спасибо, что уточнил" in answer
+
+
+def test_followup_after_disclosed_loss_uses_existing_context():
+    context = "Собеседник: Вчера я рассказал о тяжёлой утрате.\\nСказ: Я слушаю."
+    decision = analyze_message("Мне всё ещё тяжело.", context=context)
+    assert decision["intent"] == "emotional_support"
+    answer = respond("Мне всё ещё тяжело.", context=context)
+    assert answer
+    assert "повтор" not in answer.casefold()

@@ -52,6 +52,16 @@ def test_ordinary_fallback_uses_context_for_short_followup(monkeypatch):
     assert "двер" in answer.lower() or "продолжай" in answer.lower() or "слушаю" in answer.lower()
 
 
+def test_short_agreement_without_skaz_reply_keeps_the_previous_user_topic(monkeypatch):
+    import bot
+    monkeypatch.setattr(bot, "is_enabled", lambda chat_id: False)
+    answer = bot.ordinary_fallback(
+        -100, "да", context_text="Аня: Мы нашли странную дверь в подвале"
+    )
+    assert "двер" in answer.casefold()
+    assert "слушаю" in answer.casefold() or "нить держу" in answer.casefold()
+
+
 def test_ordinary_fallback_does_not_return_current_message_as_archive_hit(monkeypatch):
     import bot
     monkeypatch.setattr(bot, "is_enabled", lambda chat_id: True)
