@@ -33,11 +33,11 @@
 
 - Основная ветка: `main`; PR #28 уже слит. Текущий актуальный HEAD сверять через GitHub перед каждым новым изменением.
 - Последняя полная проверка PR #28: оба check-run на HEAD `2e9bf2c5c08a896e3a7ce5b99fbd2eacbf7d92ff` — SUCCESS; контрольная точка полного suite: **508 passed, 4 subtests passed**.
-- После синхронизации документации последний push CI Validate run `48351697711` — SUCCESS.
+- Последний CI после включения явного no-AI шага: Validate run `48353494597` — SUCCESS; core `67 passed, 4 subtests`, полный suite `508 passed, 4 subtests`.
 - Последние пакеты подключили read-only health snapshot к owner panel и расширили synthetic dialogue golden set до 100 кейсов; новые routing edge cases исправлены. Android bundle audit, Python compileall, synthetic production dialogue replay и полный pytest suite прошли.
 - В CI успешно прошли Android Python bundle audit, compileall, synthetic production dialogue regression и полный Python suite.
 - В CI успешно прошли: Android Python bundle/local-chat wiring audit; компиляция всех runtime Python-файлов; synthetic dialogue regression через production response pipeline; полный Python test suite.
-- Изменения находятся в feature-ветке. Это не merge в `main` и не релиз.
+- Устаревшая запись из истории; PR #28 уже слит в `main`, актуальный статус указан выше.
 - APK/Gradle и Windows EXE не собирались. Не запускать сборки до прямого распоряжения владельца.
 
 ## Что уже сделано и проверено
@@ -112,9 +112,9 @@
 ## Следующие задачи
 
 1. После отдельного разрешения владельца выполнить Android UI smoke test кнопки «Проверить состояние»; до разрешения не запускать Gradle/APK.
-2. Продолжить диалоговый benchmark: повторяемость, смена темы, уточнения, возражения, юмор, small talk, советы, эмоциональная поддержка, вопросы о каноне, слухи, возврат к теме после перезапуска.
-3. Проверить owner panel diagnostics и UI smoke paths, не собирая APK/EXE.
-4. Сверить Windows и Android интеграционные пути и убедиться, что ни один локальный экран не запускает Telegram API.
+2. Продолжить no-AI benchmark: повторяемость, смена темы, уточнения, возражения, юмор, small talk, советы, эмоциональная поддержка, проверка границ offline-core, возврат к теме после перезапуска.
+3. Расширить unit/regression и многоходовые тесты памяти, fallback, creative/world state и owner panel diagnostics, не собирая APK/EXE.
+4. Сверить Windows и Android интеграционные пути и убедиться, что ни один локальный экран не запускает Telegram API; тестировать общий core без внешнего ИИ.
 5. Продолжить тематическую вычитку новых материалов `creative/`; добавлять runtime companion только для историй, которые действительно должны исполняться.
 6. Проверить диагностические snapshots локально перед релизом; не коммитить реальные личные сообщения или секреты.
 7. Когда владелец разрешит релиз, подготовить Android APK и Windows build; до этого не компилировать.

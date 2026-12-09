@@ -25,11 +25,11 @@
 - [ ] Усилить offline variety audit: длинные серии однотипных сообщений, повтор фраз, одинаковые начала/окончания и зависимость вариантов от контекста.
 - [ ] Расширить SQLite memory/restart tests: несколько диалогов, восстановление после перезапуска, evidence/provenance, защита от дублей и разделение личной/групповой памяти.
 - [ ] Проверить, что offline core никогда не вызывает AI/network, не выдумывает канон/факты и корректно отдаёт сложные вопросы на следующий слой.
-- [ ] Включить отдельный явный CI-шаг для `tests/test_core_engine.py`, чтобы результат чистого no-AI ядра был виден отдельно от общего suite.
+- [x] Включить отдельный явный CI-шаг для `tests/test_core_engine.py`; Validate run `48353494597`: **67 passed, 4 subtests**.
 - [ ] После каждого изменения core запускать целевые offline tests, затем полный suite и Android bundle audit. Не собирать APK/EXE без разрешения.
 
 
-PR #28 слит в `main` (merge commit `3371b8987e7f7ab4302d9b6d9e5aacbb40328d4f`). Последний CI после синхронизации документации: Validate run `48351697711` — success; Android bundle audit, compileall, synthetic production dialogue replay и полный pytest прошли. Контрольная точка полного suite PR #28 — **508 passed, 4 subtests passed**. APK/Gradle и Windows EXE сборки manual-only и не запускаются до прямого распоряжения владельца. FEATURE_REGISTRY.md — единственный реестр функционального статуса; CHANGELOG_WORK.md — история; HANDOFF.md — текущая передача контекста. Старые чек-листы и планы не являются вторым backlog.
+PR #28 слит в `main` (merge commit `3371b8987e7f7ab4302d9b6d9e5aacbb40328d4f`). Последний CI после включения отдельного no-AI шага: Validate run `48353494597` — success; `tests/test_core_engine.py`: **67 passed, 4 subtests**; Android bundle audit, compileall, synthetic production dialogue replay и полный pytest: **508 passed, 4 subtests**. APK/Gradle и Windows EXE сборки manual-only и не запускаются до прямого распоряжения владельца. FEATURE_REGISTRY.md — единственный реестр функционального статуса; CHANGELOG_WORK.md — история; HANDOFF.md — текущая передача контекста. Старые чек-листы и планы не являются вторым backlog.
 
 [x] означает подтверждение кодом/тестами/CI. Успешный CI не доказывает работу на физическом Android или живом Telegram.
 
