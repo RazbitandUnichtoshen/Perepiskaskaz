@@ -190,7 +190,7 @@ def format_android_chat_history(user_text, history, limit=32):
     )
 
 
-def android_dialogue_directive(decision):
+def dialogue_response_directive(decision):
     """Translate the deterministic dialogue director into one concise response rule."""
     intent = str((decision or {}).get("intent") or "unknown")
     return {
@@ -210,119 +210,12 @@ def android_dialogue_directive(decision):
     }.get(intent, "Поддерживай обычный разговор, отвечай на смысл реплики и не навязывай сцену или обязательный встречный вопрос.")
 
 
-async def reply_to_android_chat(user_text, history):
-    """Answer in the app using the same persona, memory, world and AI router as Telegram."""
-    owner_id = int(SUPERADMIN_TELEGRAM_ID)
-    history_text = format_android_chat_history(user_text, history, limit=32)
-    continuity_query = build_continuity_query(user_text, history_text)
-    living = advance_living_world()
-    snapshot = living.get("snapshot") or world_snapshot()
-    life_state = {
-        "location": snapshot.get("location"),
-        "weather": snapshot.get("weather"),
-        "adventure": (living.get("adventure") or {}).get("summary"),
-    }
-    seed_material = "\n".join(
-        str(item.get("role") or "") + ":" + str(item.get("text") or "")[:500]
-        for item in history[-12:]
-    )
-    variant_seed = hashlib.sha256(seed_material.encode("utf-8")).hexdigest()[:16]
-    decision = analyze_message(user_text, context=history_text, life_state=life_state)
-    if decision.get("can_handle_offline"):
-        offline = core_respond(
-            user_text, context=history_text, life_state=life_state,
-            variant_seed=variant_seed,
-        )
-        if offline:
-            record_diagnostic(
-                "dialogue_core_reply", component="android_chat",
-                intent=decision.get("intent"), act=decision.get("act"),
-                confidence=decision.get("confidence"), strategy=decision.get("strategy"),
-                engine="offline_core",
-            )
-            return offline
+# All app-local conversations enter through process_local_chat_message() and
+# the same on_message() -> respond() path as Telegram. No second prompt builder.
 
-    memory_enabled = has_memory_consent(owner_id, owner_id)
-    profile = get_person_profile(owner_id) if memory_enabled else None
-    continuity = (
-        format_continuity(get_person_continuity(owner_id), continuity_query)
-        if memory_enabled else "Личная непрерывность пока недоступна."
-    )
-    recalled = search_messages(owner_id, continuity_query, limit=8) if memory_enabled else []
-    recalled_text = "\n".join(
-        f"[{item.get('created_at') or 'дата неизвестна'}] {item.get('display_name')}: {item.get('message', '')[:500]}"
-        for item in recalled
-    )
-    diary = get_skaz_diary(owner_id, limit=12, user_id=owner_id) if memory_enabled else []
-    diary_text = "\n".join(
-        f"[{item.get('created_at') or 'дата неизвестна'}] Сказ ранее говорил: {item.get('reply', '')[:500]}"
-        for item in diary[-10:]
-    )
-    combined_query = user_text + "\n" + history_text
-    canon = relevant_lore(combined_query)
-    creative = relevant_creative(combined_query)
-    day_index = int(snapshot.get("day_index") or 0)
-    life_context, offered_scenes = build_creative_life_context(
-        combined_query, day_index=day_index, allow_new=False
-    )
-    world_context = format_world_context(snapshot)
-    adventure_context = format_adventure_context(living.get("adventure"))
-    npc_context = format_npc_context(living.get("npc_life"))
-    life_ledger = living.get("life_ledger_context", "")
-    prompt = (
-        "Это личный разговор с Сказом внутри его Android-приложения. Отвечай как самостоятельный собеседник, "
-        "а не как техническая справка. История приложения ниже — реальная переписка, не выдумывай события.\n\n"
-        f"ПРАВИЛО ДЛЯ ТЕКУЩЕГО ХОДА: {android_dialogue_directive(decision)}\n\n"
-        f"КАНОН КНИГ:\n{canon}\n\n"
-        f"ТВОРЧЕСКАЯ МАСТЕРСКАЯ (черновики, не канон):\n{creative or 'Нет подходящих материалов.'}\n\n"
-        f"ПРЕДЛОЖЕННЫЕ СЦЕНЫ ЛИЧНОЙ ЖИЗНИ (не прожиты до выбора):\n{life_context or 'Нет подходящей сцены.'}\n\n"
-        f"МИР СЕЙЧАС:\n{world_context}\n{adventure_context}\n{npc_context}\n{life_ledger}\n\n"
-        f"ЛИЧНАЯ ПАМЯТЬ СОБЕСЕДНИКА:\n{profile or 'Пока нет подтверждённого портрета.'}\n"
-        f"НЕЗАВЕРШЁННЫЕ ТЕМЫ И ОБЕЩАНИЯ:\n{continuity}\n"
-        f"РЕЛЕВАНТНЫЕ ПРЕЖНИЕ СООБЩЕНИЯ:\n{recalled_text or 'Не найдено.'}\n"
-        f"ПРЕЖНИЕ ОТВЕТЫ СКАЗА:\n{diary_text or 'Пока нет.'}\n\n"
-        f"ИСТОРИЯ ЭТОГО ЧАТА:\n{history_text}\n\n"
-        f"ТЕКУЩЕЕ СООБЩЕНИЕ:\n{user_text}\n\n"
-        "Отвечай по существу, обычно 1–5 предложений. Не повторяй недавние формулировки и не начинай каждый ответ одинаково. "
-        "Меняй естественный ритм: иногда короткая реплика, иногда небольшое наблюдение, иногда подробный ответ. "
-        "Не добавляй фэнтезийную метафору в каждую фразу; странность должна появляться к месту. "
-        "Не задавай вопрос автоматически: иногда достаточно отреагировать, пошутить, возразить или поделиться собственным мнением. "
-        "Не соглашайся автоматически и не льсти. Если собеседник ошибается, мягко скажи об этом. "
-        "Подхватывай конкретные детали последних сообщений, но не пересказывай их. "
-        "Не выдумывай воспоминания и не раскрывай другим людям личный контекст. "
-        "Если сцена предлагает выбор, оставь пользователю возможность придумать собственное действие, отказаться или сменить тему. "
-        "Сцену можно записать в летопись только после реального выбора и служебной метки события."
-    )
-    system = build_skaz_system_prompt() + (
-        "\n\nОСОБАЯ СВЯЗЬ С ДЕМЕНЦИЕЙ: этот Android-чат открыт владельцем, которого Сказ знает как Деменцию. "
-        "Это факт отдельной биографии Telegram-Сказа, не книжный канон. Относись с доверием, но не льсти и не соглашайся автоматически."
-    )
-    try:
-        answer = await ask_ai(system, prompt, temperature=0.78)
-    except Exception as error:
-        log.warning("Android chat AI route failed; using in-character fallback (%s)",
-                    type(error).__name__)
-        record_diagnostic(
-            "android_chat_ai_fallback",
-            component="android_chat",
-            error_type=type(error).__name__,
-            strategy="offline_fallback",
-        )
-        answer = _ordinary_fallback(
-            owner_id,
-            user_text,
-            context_text=history_text,
-            seed=variant_seed,
-            life_state=life_state,
-            user_id=owner_id,
-        )
-        if not answer:
-            answer = "Связь с моей головой сейчас не лучшая. Но я здесь и могу тебя выслушать."
-    cleaned, event = extract_creative_life_event(answer, offered_scenes)
-    if event:
-        record_creative_life_event(event, day_index, datetime.now(timezone.utc).isoformat())
-    return cleaned.strip()
 
+# Backward-compatible alias; the policy is shared by every chat surface.
+android_dialogue_directive = dialogue_response_directive
 
 def build_skaz_system_prompt():
     # Reload author-maintained character files for each new prompt.
@@ -1146,7 +1039,8 @@ async def disable(update,context):
 
 async def on_message(update,context):
     msg,user,chat=update.effective_message,update.effective_user,update.effective_chat
-    if chat and getattr(chat, 'type', None) == 'private' and user and not user.is_bot:
+    local_chat = bool(getattr(msg, 'is_local_chat', False)) if msg else False
+    if chat and getattr(chat, 'type', None) == 'private' and user and not user.is_bot and not local_chat:
         register_private_contact(chat.id, datetime.now(timezone.utc).isoformat())
     content=message_content(msg) if msg else ""
     if not msg or not user or user.is_bot or not content: return
@@ -1209,6 +1103,126 @@ async def on_message(update,context):
                 log.exception("Could not send message-handler fallback")
     else:
         dialogue_sessions.pop(session_key,None)
+
+
+async def process_local_chat_message(user_text, history=None):
+    """Adapt an app-local turn to the one shared on_message/respond conversation pipeline.
+
+    This adapter performs no Telegram API calls. Telegram-shaped objects are
+    local in-memory adapters only; all conversation decisions happen in respond().
+    """
+    from types import SimpleNamespace
+
+    content = str(user_text or "").strip()
+    if not content:
+        return ""
+    owner_id = int(SUPERADMIN_TELEGRAM_ID)
+    message_id = -max(1, time.time_ns())
+    replies = []
+
+    class LocalMessage:
+        is_local_chat = True
+
+        def __init__(self):
+            self.text = content
+            self.caption = None
+            self.message_id = message_id
+            self.reply_to_message = None
+            self.photo = self.video = self.voice = self.audio = self.document = None
+            self.sticker = self.animation = self.video_note = self.contact = None
+            self.location = self.poll = self.dice = None
+
+        async def reply_text(self, text, *args, **kwargs):
+            replies.append(str(text))
+            return SimpleNamespace(message_id=abs(message_id) + 1_000_000)
+
+    class LocalBot:
+        id = 0
+        username = "skaz_local"
+
+        async def send_chat_action(self, *_args, **_kwargs):
+            return None
+
+    user = SimpleNamespace(
+        id=owner_id, first_name="Деменция", last_name="",
+        username=None, is_bot=False,
+    )
+    chat = SimpleNamespace(id=owner_id, type="private")
+    update = SimpleNamespace(
+        effective_message=LocalMessage(),
+        effective_user=user,
+        effective_chat=chat,
+    )
+    context = SimpleNamespace(bot=LocalBot())
+    await on_message(update, context)
+    return "\\n".join(replies).strip()
+
+
+def local_chat_history(limit=80):
+    """Return the shared SQLite transcript used by Windows and Android chat surfaces."""
+    owner_id = int(SUPERADMIN_TELEGRAM_ID)
+    ensure_memory_default(owner_id, owner_id, True, datetime.now(timezone.utc).isoformat())
+    bounded = max(1, min(int(limit), 500))
+    messages = get_recent_messages(owner_id, limit=bounded)
+    replies = get_skaz_diary(owner_id, limit=bounded, user_id=owner_id)
+    transcript = []
+    for item in messages:
+        transcript.append((
+            str(item.get("created_at") or ""),
+            int(item.get("id") or 0),
+            "user",
+            str(item.get("message") or ""),
+        ))
+    for index, item in enumerate(replies):
+        transcript.append((
+            str(item.get("created_at") or ""),
+            10**12 + index,
+            "assistant",
+            str(item.get("reply") or ""),
+        ))
+    transcript.sort(key=lambda item: (item[0], item[1]))
+    return [
+        {"role": role, "text": value, "created_at": stamp}
+        for stamp, _order, role, value in transcript[-bounded:]
+        if value.strip()
+    ]
+
+
+def import_legacy_local_chat_history(history):
+    """Migrate the former Android JSON-only transcript into the shared SQLite source of truth."""
+    owner_id = int(SUPERADMIN_TELEGRAM_ID)
+    now = datetime.now(timezone.utc).isoformat()
+    ensure_memory_default(owner_id, owner_id, True, now)
+    existing = {
+        (item["role"], item["text"], item["created_at"])
+        for item in local_chat_history(limit=500)
+    }
+    imported = 0
+    for item in history or []:
+        if not isinstance(item, dict) or item.get("role") not in {"user", "assistant"}:
+            continue
+        role = item["role"]
+        value = str(item.get("text") or "").strip()[:4000]
+        if not value:
+            continue
+        stamp = str(item.get("created_at") or now)
+        key = (role, value, stamp)
+        if key in existing:
+            continue
+        if role == "user":
+            digest = hashlib.sha256(
+                (role + "\\0" + stamp + "\\0" + value).encode("utf-8")
+            ).hexdigest()[:15]
+            save_message(
+                owner_id, owner_id, "Деменция", value, -int(digest, 16), stamp
+            )
+        else:
+            save_skaz_diary(owner_id, value, stamp, user_id=owner_id)
+        existing.add(key)
+        imported += 1
+    if imported:
+        log.info("Migrated %s legacy Android local-chat turns into shared SQLite history", imported)
+    return local_chat_history(limit=80)
 
 async def respond(update,context):
     msg=update.effective_message; chat_id=update.effective_chat.id
@@ -1316,7 +1330,7 @@ async def respond(update,context):
     canon=relevant_lore(content+" "+context_text)
     creative_materials=relevant_creative(content+" "+context_text)
     creative_life_context, offered_creative_scene_ids = build_creative_life_context(
-        content, int(world_snapshot_now["day_index"])
+        content + "\\n" + context_text, int(world_snapshot_now["day_index"])
     )
     offered_creative_offscreen_ids = offered_offscreen_event_ids_for_scenes(
         offered_creative_scene_ids
@@ -1372,6 +1386,10 @@ async def respond(update,context):
             content, context=context_text, has_image=bool(image_bytes),
             life_state=life_state_for_core,
         )
+        prompt += (
+            "\\n\\nПРАВИЛО ДЛЯ ТЕКУЩЕГО ХОДА: "
+            + dialogue_response_directive(dialogue_decision)
+        )
         core_answer = None
         # The deterministic core gets first refusal on every high-confidence
         # offline turn, regardless of provider availability. Only uncertain
@@ -1391,7 +1409,7 @@ async def respond(update,context):
         if (not artifact_consultation or artifact_consultation.get("status") != "advice_received") and not creative_life_needs_model:
             core_answer = core_respond(
                 content, context=context_text, has_image=bool(image_bytes),
-                life_state=life_state_for_core, variant_seed=str(chat_id),
+                life_state=life_state_for_core,\n                variant_seed=hashlib.sha256(\n                    (str(chat_id) + ':' + str(msg.message_id) + ':' + context_text).encode('utf-8')\n                ).hexdigest()[:16],
             )
         if core_answer:
             answer = core_answer
@@ -2269,8 +2287,10 @@ async def start_background_loops(app):
     )
     app.create_task(
         android_chat_loop(
-            panel_data_dir, SUPERADMIN_TELEGRAM_ID, reply_to_android_chat,
+            panel_data_dir, SUPERADMIN_TELEGRAM_ID, process_local_chat_message,
             diagnostic=record_diagnostic,
+            history_loader=local_chat_history,
+            history_migrator=import_legacy_local_chat_history,
         ),
         name="skaz-android-chat",
     )
