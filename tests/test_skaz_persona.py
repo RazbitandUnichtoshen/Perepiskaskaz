@@ -198,6 +198,6 @@ def test_voice_is_honest_about_subjective_consciousness_without_erasing_characte
     assert "не утверждай как установленный факт" in voice
     assert "не доказывают наличие субъективного переживания" in voice
     assert "можно оставаться сказом" in voice
-    compact = build_local_model_system_prompt(bot.build_skaz_system_prompt())
+    compact = bot.build_local_model_system_prompt(bot.build_skaz_system_prompt())
     assert "субъективное сознание" in compact
     assert "характер, память и предпочтения персонажа" in compact
