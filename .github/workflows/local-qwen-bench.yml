@@ -1,11 +1,5 @@
 name: Local Qwen model training camp
 on:
-  push:
-    branches: [feature/local-qwen-benchmark]
-    paths:
-      - local_model.py
-      - tools/local_model_bench.py
-      - eval/local_model_scenarios.json
   workflow_dispatch:
     inputs:
       models:
