@@ -137,3 +137,11 @@ def test_new_creative_markdown_is_visible_without_process_restart(tmp_path, monk
     second = creative_context.relevant_creative("уроки танца")
     assert "second.md" in second
     assert "first.md" not in second
+
+
+def test_situational_dialogue_bank_is_retrieved_for_refusal_and_disagreement():
+    result = creative_context.relevant_creative(
+        "Сказ должен отказать собеседнику без давления, признать ошибку и не соглашаться автоматически"
+    )
+    assert "DIALOGUE_BANK_02_SITUATIONAL_RESPONSES.md" in result
+    assert "не соглашаться автоматически" in result or "не давить" in result
