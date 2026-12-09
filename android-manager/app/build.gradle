@@ -93,8 +93,16 @@ tasks.register('copySkazLore', Copy) {
     into("$projectDir/src/main/assets/lore")
 }
 
+tasks.register('copySkazCreative', Copy) {
+    // Drafts stay non-canonical; ship them so runtime companions can be played.
+    from("$rootDir/../creative") {
+        include "**/*.md"
+    }
+    into("$projectDir/src/main/assets/creative")
+}
+
 tasks.named('preBuild').configure {
-    dependsOn('copySkazPython', 'copySkazLore')
+    dependsOn('copySkazPython', 'copySkazLore', 'copySkazCreative')
 }
 
 // Declare dependencies on the exact generated source/assets consumed by AGP
@@ -103,5 +111,5 @@ tasks.matching { it.name.endsWith('PythonSources') }.configureEach {
     dependsOn('copySkazPython')
 }
 tasks.matching { it.name.startsWith('merge') && it.name.endsWith('Assets') }.configureEach {
-    dependsOn('copySkazLore')
+    dependsOn('copySkazLore', 'copySkazCreative')
 }

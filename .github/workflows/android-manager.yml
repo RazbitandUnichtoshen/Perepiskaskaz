@@ -57,12 +57,14 @@ jobs:
       - name: Verify Android project inputs
         run: |
           test -f android-manager/app/src/main/java/com/skaz/manager/MainActivity.java
+          test -f android-manager/app/src/main/java/com/skaz/manager/ChatActivity.java
           test -f android-manager/app/src/main/java/com/skaz/manager/CredentialStore.java
           test -f android-manager/app/src/main/java/com/skaz/manager/BotRuntimeService.java
           test -f android-manager/app/src/main/java/com/skaz/manager/LocalModelRuntime.kt
           test -f android-manager/app/src/main/java/com/skaz/manager/LocalModelManager.java
           test -f android-manager/app/src/main/java/com/skaz/manager/BootReceiver.java
           test -f android_entry.py
+          test -f android_chat.py
           test -f ai_runtime_state.py
           test -f bot/SKAZ_PERSONA.md
           test -f bot/SKAZ_VOICE.md
@@ -71,6 +73,7 @@ jobs:
           grep -Fq "include '*.py'" android-manager/app/build.gradle
 
       - name: Configure persistent signing key
+        if: github.event_name != 'pull_request'
         env:
           SIGNING_KEY_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -92,6 +95,14 @@ jobs:
             echo "SKAZ_SIGNING_READY=false" >> "$GITHUB_ENV"
             echo "::warning::Persistent signing key is not configured. This debug APK is for build verification only; do not install it if you need seamless updates."
           fi
+
+      - name: Run Android lint
+        working-directory: android-manager
+        run: gradle --no-daemon --stacktrace :app:lintDebug
+
+      - name: Run Android unit tests
+        working-directory: android-manager
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
 
       - name: Build debug APK
         working-directory: android-manager

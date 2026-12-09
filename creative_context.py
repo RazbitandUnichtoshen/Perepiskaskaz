@@ -5,10 +5,11 @@ the lived-world ledger, or confirmed memories by this module.
 """
 from functools import lru_cache
 from pathlib import Path
+import os
 import math
 import re
 
-CREATIVE_DIR = Path(__file__).with_name("creative")
+CREATIVE_DIR = Path(os.getenv("SKAZ_CREATIVE_DIR", str(Path(__file__).with_name("creative"))))
 MAX_RESULTS = 5
 DEFAULT_LIMIT = 6200
 

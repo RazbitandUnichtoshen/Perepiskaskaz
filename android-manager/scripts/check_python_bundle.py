@@ -5,12 +5,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 GRADLE = ROOT / "android-manager" / "app" / "build.gradle"
+CREATIVE = ROOT / "creative"
 errors = []
 modules = {path.stem: path for path in ROOT.glob("*.py")}
 third_party = {"aiohttp", "dotenv", "telegram", "java"}
 
 if not GRADLE.is_file() or "include '*.py'" not in GRADLE.read_text(encoding="utf-8"):
     errors.append("Gradle must copy every root-level *.py module into Chaquopy.")
+if not CREATIVE.is_dir() or "copySkazCreative" not in GRADLE.read_text(encoding="utf-8"):
+    errors.append("Android APK must package creative/ Markdown into app assets for the runtime.")
 
 trees = {}
 for path in sorted(ROOT.glob("*.py")):
