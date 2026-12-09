@@ -343,6 +343,7 @@ class AndroidPanelDiagnosticUploadTests(unittest.TestCase):
         report = gzip.decompress(compressed).decode("utf-8")
         assert "owner_panel_android_state_read_failed" in report
         assert "telegram_connected" in report
+
     def test_android_panel_diagnostic_upload_refuses_public_repository(self):
         class FakeResponse:
             def __init__(self, status, payload=None):
@@ -393,4 +394,4 @@ class AndroidPanelDiagnosticUploadTests(unittest.TestCase):
                 result = asyncio.run(diagnostics.upload_diagnostics("test-token"))
 
         assert result is False
-        assert FakeSession.put_called is False\n
+        assert FakeSession.put_called is False
