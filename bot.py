@@ -1412,7 +1412,9 @@ async def respond(update,context):
             core_answer = core_respond(
                 content, context=context_text, has_image=bool(image_bytes),
                 life_state=life_state_for_core,
-                variant_seed=hashlib.sha256(\n                    (str(chat_id) + ':' + str(msg.message_id) + ':' + context_text).encode('utf-8')\n                ).hexdigest()[:16],
+                variant_seed=hashlib.sha256(
+                    (str(chat_id) + ':' + str(msg.message_id) + ':' + context_text).encode('utf-8')
+                ).hexdigest()[:16],
             )
         if core_answer:
             answer = core_answer
