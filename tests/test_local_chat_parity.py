@@ -82,3 +82,14 @@ def test_legacy_android_json_history_migrates_to_sqlite_only_once(monkeypatch):
     assert len(messages) == 1
     assert len(replies) == 1
     assert messages[0]["id"] == 1
+
+
+def test_windows_and_android_local_chats_delegate_to_one_python_handler():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    desktop = (root / "desktop" / "skaz_desktop.py").read_text(encoding="utf-8")
+    android = (root / "android_entry.py").read_text(encoding="utf-8")
+    assert "self.chat_bot.process_local_chat_message(content)" in desktop
+    assert "bot_module.process_local_chat_message" in android
+    assert "self.chat_bot.on_message(update,context)" not in desktop
+    assert "bot_module.reply_to_android_chat" not in android
