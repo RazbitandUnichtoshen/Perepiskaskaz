@@ -25,6 +25,17 @@ _GENERIC_LIFE_QUESTIONS = (
     "что нового у тебя", "что у тебя нового", "как поживаешь", "как прошёл день", "как прошел день",
 )
 
+_NO_STORY_REQUESTS = (
+    "без истории", "без сюжета", "без приключения", "просто ответь",
+    "обычный ответ", "не запускай сцену", "не хочу ролевую", "давай без ролевки",
+    "не хочу продолжать историю", "не продолжай историю", "останови историю",
+)
+
+
+def _explicitly_requests_ordinary_reply(query):
+    folded = str(query or "").casefold()
+    return any(phrase in folded for phrase in _NO_STORY_REQUESTS)
+
 
 def load_creative_life_stories(docs=None):
     """Read structured story blocks from all current Markdown files in creative/."""
@@ -177,6 +188,8 @@ def _matches(query, scene, allow_generic=False):
 
 def build_creative_life_context(query, day_index=None, docs=None, allow_new=False):
     """Offer one relevant next scene without claiming that it has happened."""
+    if _explicitly_requests_ordinary_reply(query):
+        return "", set()
     stories = load_creative_life_stories(docs)
     states = {item["story_id"]: item for item in get_skaz_creative_story_states()}
     candidates = []
