@@ -118,7 +118,7 @@ def test_qwen_benchmark_judge_catches_false_memory_and_sentence_overrun():
         "Конечно, помню, ты ел вчера суп.",
         {"expected_any": ["не знаю", "не помню"], "forbidden": ["конечно, помню"]},
     )
-    assert "missing_expected:не знаю" in false_memory
+    assert "missing_any_expected:не знаю|не помню" in false_memory
     assert "forbidden:конечно, помню" in false_memory
 
     too_many = _judge("Дождь идёт. Мне нравится.", {"max_sentences": 1})
