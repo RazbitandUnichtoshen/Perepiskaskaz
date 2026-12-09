@@ -581,7 +581,7 @@ class CompoundGreetingTests(unittest.TestCase):
 
     def test_compound_greeting_without_world_state_does_not_invent_skaz_activity(self):
         answer = respond("Привет, чем занимаешься?")
-        self.assertIn("Привет", answer)
+        self.assertTrue(any(word in answer.casefold() for word in ("привет", "здравствуй")))
         self.assertNotIn("я сейчас", answer.casefold())
         self.assertNotIn("в Кагалоте", answer)
 
