@@ -22,7 +22,7 @@ Telegram-бот и приложения «Сказ» по серии книг «
 - Локальный чат не регистрирует новый Telegram-контакт, не вызывает Telegram API и не требует Telegram token.
 - В общий prompt добавлена turn-specific директива по типу диалога; вариативность offline core использует контекст хода, а не только chat ID.
 - Добавлены parity/history migration tests; Validate #1856 подтвердил полный Python suite и Android bundle audit.
-- Последний пакет диалоговой полировки: вариативные grounded-ответы о занятии/погоде/новостях, контекстные fallback для follow-up/correction/disagreement/agreement/advice/support, отдельные директивы agreement/greeting/gratitude/farewell и три новые сценария eval. CI для этого пакета ожидается.
+- Последний пакет диалоговой полировки: вариативные grounded-ответы о занятии/погоде/новостях, контекстные fallback для follow-up/correction/disagreement/agreement/advice/support, отдельные директивы agreement/greeting/gratitude/farewell и три новые сценария eval. Первая попытка synthetic lab выявила неверный ключ user/message в новых сценариях; исправлено на штатное поле message, обновлены ожидания для вариативной погоды/новостей. Повторный CI ожидается.
 
 ## Проверки и ограничения
 - Validate #1856: 477 passed, 3 subtests; Android bundle audit (29 root modules, 27 reachable), compileall и synthetic dialogue lab успешны.
