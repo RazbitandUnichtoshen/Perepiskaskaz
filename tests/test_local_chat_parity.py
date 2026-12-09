@@ -55,7 +55,11 @@ def test_legacy_android_json_history_migrates_to_sqlite_only_once(monkeypatch):
     monkeypatch.setattr(bot, "SUPERADMIN_TELEGRAM_ID", "270083159")
     messages = []
     replies = []
-    monkeypatch.setattr(bot, "ensure_memory_default", lambda *_args, **_kwargs: True)
+    consent_calls = []
+    monkeypatch.setattr(
+        bot, "ensure_memory_default",
+        lambda *args, **_kwargs: consent_calls.append(args) or True,
+    )
     monkeypatch.setattr(bot, "get_recent_messages", lambda *_args, **_kwargs: list(messages))
     monkeypatch.setattr(bot, "get_skaz_diary", lambda *_args, **_kwargs: list(replies))
 
@@ -82,6 +86,7 @@ def test_legacy_android_json_history_migrates_to_sqlite_only_once(monkeypatch):
     assert len(messages) == 1
     assert len(replies) == 1
     assert messages[0]["id"] == 1
+    assert consent_calls[0][3] == "2026-12-08T10:00:00+00:00"
 
 
 def test_windows_and_android_local_chats_delegate_to_one_python_handler():
