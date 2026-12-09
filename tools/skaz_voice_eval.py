@@ -13,6 +13,7 @@ import json
 import os
 import re
 import statistics
+import sys
 import time
 from collections import Counter
 from pathlib import Path
@@ -20,6 +21,8 @@ from pathlib import Path
 import aiohttp
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 DEFAULT_CASES = ROOT / "eval" / "skaz_voice_cases.json"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 GENERIC_PHRASES = (

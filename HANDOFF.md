@@ -73,6 +73,8 @@
 - Автоматический анализ отмечает общие фразы, заготовленные окончания, повторы триграмм, повторные начала, лексическое разнообразие и задержку. Он не выставляет художественную оценку; `human_review` остаётся пустым до ручной проверки.
 - Можно анализировать сохранённые ответы локальной Qwen через `--responses`, не делая сетевых запросов. Live mode требует явного `--live` и `OPENROUTER_API_KEY`; в CI не запускается.
 - Живые прогоны OpenRouter/Qwen пока НЕ выполнялись. Не утверждать, что качество генерации уже подтверждено.
+- Запуск из корня репозитория: `python tools/skaz_voice_eval.py --live --model <model-id> --model <second-model-id> --output voice-report.json` при заданном `OPENROUTER_API_KEY`. Для PowerShell: `$env:OPENROUTER_API_KEY="..."` перед командой. Не вставлять ключ в аргументы, файлы или отчёт.
+- Для локальной Qwen сохранить ответы в JSON вида `{"model":"Qwen3","responses":[{"case_id":"ordinary_greeting","response":"..."}]}` и запустить `python tools/skaz_voice_eval.py --responses qwen-responses.json --output qwen-report.json`.
 
 ## Что ещё не подтверждено
 
