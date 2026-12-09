@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 
@@ -567,3 +568,39 @@ def test_explicit_ordinary_reply_request_suppresses_matching_story_scene(tmp_pat
     )
     assert context == ""
     assert offered == set()
+
+
+def test_each_new_story_companion_can_be_offered_and_persist_a_valid_choice(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    queries = {
+        "signs_remember_color": "вывески",
+        "step_always_late": "уроки танца",
+        "game_without_rules": "игра без правил",
+        "shared_cart_everyone": "общая тележка",
+        "rooftop_table": "стол на крыше",
+        "letters_that_went_nowhere": "вернувшиеся письма",
+        "boat_no_one_left": "лодка у настила",
+        "road_without_spare_wheel": "запасное колесо",
+        "path_not_on_signpost": "тропа на карте Ирены",
+        "hour_without_noise": "два часа тишины после полудня",
+    }
+    stories = {item["story_id"]: item for item in creative_life.load_creative_life_stories()}
+    for index, (story_id, query) in enumerate(queries.items(), start=1):
+        context, offered = creative_life.build_creative_life_context(query, day_index=100 + index)
+        story = stories[story_id]
+        scene = story["scenes"][0]
+        assert (story_id, scene["scene_id"]) in offered, story_id
+        choice = scene["choices"][0]
+        marker = "[[SKAZ_LIFE_EVENT " + json.dumps({
+            "story_id": story_id,
+            "scene_id": scene["scene_id"],
+            "choice_id": choice["choice_id"],
+        }, ensure_ascii=False) + "]]"
+        cleaned, event = creative_life.extract_creative_life_event(
+            "Сказ совершил выбранное действие.\\n" + marker, offered
+        )
+        assert event is not None, story_id
+        saved = creative_life.record_creative_life_event(
+            event, 100 + index, f"2026-12-09T00:0{index}:00+00:00"
+        )
+        assert saved and saved.get("created"), story_id
