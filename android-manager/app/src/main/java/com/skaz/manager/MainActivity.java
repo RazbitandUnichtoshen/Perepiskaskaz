@@ -1,6 +1,7 @@
 package com.skaz.manager;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.content.Intent;
@@ -418,6 +419,8 @@ public class MainActivity extends Activity {
         startActivityForResult(i, PICK_LOG_FOLDER);
     }
 
+    // The value is explicitly masked to the two persistable URI grant flags.
+    @SuppressLint("WrongConstant")
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == PICK_LOG_FOLDER && resultCode == RESULT_OK && data != null) {
