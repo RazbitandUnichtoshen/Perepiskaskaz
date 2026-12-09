@@ -8,11 +8,11 @@
 - В `fallback_responses.py` добавлены ограниченные вариативные офлайн-размышления для явно философских формулировок. Научные фактические вопросы не перехватываются и не получают выдуманную точность.
 - Production synthetic dialogue harness расширен с 16 до 27 сценариев: философия, свобода, этика, научная неопределённость, искусство, история, язык, несогласие, абсурдный юмор, сознание и продолжение многоходовой мысли.
 - Voice evaluation cases расширены с 11 до 21; они предназначены для будущей ручной оценки сохранённых ответов или отдельного opt-in запуска. Live OpenRouter не запускался.
-- Добавлена проверка, что reflective system guidance реально попадает в production prompt; CI должен проверить новый набор перед merge.
+- Добавлена проверка, что reflective system guidance реально попадает в production prompt. PR #39 merged в `main` (`c580b86ba7d3b68faf1a3a1e44f90144129bb8a5`); post-merge Validate run `48380435360` — SUCCESS: production dialogue 27/27, full suite 543 passed +61 subtests, core 84 passed +61 subtests, offline corpus 150/150 и 71/71 chains /354 turns; Android bundle audit и compileall passed.
 - Первый production replay выявил ложное срабатывание: фраза «Как ты думаешь…» классифицировалась как вопрос о самочувствии из-за подстроки «как ты». В `core_engine.py` разделены вопросы о состоянии и запросы мнения; добавлен regression test. Первый прогон поймал ошибку до merge, исправление вошло в ветку.
 
 
-## 2026-12-09 — приоритет автономного ядра и no-AI тестирования
+## 2026-12-09 — приоритет автономного ядра и no-AI тестирования (историческая запись до PR #35–#39)
 
 - По прямому решению владельца основной фокус перенесён с live LLM-сравнений на собственное автономное ядро Сказа. Ограниченную OpenRouter/free квоту не расходовать на рутинные тесты.
 - Зафиксирована текущая тестовая база: 67 unit/regression test functions в `tests/test_core_engine.py`; 15 synthetic production scenarios, включая 10 `must_not_call_ai` turns; 100 director/routing cases, включая 87 director-only cases.
