@@ -1,6 +1,6 @@
 # Реестр функций Сказа
 
-Последняя подтверждённая сверка: 2026-12-09. Validate #1882 (run 48314016127) — 495 passed, 3 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли. Рабочая ветка fix/local-chat-runtime-and-creative-retrieval; APK/EXE не собирались.
+Последняя подтверждённая сверка: 2026-12-09. Validate #1888 (run 48314844467) — 497 passed, 3 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли. Рабочая ветка fix/local-chat-runtime-and-creative-retrieval; APK/EXE не собирались.
 
 ## Работает в коде
 
