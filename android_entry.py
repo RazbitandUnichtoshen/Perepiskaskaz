@@ -97,14 +97,18 @@ def run_bot(telegram_token, openrouter_key, model, data_dir, lore_dir, github_to
         loop.close()
 
 async def serve_local_chat(bot_module, data_dir):
-    """Run app-private chat IPC and the autonomous world heartbeat, without Telegram."""
+    """Run the shared local-chat pipeline, world clock and memory recovery without Telegram."""
     await asyncio.gather(
         bot_module.android_chat_loop(
-            data_dir, bot_module.SUPERADMIN_TELEGRAM_ID, bot_module.reply_to_android_chat,
+            data_dir, bot_module.SUPERADMIN_TELEGRAM_ID,
+            bot_module.process_local_chat_message,
             diagnostic=bot_module.record_diagnostic,
+            history_loader=bot_module.local_chat_history,
+            history_migrator=bot_module.import_legacy_local_chat_history,
         ),
-        # This loop advances only the local fictional world; it never sends messages.
+        # These loops update local state only; they never create a Telegram client.
         bot_module.living_world_loop(None),
+        bot_module.memory_analysis_recovery_loop(),
     )
 
 
