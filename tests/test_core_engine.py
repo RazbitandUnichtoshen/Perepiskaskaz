@@ -479,3 +479,14 @@ def test_weather_small_talk_is_not_forced_to_end_with_a_question():
     assert len(answers) >= 2
     assert all("мелкий дождь" in answer for answer in answers)
     assert any("?" not in answer for answer in answers)
+
+
+
+def test_disagreement_with_a_leading_no_is_not_misclassified_as_correction():
+    decision = analyze_message("Нет, я не согласен. Слухи часто искажают факты.")
+    assert decision["intent"] == "disagreement"
+
+
+def test_correction_with_a_leading_no_remains_a_repair():
+    decision = analyze_message("Нет, я имел в виду старый мост, а не башню.")
+    assert decision["intent"] == "correction"

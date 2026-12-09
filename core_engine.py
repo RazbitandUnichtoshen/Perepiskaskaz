@@ -465,7 +465,17 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
         return result
 
     if re.search(
-        r"^(?:нет[, ]|не так[, ]|я имел в виду|я имела в виду|"
+        r"\\b(?:я не согласен|я не согласна|не согласен|не согласна|не согласны|"
+        r"я не разделяю|не разделяю эту мысль|я с этим не согласен|я с этим не согласна)\\b",
+        lower,
+    ):
+        result.update(intent="disagreement", act="challenge", confidence=0.88,
+                      mood="reserved", strategy="contextual_ai",
+                      reason="explicit_disagreement")
+        return result
+
+    if re.search(
+        r"^(?:не так[, ]|я имел в виду|я имела в виду|"
         r"я не это имел в виду|я не это имела в виду|"
         r"ты меня не так понял|ты меня не так поняла|"
         r"неправильно понял|неправильно поняла|поправка[: ,]|ошибка[: ,]|"
