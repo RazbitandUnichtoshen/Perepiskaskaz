@@ -106,12 +106,16 @@ def parse_continuity(value, valid_evidence_ids):
                 continue
             if source_kind in {"inference", "third_party_report", "legacy_unclassified"}:
                 status = "tentative"
-            result[category].append({
+            entry = {
                 "text": text,
                 "status": status,
                 "source_kind": source_kind,
                 "evidence_ids": evidence,
-            })
+            }
+            scope = re.sub(r"\s+", " ", str(item.get("scope", ""))).strip()[:100]
+            if scope:
+                entry["scope"] = scope
+            result[category].append(entry)
     return result
 
 
@@ -132,7 +136,9 @@ def merge_continuity(previous, incoming, per_category_limit=80):
                 text = re.sub(r"\s+", " ", str(item.get("text", ""))).strip()[:500]
                 if not text:
                     continue
-                key = text.casefold()
+                scope = re.sub(r"\s+", " ", str(item.get("scope", ""))).strip()[:100]
+                # Identical wording can refer to different projects.
+                key = f"{scope.casefold()}::{text.casefold()}" if scope else text.casefold()
                 status = item.get("status", "tentative")
                 if not isinstance(status, str) or status not in statuses:
                     status = "tentative"
@@ -149,6 +155,8 @@ def merge_continuity(previous, incoming, per_category_limit=80):
                         "text": text, "status": status,
                         "source_kind": source_kind, "evidence_ids": [],
                     }
+                    if scope:
+                        by_key[key]["scope"] = scope
                     order.append(key)
                 target = by_key[key]
                 # A model may repeat a confirmed item as an inference or an
@@ -201,9 +209,32 @@ def relevant_continuity(memory, query, limit=8):
             text = str(item.get("text", "")).strip()
             if not text:
                 continue
-            overlap = len(tokens & set(re.findall(r"[a-zа-яё0-9]{3,}", text.casefold())))
-            priority = 3 if category == "important_context" else (2 if category in {"commitments", "open_threads", "unresolved_questions"} else 1)
-            if overlap:
+            scope = re.sub(r"\s+", " ", str(item.get("scope", ""))).strip()[:100]
+            scope_tokens = set(re.findall(r"[a-zа-яё0-9]{3,}", scope.casefold()))
+            text_tokens = set(re.findall(r"[a-zа-яё0-9]{3,}", text.casefold()))
+            overlap = len(tokens & text_tokens)
+            scope_overlap = len(tokens & scope_tokens)
+            generic_scope_words = {"проект", "проекта", "задача", "тема", "работа", "разработка", "приложение", "система"}
+            distinctive_scope_tokens = scope_tokens - generic_scope_words
+            requested_scope_tokens = tokens - generic_scope_words
+            # A named project narrows retrieval to that project's records.
+            if distinctive_scope_tokens and requested_scope_tokens & distinctive_scope_tokens:
+                pass
+            elif scope and any(
+                tokens & (other_scope_tokens - generic_scope_words)
+                for other_scope_tokens in (
+                    set(re.findall(r"[a-zа-яё0-9]{3,}", str(other.get("scope", "")).casefold()))
+                    for other_category in CATEGORIES
+                    for other in (memory.get(other_category, []) if isinstance(memory.get(other_category, []), list) else [])
+                    if isinstance(other, dict) and str(other.get("scope", "")).strip()
+                )
+            ):
+                continue
+            priority = 4 if category == "corrections" else (
+                3 if category == "important_context" else
+                (2 if category in {"commitments", "open_threads", "unresolved_questions"} else 1)
+            )
+            if overlap or scope_overlap:
                 source_kind = item.get("source_kind", "legacy_unclassified")
                 if not isinstance(source_kind, str) or source_kind not in SOURCE_KINDS:
                     source_kind = "legacy_unclassified"
@@ -215,7 +246,7 @@ def relevant_continuity(memory, query, limit=8):
                     "third_party_report": "пересказ, не подтверждённый напрямую",
                     "legacy_unclassified": "старый источник не классифицирован; не утверждай как факт",
                 }[source_kind]
-                ranked.append((overlap * 3 + priority, category, text, provenance, status))
+                ranked.append((overlap * 3 + scope_overlap * 5 + priority, category, text, provenance, status, scope))
     # A very short follow-up ("и дальше?", "ну и?", "что теперь?") may
     # contain no topical words. In that case, keep the newest active thread
     # visible instead of silently dropping continuity altogether.
@@ -264,8 +295,8 @@ def relevant_continuity(memory, query, limit=8):
 
     ranked.sort(key=lambda row: (-row[0], row[1], row[2]))
     return [
-        f"[{category}; {status}; {provenance}] {text}"
-        for _, category, text, provenance, status
+        f"[{f'scope: {scope}; ' if scope else ''}{category}; {status}; {provenance}] {text}"
+        for _, category, text, provenance, status, scope
         in ranked[:max(1, min(int(limit), 12))]
     ]
 
