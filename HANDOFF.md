@@ -1,3 +1,14 @@
+# Приоритет работы после решения владельца — 2026-12-09
+
+- Главное направление — развивать собственное офлайн-ядро и автономный runtime Сказа. Не тратить OpenRouter/free квоту на регулярные тесты; live voice evaluation отложена и остаётся опциональной, не блокирует разработку.
+- Основные тесты проводить самостоятельно без внешнего ИИ и сети: pytest, core_engine.py, synthetic dialogue harness, memory/SQLite/restart tests, fallback, world-state, creative-state, routing и Android/Windows shared-pipeline audit.
+- Уже существующая база: 67 тестовых функций tests/test_core_engine.py; 15 synthetic production scenarios в eval/runtime_dialogue_scenarios.json, включая 10 ходов с must_not_call_ai; 100 director/routing cases в eval/skaz_dialogue_cases.json, включая 87 director cases. Не путать тесты маршрутизации с генерацией свободного текста.
+- Следующий шаг: расширять offline regression cases и цепочки; отдельно проверять precision/false positives, negation, typos, short follow-ups, long conversation context, response variety, safe uncertainty and memory recovery.
+- OpenRouter Secret OPENROUTER_API_KEY2 уже настроен и используется только manual-only workflow. Не запрашивать его повторно и не запускать live workflow без необходимости.
+- PR #28 слит в main; после последних doc updates CI должен подтвердить изменения. APK/EXE не собирать до прямого указания владельца.
+
+---
+
 # Актуальное состояние после слияния PR #28 — 2026-12-09
 
 - Основная ветка `main` содержит PR #28 (Squash Merge), commit `3371b8987e7f7ab4302d9b6d9e5aacbb40328d4f`. PR: https://github.com/RazbitandUnichtoshen/Perepiskaskaz/pull/28
