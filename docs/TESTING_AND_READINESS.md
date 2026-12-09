@@ -4,6 +4,18 @@
 
 PR #28 слит в `main` (`3371b8987e7f7ab4302d9b6d9e5aacbb40328d4f`). На последнем HEAD PR оба GitHub Actions check-run завершились `success`: Android Python bundle audit, compileall, synthetic production dialogue replay и полный pytest suite прошли. Контрольная точка полного набора — 508 passed, 4 subtests. Manual-only workflow `Evaluate Skaz voice` доступен в GitHub Actions и использует уже настроенный secret `OPENROUTER_API_KEY2`; live evaluation ещё не выполнялась. APK/EXE, физический Android/Windows и live Telegram не проверялись.
 
+## Решение владельца: offline-first — 2026-12-09
+
+Ограниченные API-квоты не расходуем на рутинные проверки. Основное направление — развитие собственного автономного ядра и его тестов. Live OpenRouter evaluation необязательна и отложена; она не блокирует работу.
+
+Подтверждённая no-AI база в текущем main:
+- 67 тестовых функций в `tests/test_core_engine.py` — детерминированные intent/response, контекст, поддержка, советы, вариативность и безопасная передача неизвестного.
+- 15 синтетических сценариев production pipeline в `eval/runtime_dialogue_scenarios.json`, из которых 10 ходов явно помечены `must_not_call_ai`.
+- 100 director/routing cases в `eval/skaz_dialogue_cases.json`, из которых 87 проверяют классификацию/маршрутизацию, а не свободную генерацию.
+- Полный pytest/CI выполняется без внешнего OpenRouter. Синтетический lab использует fake provider и изолированные данные, без Telegram и реальных пользовательских архивов.
+
+Цель следующего этапа — увеличить качество и покрытие автономного ядра, а не просто число regex: проверять false positives, отрицания, опечатки, контекстные follow-up, многоходовые цепочки, устойчивость памяти после перезапуска, разнообразие ответов и отсутствие сетевых вызовов. Неоднозначные запросы должны безопасно передаваться дальше.
+
 Оценка на 2026-12-08. Проценты ниже — инженерная оценка состояния проекта, а не измеренный продуктовый KPI.
 
 ## Нужны ли гигабайты готовых ответов?
