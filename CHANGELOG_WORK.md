@@ -842,3 +842,18 @@
 - Local-only Android runtime теперь параллельно обслуживает локальный IPC-чат и независимый living_world_loop: календарь и личный мир Сказа продолжают развиваться без Telegram polling.
 - В Android prompt добавлены директивы по типу хода (продолжение, поправка, уточнение, несогласие, поддержка, кризисная поддержка, личные новости/самочувствие), чтобы модель отвечала на реальную функцию реплики, а не только на её текст.
 - APK/Gradle-сборка и физический Android-тест по-прежнему не запускались; main не изменён.
+
+
+## 2026-12-09 — единый локальный диалог Windows/Android и обновление методички
+
+- По прямому требованию владельца зафиксировано правило: Windows и Android разрабатываются вместе, общие persona/voice, context, memory, lore/creative retrieval, AI routing и fallback.
+- Windows local chat переведён на bot.process_local_chat_message() → on_message() → respond(). Android local IPC и Android Telegram-mode IPC используют тот же callback; отдельный Android-only reply_to_android_chat удалён.
+- Android JSON-история стала UI-зеркалом SQLite; добавлена идемпотентная миграция прежнего JSON в SQLite с сохранением timestamp/consent window. Windows history query приведён к тому же consent-фильтру.
+- Local chat не регистрирует новый Telegram private contact и не вызывает Telegram API. Local-only Android/Windows запускают world/memory background loops; повторные loops не стартуют при активном Telegram runtime.
+- В общий respond() добавлена turn-specific директива для follow-up, correction, disagreement, support и crisis; вариативность offline core зависит от конкретного хода.
+- Удалён hardcoded owner ID из Java ChatActivity; Python проверяет владельца по конфигурации внутри app-private IPC.
+- APK/Gradle и Windows EXE workflows переведены на ручной запуск; Windows workflow очищен от дублирующего creative asset. Validate workflow запускает Python checks на feature branches. Private archive review workflow — manual-only и job разрешён только при private repository.
+- Добавлен AGENT_PLAYBOOK.md, обновлены README, memory, handoff, TODO, registry, architecture, open-source review и testing docs. Исторические статусы помечены как устаревшие.
+- GitHub repository был Public на момент аудита и содержит два исторических gzip-архива в conversations/; их содержимое не открывалось. Runtime upload отключён; владельцу требуется приватизировать репозиторий и проверить Git history/access.
+- Upstream research: promptfoo MIT (1ea21afd3887f8ccff4a164e8553dbe51f0dcff9) — eval methodology; Mem0 Apache-2.0 (50d6f4435b39a94fcc410fc25b45e237849d3bc5) — temporal/provenance memory ideas. Код не копировался, зависимости не добавлялись.
+- CI для последнего пакета ожидается. Предыдущий Validate #1830: 470 passed, 3 subtests. Физический Android, APK, Windows EXE и live Telegram не проверялись.

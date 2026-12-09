@@ -1,17 +1,21 @@
-# Build status
+# История Android-сборок и текущая готовность
 
-## Current release
+## Последняя известная успешная сборка (историческая)
 
-- App version: **1.4.0** (versionCode 5).
-- Main commit: 6526ab30420db40e9400fa8b36cbbe872576f352.
-- GitHub Actions run: [#48242673642](https://github.com/RazbitandUnichtoshen/Perepiskaskaz/actions/runs/48242673642).
-- Result: **success** — Python bundle audit, Android lint, Android unit-test task, debug APK, signed release APK and both artifact uploads completed.
-- Python suite: **450 passed, 3 subtests passed**.
-- The release APK is signed with the persistent Android key. Its certificate SHA-256 fingerprint matches the documented keystore fingerprint in README.md.
-- The APK contains the native ChatActivity, the Chaquopy android_chat.py module, 105 creative Markdown files and 12 executable runtime companions.
+- App version: 1.4.0 (versionCode 5).
+- Сборка run: [#48242673642](https://github.com/RazbitandUnichtoshen/Perepiskaskaz/actions/runs/48242673642).
+- Успешны: Python bundle audit, Android lint, unit tests, debug APK, signed release APK и upload artifacts.
+- Эта сборка относится к предыдущему коду и не является сборкой текущей рабочей ветки. Не считать её APK проверкой последних изменений.
+- Успешная сборка/подпись не доказывает работу на физическом телефоне.
 
-Artifacts are published as skaz-manager-debug-apk and skaz-manager-release-apk in the workflow run above. The release artifact is the one intended for normal installation and seamless updates.
+## Текущая рабочая ветка
 
-## Verification boundary
+- Ветка: fix/local-chat-runtime-and-creative-retrieval.
+- В ней меняется единый обработчик локального диалога Windows/Android, SQLite-история, миграция старого Android JSON, локальный запуск без Telegram и проверки паритета.
+- Текущая ветка намеренно не собиралась в APK и не запускалась на физическом Android.
+- APK/Gradle workflow теперь запускается только вручную после явного разрешения владельца.
+- Python Validate проверяет синтаксис, bundle wiring и тесты; это не Android compile/package check.
 
-CI verifies Python syntax/tests, Android lint, Gradle test tasks, compilation, packaging, asset inclusion and release signing. It does **not** install the APK on the owner's physical phone or verify live Telegram/OpenRouter connectivity. Those checks remain pending on the actual device.
+## Границы проверки
+
+CI может подтвердить Python-код, Android bundle audit, Kotlin/Java compile, APK packaging и подпись только если соответствующий workflow был действительно запущен и завершился успешно. Он не устанавливает APK на телефон и не подтверждает живой Telegram/OpenRouter. Не смешивать эти статусы.

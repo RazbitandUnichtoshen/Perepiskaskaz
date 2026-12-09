@@ -1,6 +1,6 @@
 # Реестр функций Сказа
 
-Последняя подтверждённая сверка: 2026-12-08, PR #8 CI run `48126048120` — success (**389 passed, 3 subtests**); compileall прошёл на кодовом HEAD `423c5af0a1d38018a5ee70222e3f5fc7bb33c7c0`. Включает FTS5 (PR #6) и восстановление отложенного анализа памяти (PR #7). Статус отражает код и тесты, а не только планы в старых заметках.
+Последняя подтверждённая сверка: 2026-12-09. Validate #1830 — 470 passed, 3 subtests на предыдущем HEAD; единый Windows/Android local-chat пакет после него ожидает CI. Рабочая ветка fix/local-chat-runtime-and-creative-retrieval; APK/EXE не собирались.
 
 ## Работает в коде
 
@@ -15,6 +15,7 @@
 | Персона и голос | Канон личности, естественная русская речь, поддержка без роли психолога — `bot/SKAZ_PERSONA.md`, `bot/SKAZ_VOICE.md` |
 | Облачный ИИ и fallback | OpenRouter HTTP-транспорт/retry/failover — `ai_gateway.py`; circuit breaker (3 ошибки/60 секунд/recovery probe), приоритет очереди и локальный fallback — `ai_orchestrator.py`, `provider_resilience.py`; Android LiteRT-LM и compact prompt — `local_model.py`; Telegram-контекст и интеграция — `bot.py`; состояние очереди/локальные блокировки и runtime-status — `ai_runtime_state.py`; лимиты — `openrouter_policy.py`; классификация и автономные ответы — `core_engine.py`; резерв после сбоя провайдера — `fallback_responses.py` |
 | Android runtime | Встроенная Python-среда, foreground service, локальная модель и управление — `android-manager/` |
+| Единый локальный чат Windows/Android | В рабочей ветке обе оболочки используют bot.process_local_chat_message() и общий on_message() → respond(). Android JSON — UI mirror SQLite; legacy JSON migration добавлена. CI ожидает подтверждения. |
 | Офлайн-ядро | Узкие ответы и приоритетная кризисная маршрутизация — `core_engine.py` |
 | Мир Сказа | Календарь, погода, путешествия, NPC, отношения, встречи, долги и обещания — `world.py`, `npc_life.py`, `living_world.py` и смежные модули |
 | Приключения и проекты | Долгие дела, выборы, последствия и личная жизнь — `adventures.py`, `skaz_projects.py`, `living_world.py` |
@@ -31,7 +32,7 @@
 | Функция | Что подтверждено и чего не хватает |
 |---|---|
 | Обучение на истории | Структурированная память и анализ накопленных сообщений работают; отложенные задачи восстанавливаются из SQLite после перезапуска/квотной паузы. Полного автоматического анализа gzip-архивов, обновления eval и обратного применения результатов всё ещё нет. Это не fine-tuning весов модели. |
-| Архивы | Загрузка реализована; retention/compaction Git history и автоматический анализ архивов не завершены. |
+| Архивы переписок | Runtime upload отключён; автоматическая выгрузка не выполняется. В публичном репозитории есть два исторических архива — содержимое не открывалось, требуется приватизация и проверка Git history. |
 | Qwen3 на Android | Интеграция и compile-check есть; реальный inference и сравнение моделей на устройстве ещё нужно проверить. |
 | Творческая мастерская | В рабочей ветке исправлен startup lookup, добавлена диагностика каталога, рекурсивный Markdown retrieval и тесты новых/повреждённых файлов; структурированные сцены обрабатываются отдельно. Validate #1830 — success, 470 passed, 3 subtests; физическая Android-проверка не выполнена. |
 | Локальный Android-чат | В рабочей ветке добавлен local-only режим службы без чтения Telegram-токена и без polling; при уже работающем Telegram runtime используется существующий IPC loop. Validate #1830 — success, 470 passed, 3 subtests; local-only режим дополнен world heartbeat; APK намеренно не собирался, Android runtime на устройстве не проверен. |
@@ -55,4 +56,4 @@
 4. Не считать документ, план, prompt или успешную компиляцию доказательством работы функции на живом устройстве.
 5. Новое решение владельца имеет приоритет над устаревшими историческими записями; историю решений не стирать, а помечать как superseded.
 
-| Windows desktop runtime | PR pending: native Windows control panel runs the same `bot.py` runtime as Android, reusing Telegram handlers, memory, canon, AI orchestration, initiative/world loops, diagnostics and owner-panel IPC. Credentials use current-user DPAPI; local Qwen is provided through Ollama. Requires Android polling to be stopped before PC runtime starts. Windows/Android SQLite stores remain separate; GitHub archive upload is available, bidirectional DB merge is not yet implemented. Awaiting Windows build and validation CI. |
+| Windows desktop runtime | Windows UI uses the shared Python core; local chat calls process_local_chat_message() → on_message() → respond(), the same path as Android. DPAPI credentials and Ollama remain Windows-only adapters. Windows/Android SQLite databases are separate; no cross-device merge. EXE build manual-only and not run for current branch. |

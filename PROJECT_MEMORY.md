@@ -241,3 +241,16 @@ NPC meeting completion previously allowed a losing concurrent worker to append a
 
 ### NPC consequence integrity — CI verified
 Validate #1279 (`48073719656`) passed on 2026-12-08, including Python compilation and the SQLite storage test step. The restart/replay regression now covers one meeting and one kept promise without duplicate trust/deed/ledger effects. Android and Telegram live runtime remain unverified.
+
+
+## 2026-12-09 — обязательная единая разработка Windows и Android
+
+- По прямому указанию владельца Windows-версия и Android-версия разрабатываются вместе. Нельзя отдельно улучшать характер/логику общения на одной платформе: общий prompt, intent routing, core, memory, lore/creative retrieval, fallback и world state должны быть общими.
+- Локальный чат Windows и Android входит через один bot.process_local_chat_message() → on_message() → respond(). Telegram handler и локальный чат используют одну общую логику; локальный адаптер не вызывает Telegram API.
+- Открытие локального чата не должно запускать Telegram polling и не требует Telegram Bot Token. Telegram-служба — отдельное явное действие.
+- SQLite — источник истины истории на каждом устройстве. Android JSON-файл — UI-зеркало; старый Android JSON переносится в SQLite при старте. Windows и Android базы физически отдельные; межустройственная синхронизация не реализована.
+- Любое изменение диалога покрывать общими синтетическими тестами и тестами обеих оболочек. Сверять Windows/Android entrypoints, startup, background loops и local model adapters.
+- Для заимствований GitHub проверять лицензию, конкретный commit, зависимости, security и совместимость; фиксировать источники/лицензии в docs/OPEN_SOURCE_CORE_REVIEW.md.
+- В каждом рабочем цикле инвентаризировать репозиторий, читать методичку и все затронутые файлы, сверять устаревшие документы/конфигурации и обновлять их.
+- APK/Gradle и Windows EXE не собирать до отдельного прямого распоряжения владельца.
+- На 2026-12-09 GitHub API показывал репозиторий как Public; в conversations/ есть два исторических gzip-архива. Их содержимое не открывалось. Автоматическая выгрузка отключена; до приватизации и отдельного разрешения не читать, не копировать и не публиковать эти архивы. Удаление из текущей ветки не очистит историю Git.

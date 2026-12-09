@@ -22,3 +22,8 @@ GITHUB_SECRETS.txt
 **/build/
 local.properties
 android-manager/app/src/main/assets/lore/
+
+# Conversation exports and runtime diagnostics are private local data
+conversations/
+diagnostics/**/*.jsonl
+diagnostics/**/*.jsonl.gz
