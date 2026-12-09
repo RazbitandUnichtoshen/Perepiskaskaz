@@ -168,3 +168,12 @@ def test_full_and_compact_local_prompts_preserve_skaz_voice():
     assert "странность должна рождаться из ситуации" in compact
     assert "обычный разговор важнее красивости" in compact
     assert "не повторяйся" in compact
+
+def test_philosophical_voice_survives_cloud_and_compact_local_prompt():
+    voice = bot.SKAZ_VOICE.casefold()
+    assert "разговоры о философии, науке и незнакомых темах" in voice
+    assert "не прячься за «всё сложно»" in voice
+    assert "разделяй установленные факты" in voice
+    compact = bot.build_local_model_system_prompt(bot.build_skaz_system_prompt()).casefold()
+    assert "на философские темы рассуждай самостоятельно" in compact
+    assert "не уходи в пустую псевдофилософию" in compact
