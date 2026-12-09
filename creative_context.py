@@ -105,12 +105,18 @@ def _index(snapshot):
     return tuple(rows), df, total, average
 
 
+def refresh_creative_docs(directory=None):
+    """Reload the workshop from disk so newly added author files appear without restart."""
+    return load_creative_docs(directory)
+
+
 def relevant_creative(query, docs=None, limit=DEFAULT_LIMIT):
     """Return a small ranked set of draft-only passages, or an empty string."""
     query_tokens = _tokens(query)
     if not query_tokens:
         return ""
-    source = CREATIVE_DOCS if docs is None else docs
+    # Do not freeze the author's growing workshop at process startup.
+    source = refresh_creative_docs() if docs is None else docs
     snapshot = tuple((str(name), str(body)) for name, body in source)
     rows, df, total, average = _index(snapshot)
     if not rows:
