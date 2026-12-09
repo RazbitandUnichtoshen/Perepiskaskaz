@@ -196,7 +196,15 @@ def build_creative_life_context(query, day_index=None, docs=None, allow_new=Fals
         if wanted and not ordered:
             continue
         for scene in ordered:
-            if _matches(query, scene, allow_generic=bool(wanted) or bool(allow_new)):
+            folded_query = str(query or "").casefold()
+            explicit_continue = any(term in folded_query for term in (
+                "продолжим", "продолжить", "давай дальше", "что дальше с",
+                "вернёмся к", "вернемся к",
+            ))
+            if _matches(
+                query, scene,
+                allow_generic=bool(allow_new) or (bool(wanted) and explicit_continue),
+            ):
                 candidates.append((story, scene, bool(wanted)))
                 break
     if not candidates:
