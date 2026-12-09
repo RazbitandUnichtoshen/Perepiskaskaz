@@ -1194,7 +1194,13 @@ def import_legacy_local_chat_history(history):
     """Migrate the former Android JSON-only transcript into the shared SQLite source of truth."""
     owner_id = int(SUPERADMIN_TELEGRAM_ID)
     now = datetime.now(timezone.utc).isoformat()
-    ensure_memory_default(owner_id, owner_id, True, now)
+    legacy_stamps = [
+        str(item.get("created_at")) for item in (history or [])
+        if isinstance(item, dict) and item.get("created_at")
+    ]
+    # A first-time consent row must start no later than the oldest migrated turn,
+    # otherwise SQLite's consent-window filter would hide the imported history.
+    ensure_memory_default(owner_id, owner_id, True, min(legacy_stamps) if legacy_stamps else now)
     existing = {
         (item["role"], item["text"], item["created_at"])
         for item in local_chat_history(limit=500)
