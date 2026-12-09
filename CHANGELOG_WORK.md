@@ -1,5 +1,16 @@
 # Изменения рабочего цикла — 2026-12-09
 
+## 2026-12-09 — приоритет автономного ядра и no-AI тестирования
+
+- По прямому решению владельца основной фокус перенесён с live LLM-сравнений на собственное автономное ядро Сказа. Ограниченную OpenRouter/free квоту не расходовать на рутинные тесты.
+- Зафиксирована текущая тестовая база: 67 unit/regression test functions в `tests/test_core_engine.py`; 15 synthetic production scenarios, включая 10 `must_not_call_ai` turns; 100 director/routing cases, включая 87 director-only cases.
+- Обновлены `PROJECT_MEMORY.md`, `HANDOFF.md`, `TODO.md`, `AGENT_PLAYBOOK.md`, `ARCHITECTURE.md`, `FEATURE_REGISTRY.md` и `docs/TESTING_AND_READINESS.md`.
+- Следующая цель — расширять качественные offline cases, multi-turn continuity, memory restart/replay, response variety, false-positive/negation tests и общий Windows/Android/Telegram pipeline.
+- Live OpenRouter evaluation остаётся manual-only и отложена; никакие API-запросы не запускаются автоматически.
+
+---
+
+
 ## 2026-12-09 — подключение GitHub Secret к ручной оценке голоса
 
 - По подтверждению владельца, OpenRouter API key уже находится в GitHub Secrets. По ранее зафиксированной конфигурации используется имя `OPENROUTER_API_KEY2`.
