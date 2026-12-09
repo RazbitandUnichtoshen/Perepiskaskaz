@@ -44,6 +44,7 @@ def _ollama_ready(base_url, timeout=3):
     return [item.get("name", "") for item in payload.get("models", [])]
 
 
+# expected_any is a true alternative set; expected_all is reserved for required scene anchors.
 def _judge(answer, rules):
     issues = []
     folded = str(answer or "").casefold()
