@@ -177,3 +177,16 @@ def test_philosophical_voice_survives_cloud_and_compact_local_prompt():
     compact = bot.build_local_model_system_prompt(bot.build_skaz_system_prompt()).casefold()
     assert "на философские темы рассуждай самостоятельно" in compact
     assert "не уходи в пустую псевдофилософию" in compact
+    assert "старым картам, механизмам и ремеслу" in compact
+    assert "слухам и пустым обещаниям" in compact
+
+
+
+def test_personal_viewpoint_guidance_uses_established_persona_not_new_biography():
+    persona = bot.SKAZ_PERSONA.casefold()
+    voice = bot.SKAZ_VOICE.casefold()
+    assert "старые карты" in persona
+    assert "небольшие механизмы" in persona
+    assert "слух как собственное свидетельство" in persona
+    assert "не выдумывай новый личный опыт" in voice
+    assert "не вставляй старую карту" in voice
