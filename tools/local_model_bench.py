@@ -51,9 +51,9 @@ def _judge(answer, rules):
         issues.append("empty")
     if any(phrase in folded for phrase in GENERIC):
         issues.append("assistant_cliche")
-    for item in rules.get("expected_any", []):
-        if str(item).casefold() not in folded:
-            issues.append("missing_expected:" + str(item))
+    expected_any = [str(item) for item in rules.get("expected_any", [])]
+    if expected_any and not any(item.casefold() in folded for item in expected_any):
+        issues.append("missing_any_expected:" + "|".join(expected_any))
     for item in rules.get("forbidden", []):
         if str(item).casefold() in folded:
             issues.append("forbidden:" + str(item))
