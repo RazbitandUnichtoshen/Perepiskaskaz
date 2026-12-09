@@ -1001,3 +1001,10 @@
 - Re-audited the offline evaluation corpus: `eval/skaz_dialogue_cases.json` contains 100 single cases (13 core response checks and 87 director/routing checks); `eval/skaz_dialogue_chains.json` contains 71 multi-turn chains / 354 turns.
 - Found that `skaz_eval.py` already evaluates both collections offline, but the normal GitHub Actions workflow did not invoke it. PR #37 adds an explicit CI step to run this evaluator without network or external model calls.
 - PR #37 Validate run 48373267519 SUCCESS: 100/100 single cases, 71/71 chains (354 turns), full suite 535 passed, 61 subtests; Android bundle audit, compileall and synthetic production dialogue replay passed. No application builds or live AI/provider calls.
+
+## 2026-12-09 — expand offline core evaluation corpus to 150
+
+- PR #37 merged at `9503e174cb7e6adb0a4dcc05a6dc517f49959c88`; Validate run 48373267519 SUCCESS: offline evaluator 100/100 single cases and 71/71 chains (354 turns), full suite 535 passed, 61 subtests.
+- PR #38 branch `eval/expand-offline-cases-to-150` adds 50 non-director cases: positive offline responses across greeting, small talk, weather/world state, support and advice, plus negative boundaries for quoted words, unrelated questions, missing world state, other-city weather and image requests.
+- Single-case corpus grows from 100 to 150: 63 response/boundary cases and 87 director/routing cases. The new corpus is not yet CI-validated.
+- No live AI, network, Telegram, private archives, APK/Gradle or Windows EXE used.
