@@ -21,6 +21,14 @@ def test_chat_activity_starts_local_runtime_without_telegram_token():
     assert "startForegroundService(service)" in source or "startService(service)" in source
 
 
+def test_android_chat_ui_does_not_embed_a_telegram_user_identifier():
+    source = read_source(
+        "android-manager/app/src/main/java/com/skaz/manager/ChatActivity.java"
+    )
+    assert "OWNER_ID" not in source
+    assert 'request.put("owner_id"' not in source
+
+
 def test_runtime_service_has_separate_local_and_telegram_entrypoints():
     source = read_source(
         "android-manager/app/src/main/java/com/skaz/manager/BotRuntimeService.java"
