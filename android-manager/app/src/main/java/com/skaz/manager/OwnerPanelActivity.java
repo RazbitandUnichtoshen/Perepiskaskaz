@@ -417,16 +417,16 @@ public class OwnerPanelActivity extends Activity {
         report.append("База данных: ").append(databaseOk ? "исправна" : "есть проблема/не проверена");
         if (database != null) report.append(" · ").append(database.optLong("size_bytes", 0) / 1024).append(" КБ");
         if (runtime != null) {
-            report.append("\\nAI очередь: ").append(runtime.optBoolean("request_lock_locked") ? "занята" : "свободна");
+            report.append("\nAI очередь: ").append(runtime.optBoolean("request_lock_locked") ? "занята" : "свободна");
             report.append(" · локальная модель: ").append(runtime.optBoolean("local_model_lock_locked") ? "занята" : "свободна");
             report.append(" · квотных уведомлений: ").append(runtime.optInt("quota_notice_count", 0));
         }
         if (ownerStatus != null) {
-            report.append("\\nПанель: ").append(ownerStatus.optBoolean("exists") ? "файл состояния есть" : "файл состояния отсутствует");
+            report.append("\nПанель: ").append(ownerStatus.optBoolean("exists") ? "файл состояния есть" : "файл состояния отсутствует");
             if (ownerStatus.has("age_seconds")) report.append(" · возраст ").append(ownerStatus.optLong("age_seconds")).append(" сек.");
         }
         if (diagnostic != null) {
-            report.append("\\nСобытий в журнале: ").append(diagnostic.optInt("event_count", 0));
+            report.append("\nСобытий в журнале: ").append(diagnostic.optInt("event_count", 0));
             String latest = diagnostic.optString("latest_event", "");
             if (!latest.isEmpty()) report.append(" · последнее: ").append(latest);
         }
