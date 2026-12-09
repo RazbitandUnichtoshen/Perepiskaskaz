@@ -281,6 +281,12 @@ class App(tk.Tk):
             self.chat_bot=runtime_bot
             from storage import init_db
             init_db()
+            # If Telegram is not running as a child process, keep the same
+            # autonomous world and memory-recovery loops alive for desktop chat.
+            telegram_active = self.process is not None and self.process.poll() is None
+            if not telegram_active:
+                self.chat_loop.create_task(runtime_bot.living_world_loop(None))
+                self.chat_loop.create_task(runtime_bot.memory_analysis_recovery_loop())
         except Exception as e:
             self.chat_engine_error=f"{type(e).__name__}: {e}"; self.chat_ready.set(); return
         self.chat_ready.set(); self.chat_loop.run_forever()
@@ -293,26 +299,9 @@ class App(tk.Tk):
         self.chat_thread.start()
 
     async def _process_desktop_message(self,content):
-        from types import SimpleNamespace
-        owner=int(self.cfg.get("owner_id") or OWNER_DEFAULT)
-        self.chat_message_counter-=1; message_id=self.chat_message_counter; replies=[]
-        class LocalMessage:
-            def __init__(self):
-                self.text=content; self.caption=None; self.message_id=message_id; self.reply_to_message=None
-                self.photo=None; self.video=None; self.voice=None; self.audio=None; self.document=None
-                self.sticker=None; self.animation=None; self.video_note=None; self.contact=None
-                self.location=None; self.poll=None; self.dice=None
-            async def reply_text(self,text):
-                replies.append(str(text)); return SimpleNamespace(message_id=abs(message_id)+1000000)
-        user=SimpleNamespace(id=owner,first_name="Деменция",last_name="",username=None,is_bot=False)
-        chat=SimpleNamespace(id=owner,type="private")
-        update=SimpleNamespace(effective_message=LocalMessage(),effective_user=user,effective_chat=chat)
-        class LocalBot:
-            id=0; username="skaz_desktop"
-            async def send_chat_action(self,*_args,**_kwargs): return None
-        context=SimpleNamespace(bot=LocalBot())
-        await self.chat_bot.on_message(update,context)
-        return replies
+        # Windows and Android call the same platform-neutral bot adapter.
+        answer = await self.chat_bot.process_local_chat_message(content)
+        return [answer] if answer else []
 
     def send_chat_message(self):
         if self.chat_pending or self.chat_window is None or not self.chat_window.winfo_exists(): return
