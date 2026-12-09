@@ -70,7 +70,10 @@ async def process_chat_request(request, data_dir, owner_id, reply_callback):
     request_id = str(request.get("id") or "")
     if not REQUEST_ID_RE.fullmatch(request_id):
         return {"status": "rejected", "message": "Некорректный идентификатор сообщения."}
-    if not owner_id or str(request.get("owner_id") or "") != str(owner_id):
+    # The inbox lives in app-private storage; an omitted owner field means
+    # this trusted local caller is the configured owner. If supplied, it must match.
+    request_owner = str(request.get("owner_id") or owner_id or "")
+    if not owner_id or request_owner != str(owner_id):
         return {"status": "rejected", "message": "Проверка владельца не пройдена."}
     user_text = str(request.get("text") or "").strip()
     if not user_text or len(user_text) > MAX_MESSAGE_CHARS:
@@ -115,9 +118,23 @@ async def process_chat_request(request, data_dir, owner_id, reply_callback):
     return result
 
 
-async def android_chat_loop(data_dir, owner_id, reply_callback, diagnostic=None):
-    """Poll app-private inbox. No Telegram sends or external delivery happen here."""
+async def android_chat_loop(
+    data_dir, owner_id, reply_callback, diagnostic=None,
+    history_loader=None, history_migrator=None,
+):
+    """Poll app-private inbox; SQLite is canonical, JSON is the Android UI mirror."""
     _, inbox, responses, _ = _paths(data_dir)
+    try:
+        legacy_history = load_history(data_dir)
+        if history_migrator:
+            history_migrator(legacy_history)
+        if history_loader:
+            current_history = history_loader()
+            if isinstance(current_history, list):
+                _save_history(data_dir, current_history)
+    except Exception as error:
+        # A transcript migration problem must not prevent the local chat from starting.
+        log.warning("Android chat history synchronization failed (%s)", type(error).__name__)
     started = time.monotonic()
     log.info("Android private chat IPC started")
     while True:

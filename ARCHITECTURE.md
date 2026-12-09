@@ -1,12 +1,41 @@
 # Архитектура Сказа
 
-Последняя актуализация: 2026-12-08.
+Последняя актуализация: 2026-12-09. Python Validate #1830: 470 passed, 3 subtests; APK/Gradle не запускались.
 
 Эта карта объясняет, какой модуль владеет какой ответственностью, как проходит сообщение и где безопасно делать изменения. Перед добавлением функции сверяй эту карту, затем FEATURE_REGISTRY.md и тесты.
 
+
+## Карта потоков и зависимостей
+
+```mermaid
+flowchart TD
+    TG["Telegram updates"] --> BOT["bot.py: общий оркестратор"]
+    WIN["Windows UI"] --> LOCAL["process_local_chat_message()"]
+    AND["Android UI / IPC"] --> LOCAL
+    LOCAL --> BOT
+    BOT --> CORE["core_engine.py: intent и offline"]
+    BOT --> MEM["conversation_memory.py"]
+    MEM --> DB["storage.py: SQLite"]
+    BOT --> LORE["lore retrieval"]
+    BOT --> CREATIVE["creative_context.py / creative_life.py"]
+    BOT --> WORLD["living_world.py и доменные модули"]
+    BOT --> ROUTER["ai_orchestrator.py"]
+    ROUTER --> GATE["ai_gateway.py: OpenRouter"]
+    ROUTER --> MODEL["local_model.py: локальный inference"]
+    ROUTER --> FALLBACK["fallback_responses.py"]
+    BOT --> DELIVERY["telegram_delivery.py"]
+    DELIVERY --> OUT["Telegram delivery"]
+    BOT --> DIAG["diagnostics.py"]
+    WIN -. "DPAPI / Ollama adapter" .-> LOCAL
+    AND -. "Keystore / LiteRT-LM / app-private IPC" .-> LOCAL
+```
+
+**Границы:** UI-оболочки не владеют личностью и правилами диалога. `bot.py` собирает контекст и связывает домены; чистая классификация находится в `core_engine.py`; выбор AI-маршрута — в `ai_orchestrator.py`; сетевой и локальный транспорт разделены. SQLite — источник истины локальной истории на каждом устройстве, но Windows и Android базы пока не синхронизируются друг с другом. Пунктиром показаны платформенные адаптеры, а не отдельные реализации персонажа.
+
+
 ## Путь одного сообщения
 
-1. **Telegram → `bot.py`**: проверка чата/участника, получение сообщения и изображения, согласия на память, контекста, профиля и текущего состояния мира.
+1. **Три входа → один обработчик:** Telegram on_message(), Windows desktop и Android IPC. Два локальных клиента вызывают bot.process_local_chat_message(), который адаптирует текст к общему on_message() → respond() без Telegram API/polling.
 2. **`living_world.py` + доменные модули**: обновление текущего дня, приключений, NPC, проектов и других частей мира.
 3. **`core_engine.analyze_message()`**: классификация намерения и выбор стратегии. Здесь нет Telegram, SQLite, сети или чтения файлов.
 4. Если ход узкий и высокоуверенный — **`core_engine.respond()`** отвечает по проверенным входным данным. Если нужны контекст, знания, изображение или интерпретация — `bot.py` собирает запрос и передаёт его в `ai_orchestrator.py`, который управляет приоритетом пользовательских ответов, фоновой очередью и локальным fallback; облачный HTTP выполняет `ai_gateway.py`, Android LiteRT-LM — `local_model.py`.
@@ -14,28 +43,37 @@
 6. Если провайдер ИИ падает — **`fallback_responses.ordinary_fallback()`** даёт последний резервный ответ. Она сначала пробует офлайн-ядро, затем безопасные простые реакции и, только при включённой групповой памяти, поиск по сообщениям.
 7. После успешной доставки финального текста `bot.py` одинаково для офлайн-ядра, AI-ответа и fallback передаёт его в `canon_history.record_canon_stories_from_reply()`; неудачно отправленный ответ не должен менять летопись. Это не меняет книжный канон и фиксирует только подходящие события личной линии Сказа.
 8. **`telegram_delivery.py`** отправляет части ответа последовательно и возвращает Telegram message IDs; ошибка доставки пробрасывается вызывающему коду. `bot.py` сохраняет ответ в дневник только после успешного завершения отправки всех частей.
-9. **`storage.py`** хранит входящие сообщения, личную/групповую память и дневник ответов; отдельные `telegram_message_receipts` атомарно блокируют повторную обработку одного `(chat_id, message_id)`. `bot.py` планирует архивную синхронизацию и диагностику.
+9. **`storage.py`** хранит входящие сообщения, личную/групповую память и дневник ответов; receipts атомарно блокируют повторную обработку. SQLite — источник истины локальной истории. Android JSON — UI mirror, мигрируемый в SQLite. Выгрузка переписок в GitHub отключена.
+
+## Локальный Android-чат без Telegram
+
+1. Android ChatActivity пишет запрос в app-private IPC inbox и запускает BotRuntimeService с явным действием ACTION_LOCAL_CHAT. Экран не читает Telegram Bot Token и не требует его наличия.
+2. Если Telegram-служба уже работает, её существующий android_chat_loop обслуживает локальный IPC без переключения режима. Если службы нет, BotRuntimeService вызывает android_entry.run_local_chat.
+3. run_local_chat очищает TELEGRAM_BOT_TOKEN, загружает ту же персону, книжный retrieval, creative retrieval, память, состояние мира и AI router, затем запускает android_chat_loop и независимый living_world_loop. Он не вызывает bot.main(), Application или run_polling.
+4. Запуск Telegram из главного экрана использует отдельное ACTION_TELEGRAM_BOT. Если перед этим работал local-only режим, служба останавливается и запускается заново в Telegram-режиме. BootReceiver также явно выбирает Telegram-режим.
+5. creative_context.py рекурсивно индексирует Markdown из creative/; creative_life.py обрабатывает только валидные структурированные блоки SKAZ_LIFE_STORY. Черновики не становятся воспоминаниями без подтверждённого отыгрыша.
 
 ## Владение модулями
 
 | Модуль | Основная ответственность | Не должен делать |
 |---|---|---|
 | `telegram_delivery.py` | Последовательная отправка частей ответа и возврат Telegram message IDs; ошибки доставки пробрасываются вызывающему коду | Не записывать дневник/архив и не решать доменную логику |
-| `bot.py` | Telegram-адаптер и оркестратор: handlers, контекст, маршрутизация, вызовы доменов; загрузка lore и кэшируемый BM25 retrieval книжного канона | Содержать длинные наборы fallback-фраз, SQL-схему или логику NPC |
+| `bot.py` | Telegram-адаптер и оркестратор, а также общий callback личного Android-чата; контекст, маршрутизация, домены, книжный и творческий retrieval | Содержать длинные наборы fallback-фраз, SQL-схему или логику NPC |
 | `core_engine.py` | Чистое офлайн-ядро: классификация и детерминированные ответы | Читать БД, обращаться к Telegram/HTTP, менять мир |
 | `ai_runtime_state.py` | Состояние очереди AI, блокировка локального native inference, дедупликация уведомления о квоте и запись runtime-status | Не содержит Telegram handlers, сетевых вызовов, SQLite или Android UI |
 | `ai_orchestrator.py` | Арбитраж AI-запросов: приоритет ответов людям, defer фоновых задач, timeout ожидания очереди, circuit breaker провайдера и выбор локального fallback | Владеть Telegram handlers, HTTP transport или Android Java bridge |
 | `ai_gateway.py` | HTTP-транспорт OpenRouter: payload, модельный failover, retry, timeout и обработка ответов провайдера; настройки и callbacks внедряются снаружи | Владеть Telegram-контекстом, очередью запросов, локальным Android runtime или SQLite |
 | `local_model.py` | Компактирование системного промпта и безопасный вызов Android LiteRT-LM; блокировка зависшего native inference, timeout и диагностика через callbacks | Владеть очередью запросов, Telegram, OpenRouter или SQLite |
-| `fallback_responses.py` | Последний резервный текстовый ответ при ошибке ИИ; защита от повторов | Владеть хранением; получает `get_skaz_diary_fn`, `search_messages_fn`, `is_enabled_fn` через dependency injection |
+| `creative_context.py`, `creative_life.py` | Рекурсивный draft-only Markdown retrieval с stat-signature cache; структурированные сцены, проверка выбора и запись только подтверждённых событий личной летописи | Подменять книжный канон или автоматически превращать черновик в воспоминание |
+| `fallback_responses.py` | Последний резервный текстовый ответ при ошибке ИИ; защита от повторов и передача seed вариативности в офлайн-ядро | Владеть хранением; получает `get_skaz_diary_fn`, `search_messages_fn`, `is_enabled_fn` через dependency injection |
 | `storage.py` | SQLite schema, запросы, миграции, атомарные переходы состояния, receipts Telegram и локальный FTS5/BM25-поиск с fallback; consent-safe выборки отложенного анализа памяти | Решать, что должен сказать Сказ, или оркестрировать игровые циклы |
 | `conversation_memory.py` | Чистые функции разбора, валидации, объединения и форматирования continuity | Открывать SQLite или смешивать личную память с групповой |
 | `world.py` | География, время и снимок текущего мира | Продвигать NPC-жизнь или обрабатывать Telegram |
 | `living_world.py` | Суточный цикл мира, связывание доменов и летопись | Дублировать хранилище/SQL или определять Telegram-команды |
 | `npc_life.py` | Распорядок NPC, инициативы, встречи, отношения и последствия | Владеть общим временем/географией или Telegram transport |
 | `adventures.py`, `skaz_projects.py`, `interworld_research.py`, `shop.py` | Отдельные игровые домены: приключения, проекты, находки, лавка | Дублировать друг друга или напрямую отправлять сообщения |
-| `owner_panel.py` | Панель владельца: запросы, черновики, подтверждение, очередь и календарь владельца | Подменять календарь/встречи NPC из `npc_life.py` |
-| `diagnostics.py` | Технические события и безопасная телеметрия; allowlist включает компактные intent/act/strategy/confidence | Записывать тексты переписок, промпты, токены и секреты |
+| `owner_panel.py` | Панель владельца: запросы, черновики, подтверждение, очередь, календарь и owner-only health snapshot по запросу; SQLite health inspection выполняется в worker thread | Подменять календарь/встречи NPC из `npc_life.py` |
+| `diagnostics.py` | Allowlist технических событий, ротация JSONL, redaction секретов, read-only SQLite checks и агрегированный `build_health_snapshot()`; диагностическая выгрузка требует подтверждённой Private-видимости репозитория | Записывать тексты переписок, промпты, черновики владельца, токены и секреты; выгружать переписки в GitHub |
 
 ## Почему некоторые файлы не объединяем
 
@@ -77,4 +115,27 @@ python skaz_eval.py
 
 ## Windows desktop host
 
-`desktop/skaz_desktop.py` is a native Windows control surface, not an alternate chat implementation. It launches the same `bot.py` as a child process with credentials loaded from a current-user Windows DPAPI vault, then reuses Telegram handlers, `ai_orchestrator.py`, `local_model.py`, `storage.py`, lore retrieval, background loops, archive sync, diagnostics and `owner_panel.py` JSON IPC. The Windows local-model adapter uses Ollama; Android keeps its LiteRT-LM bridge. Only one long-polling process may use a Telegram Bot Token at a time, so Android runtime must be stopped before the Windows host starts. Windows and Android currently have separate SQLite stores; GitHub archive uploads are available, but automatic two-way database merge is not implemented.
+desktop/skaz_desktop.py is a Windows UI/host adapter. Its local chat calls bot.process_local_chat_message() and shares on_message() → respond() with Android IPC and Telegram. Windows-specific parts are DPAPI secret storage, Tkinter UI and Ollama local inference; Android-specific parts are Java UI, app-private IPC, Keystore and LiteRT-LM. Opening local chat on either platform must not start Telegram polling or require a Telegram token. If Telegram service is already running on Android, the chat reuses its existing IPC loop. SQLite stores remain separate per device; there is no cross-device database merge. Conversation archive upload is disabled.
+
+
+## Единый локальный чат Windows/Android
+
+- Общий вход: process_local_chat_message(user_text) → on_message(update, context) → respond(update, context).
+- Windows вызывает его из desktop/skaz_desktop.py; Android — через android_chat.py и android_entry.py. Telegram on_message использует ту же политику диалога.
+- Внутренние Telegram-shaped objects в local adapter — только локальные Python-объекты; send_chat_action — no-op. Они не создают Telegram-клиент и не вызывают Bot API.
+- Local turns записываются в SQLite с отрицательными message IDs. Локальный чат не регистрирует пользователя как Telegram private contact.
+- SQLite — источник истины. Android JSON transcript — UI mirror; старый JSON мигрируется при запуске. Windows UI читает SQLite напрямую.
+- living_world_loop и memory recovery продолжаются в local-only runtime. Если Telegram runtime уже активен, не запускать дублирующие циклы.
+- Различия платформ ограничены UI/IPC, secure storage и local inference. Любая логика общения должна иметь общий тест паритета.
+
+
+## Диагностика и наблюдаемость
+
+- `diagnostics.py` — единственная точка записи технических событий. Поля проходят allowlist; произвольные тексты, промпты и инструкции владельца не сохраняются.
+- SQLite health check выполняется в read-only режиме и не пытается чинить или создавать базу.
+- Android UI имеет отдельный локальный журнал панели; его метаданные могут объединяться с runtime-отчётом, но не содержимое личных черновиков.
+- Перед любой загрузкой диагностического отчёта код обязан запросить метаданные репозитория через GitHub API и убедиться, что `private == true`. Для Public репозитория загрузка запрещена.
+- Экспорт переписок в GitHub отключён на уровне bot runtime и дополнительно закрыт fail-closed compatibility-функцией в `diagnostics.py`. Наличие токена не включает архивирование.
+- `diagnostics.build_health_snapshot()` объединяет read-only SQLite checks, безопасный снимок `AIRuntimeState`, метаданные status-файлов (только `stat`, без чтения содержимого) и сводку allowlisted diagnostic log (только имена событий/времена). Секреты, пути, тексты переписок, prompts и owner drafts не возвращаются.
+- Snapshot вызывается из Android-панели владельца отдельным owner-only запросом `health`; результат сохраняется в `state.json` и отображается в блоке «Состояние ядра». Полная SQLite-проверка выполняется в `asyncio.to_thread`, а не блокирует event loop.
+- Источник `state.json` и UI проверены статически и Python-регрессиями; физический Android smoke test/Gradle build не выполнялись.

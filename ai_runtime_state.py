@@ -13,6 +13,14 @@ class AIRuntimeState:
         self.local_model_lock = threading.Lock()
         self.daily_quota_notice_sent = set()
 
+    def health_snapshot(self):
+        """Return operational lock/counter state without exposing chat identifiers."""
+        return {
+            "request_lock_locked": bool(self.request_lock.locked()),
+            "local_model_lock_locked": bool(self.local_model_lock.locked()),
+            "quota_notice_count": len(self.daily_quota_notice_sent),
+        }
+
     def mark_daily_quota_notice(self, chat_id):
         """Return True only for the first quota notice in a chat this process."""
         if chat_id in self.daily_quota_notice_sent:

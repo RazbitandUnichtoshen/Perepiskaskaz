@@ -128,3 +128,30 @@
 - Validate #1224 failed one new subprocess test because its child process resolved `SKAZ_DATA_DIR/group_chronicle.db` while the parent fixture inspected a different filename. The fixture was corrected to point both processes at the exact same app-data database path.
 - Validate #1228 exercised the corrected subprocess tests successfully, but the overall suite had one unrelated failure in the newly added owner-panel late-event test: it assumed the target event would be the first calendar row. The assertion now locates the event by its stable `action_id` before checking `expired`.
 - This test-only correction is awaiting the next normal push CI. No Actions rerun or manual dispatch was used.
+
+
+## Проверка local-chat и creative retrieval — 2026-12-09
+
+Рабочая ветка `fix/local-chat-runtime-and-creative-retrieval`, Validate #1830 (run 48251197819), HEAD `1fdb46dae77dd1a04dc430778839a10627af984e`:
+- Android bundle audit: success; 29 root Python modules packaged, 27 modules reachable from Android startup.
+- Python compileall: success.
+- Synthetic production dialogue lab: success.
+- Full pytest: **470 passed, 3 subtests passed**.
+- Android Gradle/APK build intentionally not run; physical device and live Telegram checks remain outstanding.
+
+- Local-only runtime additionally runs the autonomous world heartbeat and the prompt receives the dialogue director's turn-specific instruction. Neither starts Telegram.
+
+
+## Паритет Windows/Android — 2026-12-09
+
+Цель: один персонаж, один conversation pipeline, две оболочки.
+
+Обязательные регрессии:
+- Windows и Android local chat вызывают process_local_chat_message() → on_message() → respond(); отдельный Android-only prompt builder запрещён.
+- Локальный чат открывается без Telegram Bot Token и не вызывает Telegram polling/API. Запуск Telegram — отдельный режим.
+- Один synthetic scenario suite проверяет follow-up, correction, clarification, disagreement, humor, ordinary small talk, advice, emotional/crisis support, lore accuracy, memory provenance, fallback and response variation.
+- SQLite является source of truth для локальной истории; Android JSON — UI mirror. Миграция старого JSON идемпотентна и сохраняет timestamps/consent window.
+- Local chat не регистрирует нового Telegram private contact и не запускает повторные background loops, если Telegram runtime уже активен.
+- Тесты покрывают ошибки IPC, пустую/повреждённую историю, повторный импорт, отказ ИИ и отсутствие Telegram/OpenRouter.
+
+Validate #1856 (run 48255854517) на HEAD 6cacbaf11b303c00471346a4d6eb7e75f6b6ee1c: success, 477 passed, 3 subtests. Android bundle audit: 29 root modules packaged, 27 reachable modules checked; compileall и synthetic dialogue lab прошли. APK/Gradle, Windows EXE и физические устройства не проверялись. APK/Gradle, Windows EXE и физические устройства не проверялись и не запускаются без прямого распоряжения владельца.

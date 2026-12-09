@@ -3,7 +3,7 @@ name: Validate bot
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'fix/**']
   pull_request:
     branches: [main]
 
@@ -19,8 +19,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt pytest
+      - name: Audit Android Python bundle and local-chat wiring (no Gradle build)
+        run: python android-manager/scripts/check_python_bundle.py
       - name: Compile all runtime Python files (including diagnostics)
-        run: python -m compileall -q bot.py telegram_delivery.py core_engine.py fallback_responses.py ai_gateway.py ai_orchestrator.py ai_runtime_state.py provider_resilience.py local_model.py storage.py diagnostics.py import_telegram_export.py world.py adventures.py living_world.py skaz_projects.py shop.py npc_life.py npc_goals.py canon_history.py interworld_research.py owner_panel.py tools tests
+        run: python -m compileall -q tools/skaz_voice_eval.py bot.py telegram_delivery.py core_engine.py fallback_responses.py ai_gateway.py ai_orchestrator.py ai_runtime_state.py provider_resilience.py local_model.py storage.py diagnostics.py import_telegram_export.py world.py adventures.py living_world.py skaz_projects.py shop.py npc_life.py npc_goals.py canon_history.py interworld_research.py owner_panel.py tools tests
       - name: Run synthetic conversations through production response pipeline
         run: python tools/skaz_dialogue_lab.py --output artifacts/skaz-dialogue-runtime-report.json
       - name: Run full Python test suite

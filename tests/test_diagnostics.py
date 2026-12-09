@@ -148,56 +148,19 @@ def test_conversation_archive_paths_are_versioned_and_do_not_expose_raw_chat_ids
 
 
 
-def test_chat_archive_upload_uses_v2_path_and_completes_with_mock_github():
-    class FakeResponse:
-        def __init__(self, status, payload=None):
-            self.status = status
-            self.payload = payload or {}
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, exc_type, exc, traceback):
-            return False
-
-        async def json(self, content_type=None):
-            return self.payload
-
-    class FakeSession:
-        last_url = None
-        put_payload = None
-
-        def __init__(self, *args, **kwargs):
-            pass
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, exc_type, exc, traceback):
-            return False
-
-        def get(self, url, **kwargs):
-            type(self).last_url = url
-            return FakeResponse(404)
-
-        def put(self, url, **kwargs):
-            type(self).last_url = url
-            type(self).put_payload = kwargs.get("json")
-            return FakeResponse(201)
-
+def test_chat_archive_upload_is_a_fail_closed_compatibility_stub():
     records = [
         {"role": "user", "speaker": "Путник", "time": "2026-12-08T10:00:00Z", "text": "Привет"},
-        {"role": "assistant", "speaker": "Сказ", "time": "2026-12-08T10:00:01Z", "text": "Здравствуй"},
     ]
-    with patch.object(diagnostics.aiohttp, "ClientSession", FakeSession), \
-         patch.object(diagnostics, "record_diagnostic"):
+    with patch.object(
+        diagnostics.aiohttp,
+        "ClientSession",
+        side_effect=AssertionError("conversation export must never access GitHub"),
+    ), patch.object(diagnostics, "record_diagnostic") as record:
         result = asyncio.run(diagnostics.upload_chat_conversation("token", 270083159, records))
 
-    assert result is True
-    assert "conversations/v2/private_" in FakeSession.last_url
-    assert "270083159" not in FakeSession.last_url
-    assert FakeSession.put_payload["content"]
-    assert FakeSession.put_payload["message"].startswith("chore(conversations)")
+    assert result is False
+    record.assert_called_once_with("conversation_upload_skipped", stage="disabled")
 
 class SQLiteHealthInspectionTests(unittest.TestCase):
     def test_missing_database_is_reported_without_creating_it(self):
@@ -340,6 +303,8 @@ class AndroidPanelDiagnosticUploadTests(unittest.TestCase):
                 return False
 
             def get(self, url, **kwargs):
+                if url.endswith("/repos/" + diagnostics.REPOSITORY):
+                    return FakeResponse(200, {"private": True})
                 return FakeResponse(404)
 
             def put(self, url, **kwargs):
@@ -378,3 +343,125 @@ class AndroidPanelDiagnosticUploadTests(unittest.TestCase):
         report = gzip.decompress(compressed).decode("utf-8")
         assert "owner_panel_android_state_read_failed" in report
         assert "telegram_connected" in report
+
+    def test_android_panel_diagnostic_upload_refuses_public_repository(self):
+        class FakeResponse:
+            def __init__(self, status, payload=None):
+                self.status = status
+                self.payload = payload or {}
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, traceback):
+                return False
+
+            async def json(self, content_type=None):
+                return self.payload
+
+        class FakeSession:
+            put_called = False
+
+            def __init__(self, *args, **kwargs):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, traceback):
+                return False
+
+            def get(self, url, **kwargs):
+                return FakeResponse(200, {"private": False})
+
+            def put(self, url, **kwargs):
+                type(self).put_called = True
+                return FakeResponse(201)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            core_log = directory / "diagnostics.jsonl"
+            core_log.write_text(json.dumps({
+                "timestamp": "2026-12-09T10:00:00Z",
+                "event": "runtime_started",
+            }) + "\n", encoding="utf-8")
+            with (
+                patch.object(diagnostics, "DATA_DIR", directory),
+                patch.object(diagnostics, "DIAGNOSTICS_FILE", core_log),
+                patch.object(diagnostics.aiohttp, "ClientSession", FakeSession),
+                patch.object(diagnostics, "record_diagnostic"),
+            ):
+                result = asyncio.run(diagnostics.upload_diagnostics("test-token"))
+
+        assert result is False
+        assert FakeSession.put_called is False
+
+class AggregateHealthSnapshotTests(unittest.TestCase):
+    def test_snapshot_combines_database_runtime_and_metadata_without_reading_status_contents(self):
+        import sqlite3
+        from ai_runtime_state import AIRuntimeState
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            database = root / "group_chronicle.db"
+            with sqlite3.connect(database) as connection:
+                connection.execute("CREATE TABLE sample(value TEXT)")
+                connection.execute("INSERT INTO sample VALUES ('must not appear in health output')")
+            runtime_status = root / "runtime.status"
+            runtime_status.write_text("Bearer do-not-read-this-secret", encoding="utf-8")
+            panel_state = root / "owner_panel" / "state.json"
+            panel_state.parent.mkdir()
+            panel_state.write_text('{"draft_text":"private owner draft must not appear"}', encoding="utf-8")
+            log_path = root / "diagnostics.jsonl"
+            log_path.write_text(
+                json.dumps({"timestamp":"2026-12-09T12:00:00Z","event":"runtime_started","message":"not allowlisted"}) + "\n"
+                + json.dumps({"timestamp":"2026-12-09T12:01:00Z","event":"provider_timeout"}) + "\n",
+                encoding="utf-8",
+            )
+            state = AIRuntimeState()
+            assert state.local_model_lock.acquire(blocking=False)
+            try:
+                snapshot = diagnostics.build_health_snapshot(
+                    runtime_state=state,
+                    db_path=database,
+                    status_paths={"runtime": runtime_status, "owner_panel": panel_state},
+                    diagnostics_path=log_path,
+                )
+            finally:
+                state.local_model_lock.release()
+
+        rendered = json.dumps(snapshot, ensure_ascii=False)
+        assert snapshot["database"]["readable"] is True
+        assert snapshot["database"]["quick_check_ok"] is True
+        assert snapshot["database"]["integrity_check_ok"] is True
+        assert snapshot["runtime"]["local_model_lock_locked"] is True
+        assert snapshot["runtime"]["request_lock_locked"] is False
+        assert snapshot["diagnostics"]["event_count"] == 2
+        assert snapshot["diagnostics"]["latest_event"] == "provider_timeout"
+        assert snapshot["status_files"]["owner_panel"]["exists"] is True
+        assert "must not appear" not in rendered
+        assert "do-not-read-this-secret" not in rendered
+        assert "private owner draft" not in rendered
+        assert str(root) not in rendered
+
+    def test_snapshot_reports_missing_and_corrupt_files_without_mutating_them(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            missing = root / "missing.db"
+            corrupt = root / "corrupt.db"
+            corrupt.write_bytes(b"not sqlite")
+            before = corrupt.read_bytes()
+            snapshot = diagnostics.build_health_snapshot(
+                db_path=missing,
+                status_paths={"runtime": ""},
+                diagnostics_path=root / "missing.jsonl",
+            )
+            assert snapshot["database"]["exists"] is False
+            assert snapshot["status_files"]["runtime"]["configured"] is False
+            assert snapshot["diagnostics"]["exists"] is False
+            empty_status_map = diagnostics.build_health_snapshot(db_path=missing, status_paths={}, diagnostics_path=root / "missing.jsonl")
+            assert empty_status_map["status_files"] == {}
+            damaged = diagnostics.build_health_snapshot(db_path=corrupt, status_paths={}, diagnostics_path=root / "missing.jsonl")
+            assert damaged["database"]["exists"] is True
+            assert damaged["database"]["readable"] is False
+            assert corrupt.read_bytes() == before
+

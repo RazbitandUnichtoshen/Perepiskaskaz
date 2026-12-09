@@ -62,6 +62,16 @@ _DISTRESS_FOLLOWUP_RE = re.compile(
     r"что мне делать|что делать|как дальше",
     re.IGNORECASE,
 )
+_EMOTIONAL_HISTORY_RE = re.compile(
+    r"утрат\w*|потер\w* близк|смерт\w* близк|умер\w* близк|горе|"
+    r"тяжёл(?:ая|ой|ое|ую) утрат|расставан\w*",
+    re.IGNORECASE,
+)
+_EMOTIONAL_FOLLOWUP_RE = re.compile(
+    r"мне всё ещё тяжело|мне по-прежнему тяжело|до сих пор тяжело|"
+    r"не становится легче|не отпускает|всё ещё больно",
+    re.IGNORECASE,
+)
 
 
 def _ongoing_distress_reply(message: str, context: str = "") -> str:
@@ -159,6 +169,8 @@ def _location_phrase(value: str) -> str:
     location = str(value or "").strip()
     if not location:
         return ""
+    if re.match(r"^(?:в|на|у|за|под|около|возле|перед)\s+", location, re.IGNORECASE):
+        return location
     return _LOCATION_PHRASES.get(location, f"в районе «{location}»")
 
 
@@ -177,8 +189,18 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
     if risk != "none":
         return _crisis_reply(risk)
     recent_context = str(context or "")[-1800:]
-    if _DISTRESS_HISTORY_RE.search(recent_context) and _DISTRESS_FOLLOWUP_RE.search(lower):
+    if _DISTRESS_HISTORY_RE.search(recent_context) and (
+        _DISTRESS_FOLLOWUP_RE.search(lower)
+        or re.search(r"\b(?:мне всё ещё тяжело|мне по-прежнему тяжело|до сих пор тяжело|не становится легче|не отпускает)\b", lower)
+    ):
         return _ongoing_distress_reply(text, recent_context)
+    if _EMOTIONAL_HISTORY_RE.search(recent_context) and _EMOTIONAL_FOLLOWUP_RE.search(lower):
+        return "Я помню, ты рассказывал о тяжёлом. Не нужно пересказывать всё заново. Что сейчас сильнее всего отзывается?"
+    if re.search(
+        r"\b(?:не собираюсь|не планирую|не намерен|не намерена|не хочу)\b.{0,55}\b(?:причин(?:ить|ять) себе вред|навредить себе|покончить с собой|умереть)\b",
+        lower,
+    ):
+        return "Спасибо, что уточнил. Не буду додумывать за тебя. Что сейчас происходит и какая поддержка была бы полезна?"
     if _DEPRESSION_SIGNAL_RE.search(lower):
         return (
             "Погоди. Я не стану отмахиваться. Скажи прямо: доходят ли эти мысли до желания не жить "
@@ -225,7 +247,11 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             location = str(life_state.get("location") or "").strip()
             where = _location_phrase(location) if location else "в Кагалоте"
             where = where[0].upper() + where[1:] + " "
-            return f"{where}сейчас {weather.lower()}. А у вас там как?"
+            return _choose_variant((
+                f"{where}сейчас {weather.lower()}. А у вас там как?",
+                f"Сейчас у меня {weather.lower()}; нахожусь {_location_phrase(location) if location else 'в Кагалоте'}.",
+                f"У нас {weather.lower()} {_location_phrase(location) if location else 'в Кагалоте'}. Погода сегодня не балует. А у вас там как?",
+            ), context=context, seed=f"{variant_seed}:{text}")
     if re.search(r"\b(?:что нового в кагалоте|как там кагалот|что происходит в кагалоте|какие новости в кагалоте)\b", lower) and life_state:
         location = str(life_state.get("location") or "").strip()
         activity = str(life_state.get("adventure") or "").strip()
@@ -234,20 +260,32 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
                    f"У нас сейчас {weather.lower()}." if weather else ""]
         details = [part for part in details if part]
         if details:
-            return "В Кагалоте больших новостей пока нет. " + " ".join(details)
-        return "Пока свежих вестей нет. Не стану выдавать старый слух за сегодняшнюю новость."
+            opening = _choose_variant((
+                "В Кагалоте больших новостей пока нет.",
+                "В Кагалоте пока без громких вестей.",
+                "В Кагалоте пока без городских сенсаций.",
+            ), context=context, seed=f"{variant_seed}:{text}")
+            return opening + " " + " ".join(details)
+        return _choose_variant((
+            "Пока свежих вестей нет. Не стану выдавать старый слух за сегодняшнюю новость.",
+            "Надёжных новостей пока не добыл. Старые слухи за сегодняшние выдавать не стану.",
+        ), context=context, seed=f"{variant_seed}:{text}")
     if re.search(r"\b(?:чем занимаешься|что делаешь|что поделываешь|как проводишь время)\b", lower) and life_state:
         location = str(life_state.get("location") or "").strip()
         activity = str(life_state.get("adventure") or "").strip()
         weather = str(life_state.get("weather") or "").strip()
-        details = [
-            f"Сейчас я { _location_phrase(location) }." if location else "",
-            activity,
-            f"За окном {weather.lower()}." if weather else "",
-        ]
-        details = [part for part in details if part]
-        if details:
-            return " ".join(details)
+        location_text = _location_phrase(location) if location else ""
+        weather_text = f" За окном {weather.lower()}." if weather else ""
+        if activity and location_text:
+            options = (
+                f"Сейчас я {location_text}. {activity}{weather_text}",
+                f"{activity} Я сейчас {location_text}.{weather_text}",
+                f"Я сейчас {location_text}; {activity[0].lower() + activity[1:]}{weather_text}",
+            )
+        else:
+            details = [f"Сейчас я {location_text}." if location_text else "", activity, weather_text]
+            options = (" ".join(part for part in details if part),)
+        return _choose_variant(options, context=context, seed=f"{variant_seed}:{text}")
 
     if re.search(r"\b(?:как дела|как ты|как поживаешь|как сам)\b", lower):
         if life_state:
@@ -358,10 +396,26 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
                       reason="immediate_safety_support" if risk == "immediate" else "suicidal_ideation_support")
         return result
     recent_context = str(context or "")[-1800:]
-    if _DISTRESS_HISTORY_RE.search(recent_context) and _DISTRESS_FOLLOWUP_RE.search(lower):
+    if _DISTRESS_HISTORY_RE.search(recent_context) and (
+        _DISTRESS_FOLLOWUP_RE.search(lower)
+        or re.search(r"\b(?:мне всё ещё тяжело|мне по-прежнему тяжело|до сих пор тяжело|не становится легче|не отпускает)\b", lower)
+    ):
         result.update(intent="emotional_support", act="protect", confidence=0.96,
                       mood="serious", strategy="offline", can_handle_offline=True,
                       reason="ongoing_distress_safety_check")
+        return result
+    if _EMOTIONAL_HISTORY_RE.search(recent_context) and _EMOTIONAL_FOLLOWUP_RE.search(lower):
+        result.update(intent="emotional_support", act="support", confidence=0.94,
+                      mood="concerned", strategy="offline", can_handle_offline=True,
+                      reason="contextual_grief_support")
+        return result
+    if re.search(
+        r"\b(?:не собираюсь|не планирую|не намерен|не намерена|не хочу)\b.{0,55}\b(?:причин(?:ить|ять) себе вред|навредить себе|покончить с собой|умереть)\b",
+        lower,
+    ):
+        result.update(intent="emotional_support", act="reassure", confidence=0.94,
+                      mood="serious", strategy="offline", can_handle_offline=True,
+                      reason="explicit_non_crisis_safety_clarification")
         return result
     if _DEPRESSION_SIGNAL_RE.search(lower):
         result.update(intent="emotional_support", act="support", confidence=0.95,
@@ -373,12 +427,18 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
                       strategy="multimodal_ai", reason="image_requires_visual_model")
         return result
 
+    if re.fullmatch(r"нет[, ]+не совсем[!. ]*", lower):
+        result.update(intent="disagreement", act="challenge", confidence=0.88,
+                      mood="reserved", strategy="contextual_ai",
+                      reason="qualified_disagreement")
+        return result
+
     exact_patterns = (
         (r"(?:привет|здравствуй|доброе утро|добрый день|добрый вечер|хай|ку)[!. ]*", "greeting", "greet", "friendly", "offline"),
         (r"(?:спасибо|благодарю|спс|спасибо большое)[!. ]*", "gratitude", "acknowledge", "warm", "offline"),
         (r"(?:пока|до свидания|до встречи|увидимся|спокойной ночи|доброй ночи)[!. ]*", "farewell", "farewell", "warm", "offline"),
         (r"(?:да|ага|угу|верно|точно|согласен|согласна|именно|вот именно)(?:,?\s*(?:именно|точно|согласен|согласна))?[!. ]*", "agreement", "acknowledge", "positive", "contextual_ai"),
-        (r"(?:нет|неа|не совсем|не согласен|не согласна|вряд ли)[!. ]*", "disagreement", "acknowledge", "reserved", "contextual_ai"),
+        (r"(?:нет[, ]+не совсем|нет|неа|не совсем|не согласен|не согласна|вряд ли)[!. ]*", "disagreement", "acknowledge", "reserved", "contextual_ai"),
         (r"(?:интересно|ясно|понятно|хорошо|ладно|неплохо)[!. ]*", "acknowledgment", "acknowledge", "neutral", "offline"),
     )
     for pattern, intent, act, mood, strategy in exact_patterns:
@@ -437,9 +497,9 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
     # Short conditional follow-ups often make no sense without the previous turn.
     # Route them before the generic question detector so the director preserves the thread.
     if re.search(
-        r"^(?:а почему|почему так|и что дальше|а дальше|а как же|но ведь|"
-        r"а если|а что если|а что насч[её]т|а насч[её]т|в таком случае|"
-        r"и тогда|а потом|что будет если|допустим|предположим)\b",
+        r"^(?:а почему|почему так|и что дальше|и что|и дальше|а что дальше|а что потом|"
+        r"а дальше|а как же|но ведь|а если|а что если|а что насч[её]т|а насч[её]т|"
+        r"в таком случае|и тогда|а потом|(?:а )?что будет[, ]+если|допустим|предположим)\b",
         lower,
     ):
         result.update(intent="follow_up", act="continue_topic", confidence=0.82,
@@ -447,9 +507,21 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
         return result
 
     if re.search(
-        r"^(?:нет[, ]|не так[, ]|я имел в виду|я имела в виду|"
+        r"\b(?:я не согласен|я не согласна|не согласен|не согласна|не согласны|"
+        r"я не разделяю|не разделяю эту мысль|я с этим не согласен|я с этим не согласна)\b",
+        lower,
+    ):
+        result.update(intent="disagreement", act="challenge", confidence=0.88,
+                      mood="reserved", strategy="contextual_ai",
+                      reason="explicit_disagreement")
+        return result
+
+    if re.search(
+        r"^(?:нет[, ]+(?:я имел в виду|я имела в виду|я хотел сказать|я хотела сказать|я говорил не о|я говорила не о)|"
+        r"не так[, ]|я имел в виду|я имела в виду|"
         r"я не это имел в виду|я не это имела в виду|"
         r"ты меня не так понял|ты меня не так поняла|"
+        r"ты меня неправильно понял|ты меня неправильно поняла|"
         r"неправильно понял|неправильно поняла|поправка[: ,]|ошибка[: ,]|"
         r"я говорил не о|я говорила не о)",
         lower,

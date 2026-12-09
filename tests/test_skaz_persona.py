@@ -10,7 +10,7 @@ def test_persona_defines_user_confirmed_appearance_and_amulet():
     persona = bot.SKAZ_PERSONA.casefold()
     for fact in ("чёрный кот", "шесть лап", "два хвоста", "жёлтые глаза",
                  "украл амулет у сквозника", "кагалоте", "деменция",
-                 "@mkb10_f60_1", "тёмный капюшон", "потёртый плащ"):
+                 "тёмный капюшон", "потёртый плащ"):
         assert fact in persona
 
 
@@ -19,11 +19,12 @@ def test_persona_keeps_bot_lore_separate_from_book_canon():
     assert "не является частью книжного канона" in persona
     assert "не утверждай, что амулет украден у сквозника в книгах" in persona
     assert "не редактируй их" in persona
+    assert "telegram" not in persona
 
 
 def test_system_prompt_includes_persona_without_replacing_canon_rules():
     prompt = bot.build_skaz_system_prompt()
-    assert "ОТДЕЛЬНАЯ ПЕРСОНА" in prompt
+    assert "ЛИЧНОСТЬ И ЛИЧНАЯ ЛЕТОПИСЬ СКАЗА" in prompt
     assert "CANON.md" in prompt
     assert "всех книг в lore/books/" in prompt
     assert "амулет" in prompt.lower()
@@ -154,3 +155,16 @@ def test_personal_memory_keeps_explicit_health_context_private():
     assert "personal_memory_policy" in source
     assert "important_context" in source
     assert "никогда не переносить его в group_context" in source
+
+
+def test_full_and_compact_local_prompts_preserve_skaz_voice():
+    from local_model import build_local_model_system_prompt
+
+    full = bot.build_skaz_system_prompt()
+    compact = build_local_model_system_prompt(full).casefold()
+    assert "РУКОВОДСТВО ПО ЖИВОЙ РЕЧИ И ПОСТРОЕНИЮ ФРАЗ" in full
+    assert "не обычным сетевым помощником" in full
+    assert "не будь безликим помощником" in compact
+    assert "странность должна рождаться из ситуации" in compact
+    assert "обычный разговор важнее красивости" in compact
+    assert "не повторяйся" in compact

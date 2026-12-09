@@ -3,8 +3,8 @@ from skaz_eval import run_suite
 
 def test_synthetic_dialogue_regression_suite_passes():
     report = run_suite()
-    assert report["total"] >= 40
-    assert report["director_checked"] >= 45
+    assert report["total"] >= 100
+    assert report["director_checked"] >= 85
     assert report["passed"] == report["total"], report["failed"]
 
 

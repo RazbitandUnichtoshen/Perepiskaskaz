@@ -1,4 +1,4 @@
-"""Retrieval of non-canonical creative workshop material for Telegram Skaz.
+"""Retrieval of non-canonical creative workshop material for Skaz.
 
 Creative drafts are inspiration only. They are never merged into book canon,
 the lived-world ledger, or confirmed memories by this module.
@@ -8,8 +8,10 @@ from pathlib import Path
 import os
 import math
 import re
+import logging
 
 CREATIVE_DIR = Path(os.getenv("SKAZ_CREATIVE_DIR", str(Path(__file__).with_name("creative"))))
+log = logging.getLogger("chronicle.creative")
 MAX_RESULTS = 5
 DEFAULT_LIMIT = 6200
 
@@ -43,20 +45,57 @@ def _tokens(value):
     return result
 
 
+def _markdown_paths(root):
+    return sorted(
+        (path for path in root.rglob("*") if path.is_file() and path.suffix.casefold() == ".md"),
+        key=lambda path: path.relative_to(root).as_posix().casefold(),
+    )
+
+
+def _creative_file_signature(directory=None):
+    root = Path(directory) if directory is not None else CREATIVE_DIR
+    if not root.is_dir():
+        return (str(root), None)
+    rows = []
+    for path in _markdown_paths(root):
+        try:
+            stat = path.stat()
+            rows.append((path.relative_to(root).as_posix(), stat.st_mtime_ns, stat.st_size))
+        except OSError:
+            rows.append((path.relative_to(root).as_posix(), None, None))
+    return (str(root), tuple(rows))
+
+
 def load_creative_docs(directory=None):
-    """Load workshop markdown separately from lore/canon."""
+    """Load workshop Markdown separately from lore/canon, tolerating one bad file."""
     root = Path(directory) if directory is not None else CREATIVE_DIR
     docs = []
-    if not root.exists():
+    if not root.is_dir():
+        log.warning("Creative workshop directory is missing or not a directory: %s", root)
         return docs
-    for path in sorted(root.rglob("*.md")):
+    for path in _markdown_paths(root):
         try:
-            docs.append((str(path.relative_to(root)).replace("\\", "/"),
-                         path.read_text(encoding="utf-8")))
-        except OSError:
-            # One unreadable draft must not prevent the bot from replying.
-            continue
+            docs.append((
+                path.relative_to(root).as_posix(),
+                path.read_text(encoding="utf-8-sig"),
+            ))
+        except (OSError, UnicodeError) as error:
+            # A malformed draft must not prevent other documents from loading.
+            log.warning("Cannot read creative document %s (%s)", path, type(error).__name__)
     return docs
+
+
+def creative_doc_status(directory=None):
+    """Return a safe startup diagnostic without exposing document contents."""
+    root = Path(directory) if directory is not None else CREATIVE_DIR
+    docs = load_creative_docs(root)
+    return {
+        "directory": str(root),
+        "directory_exists": root.is_dir(),
+        "documents_loaded": len(docs),
+        "nested_documents": sum(1 for name, _ in docs if "/" in name),
+        "empty": not bool(docs),
+    }
 
 
 def _chunks(docs):
@@ -187,10 +226,25 @@ def relevant_creative(query, docs=None, limit=DEFAULT_LIMIT):
 
 
 def refresh_creative_docs(directory=None):
-    """Reload Markdown drafts so external author updates appear without a process restart."""
-    global CREATIVE_DOCS
-    CREATIVE_DOCS = load_creative_docs(directory)
+    """Reload Markdown only when the workshop file set or a file's metadata changes."""
+    global CREATIVE_DOCS, _CREATIVE_SIGNATURE
+    root = Path(directory) if directory is not None else CREATIVE_DIR
+    # Explicit alternate roots are read independently and must not replace the
+    # process-wide workshop snapshot used by ordinary dialogue retrieval.
+    if root != CREATIVE_DIR:
+        return load_creative_docs(root)
+    signature = _creative_file_signature(root)
+    if signature == _CREATIVE_SIGNATURE:
+        return CREATIVE_DOCS
+    CREATIVE_DOCS = load_creative_docs(root)
+    _CREATIVE_SIGNATURE = signature
+    if CREATIVE_DOCS:
+        log.info("Creative workshop refreshed: %s Markdown documents from %s",
+                 len(CREATIVE_DOCS), root)
+    else:
+        log.error("Creative workshop unavailable or empty: %s", root)
     return CREATIVE_DOCS
 
 
 CREATIVE_DOCS = load_creative_docs()
+_CREATIVE_SIGNATURE = _creative_file_signature(CREATIVE_DIR)

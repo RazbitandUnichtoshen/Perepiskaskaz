@@ -12,9 +12,11 @@ public class BootReceiver extends BroadcastReceiver {
         if (!context.getSharedPreferences("skaz_runtime", Context.MODE_PRIVATE)
                 .getBoolean("auto_start", false)) return;
         try {
-            if (CredentialStore.get(context, "telegram_token").trim().isEmpty()
-                    || CredentialStore.get(context, "openrouter_key").trim().isEmpty()) return;
+            String telegramToken = CredentialStore.get(context, "telegram_token");
+            // OpenRouter is optional: the offline dialogue core must still start after reboot.
+            if (telegramToken == null || telegramToken.trim().isEmpty()) return;
             Intent service = new Intent(context, BotRuntimeService.class);
+            service.setAction(BotRuntimeService.ACTION_TELEGRAM_BOT);
             if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(service);
             else context.startService(service);
         } catch (Exception ignored) {

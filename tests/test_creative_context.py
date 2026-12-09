@@ -126,13 +126,13 @@ def test_runtime_metadata_with_nested_json_is_not_retrieved_as_literature():
 def test_new_creative_markdown_is_visible_without_process_restart(tmp_path, monkeypatch):
     monkeypatch.setattr(creative_context, "CREATIVE_DIR", tmp_path)
     (tmp_path / "first.md").write_text(
-        "# Первая история\\n\\nСказ встретил мастера вывесок.", encoding="utf-8"
+        "# Первая история\n\nСказ встретил мастера вывесок.", encoding="utf-8"
     )
     first = creative_context.relevant_creative("мастер вывесок")
     assert "first.md" in first
 
     (tmp_path / "second.md").write_text(
-        "# Танцы\\n\\nСказ заинтересовался уроками танца.", encoding="utf-8"
+        "# Танцы\n\nСказ заинтересовался уроками танца.", encoding="utf-8"
     )
     second = creative_context.relevant_creative("уроки танца")
     assert "second.md" in second
@@ -144,3 +144,71 @@ def test_situational_dialogue_bank_is_retrieved_for_refusal_and_disagreement():
         "Сказ должен отказать собеседнику без давления, признать ошибку и не соглашаться автоматически"
     )
     assert "DIALOGUE_BANK_02_SITUATIONAL_RESPONSES.md" in result
+
+
+
+def test_load_creative_docs_accepts_uppercase_markdown_and_utf8_bom(tmp_path):
+    (tmp_path / "nested").mkdir()
+    (tmp_path / "nested" / "NEW.MD").write_text(
+        "\ufeff# Новая история\n\nСказ встретил мастера.",
+        encoding="utf-8",
+    )
+    docs = creative_context.load_creative_docs(tmp_path)
+    assert len(docs) == 1
+    assert docs[0][0] == "nested/NEW.MD"
+    assert docs[0][1].startswith("# Новая история")
+
+
+def test_one_invalid_creative_file_does_not_break_other_documents(tmp_path):
+    (tmp_path / "good.md").write_text("# Рабочая история\n\nСказ встретил соседа.", encoding="utf-8")
+    (tmp_path / "broken.md").write_bytes(b"\xff\xfe\xfa")
+    docs = creative_context.load_creative_docs(tmp_path)
+    assert [name for name, _ in docs] == ["good.md"]
+    assert "Сказ встретил соседа" in docs[0][1]
+
+
+def test_creative_doc_status_exposes_missing_directory(tmp_path):
+    missing = tmp_path / "not-created"
+    status = creative_context.creative_doc_status(missing)
+    assert status["directory_exists"] is False
+    assert status["documents_loaded"] == 0
+    assert status["empty"] is True
+
+
+
+def test_creative_refresh_reuses_snapshot_until_a_file_changes(tmp_path, monkeypatch):
+    original_docs = creative_context.CREATIVE_DOCS
+    original_signature = creative_context._CREATIVE_SIGNATURE
+    monkeypatch.setattr(creative_context, "CREATIVE_DIR", tmp_path)
+    (tmp_path / "first.md").write_text("# Первая запись\n\nСказ встретил соседа.", encoding="utf-8")
+    original_loader = creative_context.load_creative_docs
+    calls = []
+
+    def counted_loader(directory=None):
+        calls.append(directory)
+        return original_loader(directory)
+
+    monkeypatch.setattr(creative_context, "load_creative_docs", counted_loader)
+    try:
+        first = creative_context.refresh_creative_docs()
+        second = creative_context.refresh_creative_docs()
+        assert first == second
+        assert len(calls) == 1
+
+        (tmp_path / "second.md").write_text("# Вторая запись\n\nСказ узнал новость.", encoding="utf-8")
+        third = creative_context.refresh_creative_docs()
+        assert len(calls) == 2
+        assert len(third) == 2
+    finally:
+        creative_context.CREATIVE_DOCS = original_docs
+        creative_context._CREATIVE_SIGNATURE = original_signature
+
+
+
+def test_refresh_of_alternate_directory_does_not_replace_global_workshop(tmp_path):
+    original_docs = creative_context.CREATIVE_DOCS
+    (tmp_path / "temporary.md").write_text("# Временная папка\n\nТолько для проверки.", encoding="utf-8")
+    loaded = creative_context.refresh_creative_docs(tmp_path)
+    assert len(loaded) == 1
+    assert loaded[0][0] == "temporary.md"
+    assert creative_context.CREATIVE_DOCS is original_docs

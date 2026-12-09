@@ -1,4 +1,24 @@
-# Изменения рабочего цикла — 2026-12-08
+# Изменения рабочего цикла — 2026-12-09
+
+## 2026-12-09 — подключение GitHub Secret к ручной оценке голоса
+
+- По подтверждению владельца, OpenRouter API key уже находится в GitHub Secrets. По ранее зафиксированной конфигурации используется имя `OPENROUTER_API_KEY2`.
+- Добавлен `.github/workflows/skaz-voice-evaluation.yml`: ручной `workflow_dispatch`, выбор одной/двух моделей, передача секрета только через environment variable `OPENROUTER_API_KEY`, отчёт загружается как artifact.
+- Workflow намеренно не запускается на push/PR, чтобы не расходовать API usage при каждом коммите. Секрет не читается и не выводится.
+- Workflow находится в PR #28; GitHub Actions позволяет ручной запуск после появления workflow в default branch. PR не сливался, live-run пока не выполнялся.
+
+---
+
+## 2026-12-09 — стенд оценки живого голоса
+
+- Добавлен `tools/skaz_voice_eval.py`: отдельный opt-in инструмент для сравнения настоящих ответов OpenRouter по production system prompt Сказа. Только синтетические сценарии; никаких пользовательских архивов или реальных переписок.
+- Добавлены 10 сценариев для повседневной речи, личности, собственного мнения, несогласия, юмора, поддержки, совета, принятия поправки, продолжения старой темы, честного незнания канона и простого ответа.
+- Добавлен импорт сохранённых ответов через `--responses`, чтобы оценивать локальную Qwen без доступа к Android/устройству. Отчёт считает предупреждения о шаблонных фразах, повторах, разнообразии слов и задержке; художественная оценка остаётся ручной.
+- Live режим запускается только явно через `--live`; секрет не записывается в отчёт и не печатается. Сетевой прогон не добавлен в CI и пока не выполнялся.
+- Validate #1926 (run `48340190056`): **508 passed, 4 subtests passed**. После исправления пути импорта Validate #1928 (run `48340447510`): **508 passed, 4 subtests passed**; Android bundle audit, compileall, synthetic dialogue lab и полный pytest suite прошли.
+- APK/EXE не собирались; PR #28 остаётся открытым.
+
+---
 
 ## 2026-12-08 — развитие ядра и восстановление памяти
 
@@ -812,3 +832,100 @@
 - README, политика памяти/архивов, протокол хранителя, PROJECT_MEMORY и TODO приведены к запрету дальнейшей выгрузки/коммита пользовательских данных.
 - Требуется отдельное действие владельца: сделать репозиторий приватным через настройки GitHub и проверить, какие пользователи имели доступ. Этот исполнитель не имеет доступного действия для изменения visibility.
 - CI для этого пакета ещё не запускался.
+
+
+
+## 2026-12-09 — исправление creative retrieval и локального Android-чата
+
+- Исправлена ошибка старта: bot.py обращался к CREATIVE_DOCS, который не импортировался. Теперь startup вызывает refresh_creative_docs() и пишет явную диагностику, если мастерская пуста.
+- creative_context.py рекурсивно загружает .md/.MD, читает UTF-8 с BOM, изолирует повреждённые файлы и предоставляет безопасную сводку состояния каталога.
+- Android ChatActivity больше не требует Telegram Bot Token и запускает ACTION_LOCAL_CHAT. Отдельный android_entry.run_local_chat очищает TELEGRAM_BOT_TOKEN и запускает только локальный IPC loop; Telegram polling не создаётся.
+- Если Telegram runtime уже работает, открытие чата использует существующий android_chat_loop и не меняет режим службы. Главный экран и BootReceiver используют явный ACTION_TELEGRAM_BOT.
+- Android service теперь синхронизирует packaged lore/ и creative/ assets, удаляя устаревшие файлы перед копированием. Bundle audit проверяет эти пути и раздельные entrypoints.
+- Для локального диалога добавлен seed от последних реплик, он передаётся в офлайн-ядро и fallback. Общие вопросы о самочувствии больше не запускают новую сюжетную сцену автоматически.
+- Добавлены regression tests для Creative docs discovery, local-only service, mode persistence и вариативности fallback.
+- **Проверки ещё не запускались на этой ветке. APK/Gradle-сборка намеренно не запускалась по распоряжению владельца.** Не считать изменения готовыми до Python CI и последующего code review.
+
+
+
+- Дополнительная проверка Validate #1815 (run 48250260278) на HEAD `1fdb46dae77dd1a04dc430778839a10627af984e`: Android bundle audit прошёл (29 root Python modules, 27 reachable modules), compileall прошёл, synthetic dialogue lab прошёл, полный pytest — **465 passed, 3 subtests passed**.
+- В Android chat prompt исключено повторное включение текущего user-turn в недавнюю историю: текущая реплика передаётся только отдельным полем. Добавлены тесты для обычного, уже добавленного и нулевого history window.
+- APK/Gradle-сборка и физический Android-тест не запускались. Изменения находятся в рабочей ветке, не в main.
+
+
+- Финальная проверка текущего пакета: Validate #1822 (run 48250731240) — success, **467 passed, 3 subtests passed**. Android bundle audit проверил 29 root Python modules и 27 достижимых модулей Android startup; compileall и synthetic dialogue lab прошли.
+- Creative retrieval оптимизирован: stat-signature cache перечитывает содержимое мастерской только при изменении набора файлов или их метаданных. Добавлены тесты кэширования, добавления нового документа и изоляции альтернативного каталога.
+- APK/Gradle и физический Android не запускались; код остаётся в отдельной ветке, main не менялся.
+
+
+- Финальный кодовый прогон Validate #1830 (run 48251197819): **470 passed, 3 subtests passed**; Android bundle audit, Python compileall, synthetic dialogue lab и полный pytest завершились успешно.
+- Local-only Android runtime теперь параллельно обслуживает локальный IPC-чат и независимый living_world_loop: календарь и личный мир Сказа продолжают развиваться без Telegram polling.
+- В Android prompt добавлены директивы по типу хода (продолжение, поправка, уточнение, несогласие, поддержка, кризисная поддержка, личные новости/самочувствие), чтобы модель отвечала на реальную функцию реплики, а не только на её текст.
+- APK/Gradle-сборка и физический Android-тест по-прежнему не запускались; main не изменён.
+
+
+## 2026-12-09 — единый локальный диалог Windows/Android и обновление методички
+
+- По прямому требованию владельца зафиксировано правило: Windows и Android разрабатываются вместе, общие persona/voice, context, memory, lore/creative retrieval, AI routing и fallback.
+- Windows local chat переведён на bot.process_local_chat_message() → on_message() → respond(). Android local IPC и Android Telegram-mode IPC используют тот же callback; отдельный Android-only reply_to_android_chat удалён.
+- Android JSON-история стала UI-зеркалом SQLite; добавлена идемпотентная миграция прежнего JSON в SQLite с сохранением timestamp/consent window. Windows history query приведён к тому же consent-фильтру.
+- Local chat не регистрирует новый Telegram private contact и не вызывает Telegram API. Local-only Android/Windows запускают world/memory background loops; повторные loops не стартуют при активном Telegram runtime.
+- В общий respond() добавлена turn-specific директива для follow-up, correction, disagreement, support и crisis; вариативность offline core зависит от конкретного хода.
+- Удалён hardcoded owner ID из Java ChatActivity; Python проверяет владельца по конфигурации внутри app-private IPC.
+- APK/Gradle и Windows EXE workflows переведены на ручной запуск; Windows workflow очищен от дублирующего creative asset. Validate workflow запускает Python checks на feature branches. Private archive review workflow — manual-only и job разрешён только при private repository.
+- Добавлен AGENT_PLAYBOOK.md, обновлены README, memory, handoff, TODO, registry, architecture, open-source review и testing docs. Исторические статусы помечены как устаревшие.
+- GitHub repository был Public на момент аудита и содержит два исторических gzip-архива в conversations/; их содержимое не открывалось. Runtime upload отключён; владельцу требуется приватизировать репозиторий и проверить Git history/access.
+- Upstream research: promptfoo MIT (1ea21afd3887f8ccff4a164e8553dbe51f0dcff9) — eval methodology; Mem0 Apache-2.0 (50d6f4435b39a94fcc410fc25b45e237849d3bc5) — temporal/provenance memory ideas. Код не копировался, зависимости не добавлялись.
+- CI для последнего пакета ожидается. Предыдущий Validate #1830: 470 passed, 3 subtests. Физический Android, APK, Windows EXE и live Telegram не проверялись.
+
+- Validate #1856 (run 48255854517) — success: **477 passed, 3 subtests passed**; Android bundle audit (29 root modules packaged, 27 reachable), Python compileall и synthetic dialogue lab прошли. APK/Gradle и Windows EXE не запускались.
+
+## 2026-12-09 — fail-closed защита архивов и диагностической выгрузки
+
+- По GitHub API повторно подтверждена видимость репозитория Public. Исторические файлы `conversations/` не открывались и не экспортировались.
+- В `diagnostics.py` низкоуровневая функция выгрузки переписок заменена fail-closed compatibility stub: она всегда возвращает False и не создаёт HTTP-соединение.
+- `upload_diagnostics()` перед загрузкой теперь проверяет метаданные репозитория через GitHub API и продолжает только при `private == true`. Публичный репозиторий не получает даже технические диагностические snapshots.
+- Добавлены регрессионные тесты: экспорт переписки не вызывает сеть; диагностическая выгрузка в Public блокируется; приватный тестовый репозиторий сохраняет прежний разрешённый путь.
+- Обновлены архитектурная карта, реестр функций, TODO и HANDOFF.
+- Validate #1888 (run 48314844467) — success: **497 passed, 3 subtests passed**; Android bundle audit, compileall и synthetic dialogue regression прошли. APK/Gradle, Windows EXE и физические устройства не проверялись.
+
+
+## 2026-12-09 — единый read-only health snapshot
+
+- Добавлен `AIRuntimeState.health_snapshot()` с безопасными сведениями о блокировках и счётчике quota notices без идентификаторов чатов.
+- Добавлен `diagnostics.build_health_snapshot()`: read-only SQLite quick/integrity checks, метаданные runtime/owner-panel status-файлов без чтения их содержимого и сводка diagnostic event names/timestamps.
+- Регрессионные тесты доказывают, что тексты БД, bearer-секреты из status-файла и черновики панели не попадают в snapshot; отсутствующая/повреждённая БД не создаётся и не исправляется.
+- Validate #1898 (`48317490260`) — success: **499 passed, 3 subtests passed**; Android bundle audit, compileall и synthetic production dialogue replay прошли.
+- UI-интеграция snapshot в owner panel остаётся следующим шагом.
+
+
+## 2026-12-09 — health snapshot подключён к панели владельца
+
+- Добавлен owner-only IPC запрос `health`, защищённый тем же pinned owner ID, что и остальные команды панели.
+- Android OwnerPanelActivity получила кнопку «Проверить состояние» и отдельный блок для безопасного отчёта о SQLite, AI locks/quota counters, состоянии файла панели и последних диагностических событиях.
+- Результат сохраняется в `state.json`; полная SQLite-проверка выполняется в `asyncio.to_thread`, чтобы не блокировать event loop.
+- Добавлены регрессии на owner gate, async provider и сохранение snapshot в state-файл.
+- Validate #1906 (`48318950368`) — success: **500 passed, 3 subtests passed**; Android bundle audit, compileall и synthetic production dialogue replay прошли.
+- APK/Gradle и физический Android smoke test не выполнялись.
+
+
+## 2026-12-09 — расширен синтетический диалоговый benchmark до 100 кейсов
+
+- `eval/skaz_dialogue_cases.json` расширен с 60 до 100 уникальных сценариев; новые 40 кейсов проверяют варианты формулировок и устойчивость маршрутизации.
+- Набор сейчас содержит 13 проверок offline-ответов и 87 director-routing проверок; это не следует путать со 100 полноценными диалогами или проверкой качества внешней LLM.
+- `tests/test_skaz_eval_suite.py` поднял минимальные пороги до 100 кейсов и 85 director checks; multi-turn suite остаётся 70 цепочек / 350 ходов.
+
+
+### Дополнение — Validate #1918
+
+- 100 single-turn synthetic cases now pass (13 offline-response checks + 87 director-routing checks); the existing multi-turn suite remains 70 chains / 350+ turns.
+- The expanded set exposed three routing edge cases, now fixed and covered: punctuated conditional follow-up (`«А что будет, если…»`), explicit correction (`«Ты меня неправильно понял»`), and standalone `почему` questions no longer being mistaken for follow-ups.
+- Validate #1918 (`48320974156`) — success: **502 passed, 4 subtests passed**; Android bundle audit, compileall and synthetic production dialogue replay passed.
+
+
+## 2026-12-09 — проверка реального подключения голоса в диалоговой лаборатории
+
+- Выявлена слепая зона тестового стенда: `DialogueHarness` подменял `build_skaz_system_prompt()` нейтральной тестовой строкой. Поэтому прежний synthetic pipeline проверял маршрутизацию и контекст, но не проверял, что в AI-запрос реально попадает личность/голос Сказа.
+- Удалена эта заглушка: лаборатория теперь передаёт настоящий production system prompt, сохраняя подмену только внешнего AI-провайдера.
+- Добавлены тесты, что cloud prompt содержит обе авторские инструкции, а компактный local-model prompt сохраняет характер, необычность по ситуации, естественную краткость и защиту от повторов.
+- Validate #1922 и #1923 прошли: **504 passed, 4 subtests passed**. Это подтверждает подключение инструкций, но не подменяет живую оценку стиля ответов реальной LLM.

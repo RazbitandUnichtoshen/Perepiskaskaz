@@ -57,16 +57,44 @@ def test_publish_state_contains_fresh_health_and_owner(tmp_path, monkeypatch):
 
     setup_database(tmp_path, monkeypatch)
     owner_panel._ensure_owner_contact(900)
-    owner_panel._publish_state(tmp_path, 900, {"status": "idle"})
+    owner_panel._publish_state(tmp_path, 900, {"status": "idle"}, health_snapshot={"schema_version": 1, "database": {"readable": True}})
 
     state = json.loads((tmp_path / "owner_panel" / "state.json").read_text(encoding="utf-8"))
     assert state["schema_version"] == 2
     assert state["running"] is True
     assert state["health"]["database"] == "ok"
     assert state["health"]["state_file"] == "ok"
+    assert state["health_snapshot"]["schema_version"] == 1
+    assert state["health_snapshot"]["database"]["readable"] is True
     assert any(item["is_owner"] for item in state["recipients"])
     assert "heartbeat_at" in state
     assert state["inbox_depth"] == 0
+
+
+def test_owner_panel_health_request_is_owner_gated_and_returns_snapshot(tmp_path, monkeypatch):
+    setup_database(tmp_path, monkeypatch)
+    calls = []
+    async def provider():
+        calls.append(True)
+        return {"schema_version": 1, "database": {"readable": True}}
+
+    class FakeApp:
+        bot = object()
+
+    rejected = asyncio.run(owner_panel._handle_request(
+        {"type": "health", "owner_id": "901"}, FakeApp(), "900", lambda: "system", None, None,
+        health_snapshot_provider=provider,
+    ))
+    assert rejected["status"] == "rejected"
+    assert calls == []
+
+    accepted = asyncio.run(owner_panel._handle_request(
+        {"type": "health", "owner_id": "900"}, FakeApp(), "900", lambda: "system", None, None,
+        health_snapshot_provider=provider,
+    ))
+    assert accepted["status"] == "health_ready"
+    assert accepted["health_snapshot"]["schema_version"] == 1
+    assert calls == [True]
 
 
 def test_owner_panel_draft_requires_pinned_owner_and_known_private_chat(tmp_path, monkeypatch):

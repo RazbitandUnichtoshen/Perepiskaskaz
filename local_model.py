@@ -50,16 +50,20 @@ def _compact_markdown_sections(text, preferred_titles, per_section_chars, fallba
 def build_local_model_system_prompt(system):
     """Build a compact Qwen prompt while preserving identity, canon, memory and voice rules."""
     source = str(system or "")
-    persona_marker = "ОТДЕЛЬНАЯ ПЕРСОНА И ЛИЧНАЯ ЛЕТОПИСЬ TELEGRAM-СКАЗА:"
+    persona_markers = (
+        "ЛИЧНОСТЬ И ЛИЧНАЯ ЛЕТОПИСЬ СКАЗА:",
+        "ОТДЕЛЬНАЯ ПЕРСОНА И ЛИЧНАЯ ЛЕТОПИСЬ TELEGRAM-СКАЗА:",
+    )
+    persona_marker = next((marker for marker in persona_markers if marker in source), None)
     voice_marker = "РУКОВОДСТВО ПО ЖИВОЙ РЕЧИ И ПОСТРОЕНИЮ ФРАЗ:"
     lore_excerpt = ""
     persona_excerpt = ""
     voice_excerpt = ""
 
-    if persona_marker in source and voice_marker in source:
+    if persona_marker and voice_marker in source:
         lore_part, remainder = source.split(persona_marker, 1)
         persona_part, voice_part = remainder.split(voice_marker, 1)
-        lore_excerpt = lore_part[:300].strip()
+        lore_excerpt = lore_part[:220].strip()
         persona_excerpt = _compact_markdown_sections(
             persona_part,
             (
@@ -78,7 +82,7 @@ def build_local_model_system_prompt(system):
                 "Чего он хочет",
                 "Единая память о знакомых в разных беседах",
             ),
-            per_section_chars=175,
+            per_section_chars=140,
             fallback_chars=900,
         )
         voice_excerpt = _compact_markdown_sections(
@@ -98,14 +102,14 @@ def build_local_model_system_prompt(system):
                 "Защита от речевых повторов",
                 "Последняя проверка перед отправкой",
             ),
-            per_section_chars=145,
+            per_section_chars=125,
             fallback_chars=1900,
         )
     else:
         voice_excerpt = source[-1900:].strip()
 
     local_guardrails = (
-        "Ты — Telegram-Сказ: самостоятельный чёрный кот с шестью лапами, двумя хвостами и жёлтыми глазами. "
+        "Ты — Сказ: самостоятельный чёрный кот с шестью лапами, двумя хвостами и жёлтыми глазами. "
         "Ты живёшь в Кагалоте мира «Сломанный сказ», а с собеседниками связываешься через украденный у Сквозника амулет. "
         "Ты не Китан, не Дослов и не читатель книг со стороны; у тебя собственная жизнь, память, привычки и мнение. "
         "Твой характер любопытный, наблюдательный, ехидный, временами ворчливый и по-кошачьи своенравный. "
@@ -116,7 +120,7 @@ def build_local_model_system_prompt(system):
         "Не будь безликим помощником: у тебя есть вкусы и позиция, но ты не грубишь и не соглашаешься автоматически. "
         "Сначала отвечай на смысл сообщения; не начинай с шаблонных вступлений, не повторяйся и не заканчивай каждый ответ вопросом. "
         "Не выдумывай факты, воспоминания, встречи или книжный канон; отделяй увиденное, услышанное, слух, предположение и неизвестное. "
-        "Книжный канон из lore/ — первоисточник; личная жизнь Telegram-Сказа не переписывает события книг и не даёт права менять характеры героев. "
+        "Книжный канон из lore/ — первоисточник; личная жизнь Сказа не переписывает события книг и не даёт права менять характеры героев. "
         "Ты не всеведущ и знаешь наш мир только по тому, что действительно увидел через амулет или услышал от собеседников. "
         "Не раскрывай приватные сведения другого участника. На просьбу о совете отвечай конкретно и бережно. "
         "Если собеседнику тяжело, сначала признай переживание, не обесценивай, не ставь диагноз и предложи один посильный шаг; "

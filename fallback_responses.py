@@ -8,7 +8,7 @@ import difflib
 import logging
 import re
 
-from core_engine import respond as core_respond
+from core_engine import analyze_message, respond as core_respond
 
 log = logging.getLogger("chronicle")
 
@@ -54,14 +54,88 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
     query = re.sub(r"@\w+", " ", raw)
     query = re.sub(r"(?i)(?<![\w])сказ(?![\w])[:,]?", " ", query).strip(" \t\n,.:;!?—-")
     lowered = query.casefold()
-    core_answer = core_respond(query, context=context_text, has_image=has_image, life_state=life_state)
-    if core_answer is not None:
-        return core_answer
-
     choose = lambda options: _fallback_variant(
         options, chat_id=chat_id, seed=seed, content=query,
         context_text=context_text, user_id=user_id, get_skaz_diary_fn=get_skaz_diary_fn,
     )
+    decision = analyze_message(
+        query, context=context_text, has_image=has_image, life_state=life_state,
+    )
+    recent_skaz = [
+        line.strip() for line in re.findall(
+            r"(?im)^\s*Сказ(?: ранее рассказывал)?:\s*(.+)$",
+            str(context_text or ""),
+        ) if line.strip()
+    ]
+    # Crisis handling always keeps priority in the deterministic safety core.
+    if decision.get("intent") == "crisis_support":
+        core_answer = core_respond(
+            query, context=context_text, has_image=has_image,
+            life_state=life_state, variant_seed=str(seed or ""),
+        )
+        if core_answer is not None:
+            return core_answer
+    elif context_text and decision.get("intent") == "follow_up" and recent_skaz:
+        previous = re.split(r"(?<=[.!?])\s+", recent_skaz[-1])[0][:180]
+        if "почему" in lowered:
+            return choose((
+                f"В прошлый раз я сказал: «{previous}». Но причина пока не подтверждена; не стану выдумывать её ради гладкого ответа.",
+                f"Я опирался на то, что уже сказал: «{previous}». Почему именно так — надёжной записи у меня пока нет.",
+            ))
+        return choose((
+            f"Я помню, где мы остановились: «{previous}». Дальше у меня пока нет подтверждённого продолжения, и я не стану сочинять событие.",
+            f"Нить разговора держу. Последнее, на чём мы остановились: «{previous}». Продолжения в памяти пока нет.",
+        ))
+    elif context_text and decision.get("intent") == "correction":
+        return choose((
+            "А, понял. Я неверно ухватил твою мысль. Поправку принял; дальше буду исходить из неё.",
+            "Теперь понял, где свернул не туда. Не стану защищать прежнее прочтение — исправляюсь.",
+        ))
+    elif context_text and decision.get("intent") == "disagreement":
+        return choose((
+            "Хорошо, не буду упираться только потому, что уже высказался. Возможно, я поспешил с выводом.",
+            "Может быть, я слишком уверенно это сказал. Давай отделим то, что точно известно, от моего предположения.",
+        ))
+    elif context_text and decision.get("intent") == "agreement":
+        if recent_skaz and "?" in recent_skaz[-1]:
+            return choose((
+                "Понял. Тогда не буду снова гонять тебя по тому же вопросу — продолжим оттуда.",
+                "Хорошо, услышал. Не стану повторять вопрос; держу твой ответ в уме.",
+            ))
+        if not recent_skaz:
+            previous_user_lines = [
+                line.split(":", 1)[1].strip()
+                for line in str(context_text).splitlines()
+                if ":" in line and not re.match(r"^\s*Сказ\b", line, re.IGNORECASE)
+            ]
+            if previous_user_lines:
+                previous = previous_user_lines[-1][:110]
+                return choose((
+                    f"Про «{previous}»? Продолжай, слушаю.",
+                    f"Угу. Ты говорил: «{previous}». Я нить держу.",
+                ))
+        return choose(("Угу, услышал.", "Понял тебя. Держу эту мысль.", "Вот и ладно."))
+    elif context_text and decision.get("intent") == "clarification":
+        return choose((
+            "Похоже, я объяснил туманно. Не хочу повторять ту же формулировку по кругу — попробую сказать иначе.",
+            "Да, тут я мог выразиться яснее. Перестрою объяснение, а не стану повторять прежние слова.",
+        ))
+    elif context_text and decision.get("intent") == "advice":
+        return choose((
+            "Я помню, ты уже описал ситуацию. Не буду заставлять повторять её заново. Начнём с одного безопасного шага; необратимое решение лучше не принимать на пике эмоций.",
+            "Ты уже дал мне достаточно, чтобы не просить пересказывать всё сначала. Сейчас важнее выбрать один посильный шаг и не усугубить положение поспешным решением.",
+        ))
+    elif context_text and decision.get("intent") == "emotional_support":
+        return choose((
+            "Я помню, что ты уже рассказал. Не буду заставлять тебя проходить через это заново. Давай сейчас не тащить всё сразу — я рядом.",
+            "Не забыл твоих слов. Повторять их не нужно. Побудем с тем, что происходит сейчас, шаг за шагом.",
+        ))
+    core_answer = core_respond(
+        query, context=context_text, has_image=has_image,
+        life_state=life_state, variant_seed=str(seed or ""),
+    )
+    if core_answer is not None:
+        return core_answer
     if has_image:
         return "Картинку получил, но сейчас не могу её рассмотреть. Не стану делать вид, будто что-то на ней разглядел. Расскажешь, что там?"
     if re.search(r"\b(?:что происходит|что творится|как там дела)\b", lowered) and "город" in lowered:

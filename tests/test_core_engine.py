@@ -1,6 +1,6 @@
 import unittest
 
-from core_engine import respond
+from core_engine import analyze_message, respond
 
 
 class OfflineCoreTests(unittest.TestCase):
@@ -64,8 +64,8 @@ class OfflineCoreTests(unittest.TestCase):
                 "adventure": "Разбираю найденные письма у окна.",
             },
         )
-        self.assertIn("старой башне", answer)
-        self.assertIn("Разбираю найденные письма", answer)
+        self.assertIn("в старой башне", answer)
+        self.assertIn("разбираю найденные письма", answer.casefold())
         self.assertNotIn("чердаке", answer)
 
     def test_activity_without_world_state_falls_through(self):
@@ -254,6 +254,11 @@ class DialogueDirectorTests(unittest.TestCase):
 
 
 class ContextualDialogueActTests(unittest.TestCase):
+    def test_standalone_why_question_is_not_misclassified_as_follow_up(self):
+        decision = analyze_message("Почему ворота закрыты?")
+        self.assertEqual(decision["intent"], "question")
+        self.assertEqual(decision["strategy"], "knowledge_or_memory_ai")
+
     def test_conditional_follow_up_stays_attached_to_previous_topic(self):
         from core_engine import analyze_message
         decision = analyze_message("А если он откажется?")
@@ -263,13 +268,19 @@ class ContextualDialogueActTests(unittest.TestCase):
 
     def test_alternative_follow_up_phrasings_are_contextual(self):
         from core_engine import analyze_message
-        for message in ("А что насчёт второго варианта?", "В таком случае что дальше?", "И тогда?"):
+        for message in ("А что насчёт второго варианта?", "В таком случае что дальше?", "И тогда?", "А что будет, если он уйдёт?"):
             with self.subTest(message=message):
                 self.assertEqual(analyze_message(message)["intent"], "follow_up")
 
     def test_correction_is_detected_without_requiring_comma(self):
         from core_engine import analyze_message
         decision = analyze_message("Ты меня не так понял")
+        self.assertEqual(decision["intent"], "correction")
+        self.assertEqual(decision["act"], "repair")
+        self.assertEqual(decision["strategy"], "contextual_ai")
+
+    def test_correction_with_adverb_before_understood_is_recognized(self):
+        decision = analyze_message("Ты меня неправильно понял.")
         self.assertEqual(decision["intent"], "correction")
         self.assertEqual(decision["act"], "repair")
         self.assertEqual(decision["strategy"], "contextual_ai")
@@ -386,7 +397,7 @@ def test_casual_weather_question_uses_grounded_kagalot_world_state():
     assert decision["intent"] == "weather"
     assert decision["can_handle_offline"] is True
     answer = respond("Как погода?", life_state=state)
-    assert "На Соляном ряду" in answer
+    assert "на соляном ряду" in answer.casefold()
     assert "мелкий дождь" in answer
     assert "А у вас там как?" in answer
 
@@ -402,7 +413,7 @@ def test_kagalot_small_talk_reports_only_grounded_local_state():
     assert decision["intent"] == "local_news"
     assert decision["can_handle_offline"] is True
     answer = respond("Что нового в Кагалоте?", life_state=state)
-    assert "больших новостей пока нет" in answer
+    assert any(phrase in answer for phrase in ("больших новостей пока нет", "без громких вестей", "без городских сенсаций"))
     assert "Соляном ряду" in answer
     assert "следы старого посыльного" in answer
     assert "мелкий дождь" in answer
@@ -435,3 +446,95 @@ def test_wellbeing_reply_uses_natural_weather_sentence():
     answer = respond("Как дела?", life_state=state)
     assert "У нас сейчас мелкий дождь." in answer
     assert "Погода у нас мелкий дождь" not in answer
+
+
+
+def test_activity_small_talk_varies_without_inventing_world_state():
+    state = {
+        "location": "Соляной ряд",
+        "weather": "мелкий дождь",
+        "adventure": "Проверяю следы старого посыльного.",
+    }
+    answers = {
+        respond("Чем занимаешься?", life_state=state, variant_seed=f"activity-{index}")
+        for index in range(24)
+    }
+    assert len(answers) >= 2
+    assert all("Соляном ряду" in answer for answer in answers)
+    assert all("следы старого посыльного" in answer for answer in answers)
+
+
+def test_kagalot_news_varies_without_inventing_citywide_events():
+    state = {
+        "location": "Соляной ряд",
+        "weather": "мелкий дождь",
+        "adventure": "Проверяю следы старого посыльного.",
+    }
+    answers = {
+        respond("Что нового в Кагалоте?", life_state=state, variant_seed=f"news-{index}")
+        for index in range(24)
+    }
+    assert len(answers) >= 2
+    assert all("Кагалоте" in answer for answer in answers)
+    assert all("Соляном ряду" in answer for answer in answers)
+    assert all("следы старого посыльного" in answer for answer in answers)
+    assert all("мелкий дождь" in answer for answer in answers)
+
+
+def test_weather_small_talk_is_not_forced_to_end_with_a_question():
+    state = {"location": "Соляной ряд", "weather": "мелкий дождь"}
+    answers = {
+        respond("Как погода?", life_state=state, variant_seed=f"weather-{index}")
+        for index in range(24)
+    }
+    assert len(answers) >= 2
+    assert all("мелкий дождь" in answer for answer in answers)
+    assert any("?" not in answer for answer in answers)
+
+
+
+def test_disagreement_with_a_leading_no_is_not_misclassified_as_correction():
+    decision = analyze_message("Нет, я не согласен. Слухи часто искажают факты.")
+    assert decision["intent"] == "disagreement"
+
+
+def test_correction_with_a_leading_no_remains_a_repair():
+    decision = analyze_message("Нет, я имел в виду старый мост, а не башню.")
+    assert decision["intent"] == "correction"
+
+
+
+def test_non_crisis_safety_denial_is_acknowledged_without_becoming_a_correction():
+    decision = analyze_message("Нет, я не собираюсь причинять себе вред.")
+    assert decision["intent"] == "emotional_support"
+    assert decision["act"] == "reassure"
+    assert decision["can_handle_offline"]
+    answer = respond("Нет, я не собираюсь причинять себе вред.")
+    assert "Спасибо, что уточнил" in answer
+
+
+def test_followup_after_disclosed_loss_uses_existing_context():
+    context = "Собеседник: Вчера я рассказал о тяжёлой утрате.\\nСказ: Я слушаю."
+    decision = analyze_message("Мне всё ещё тяжело.", context=context)
+    assert decision["intent"] == "emotional_support"
+    answer = respond("Мне всё ещё тяжело.", context=context)
+    assert answer
+    assert "не нужно пересказывать" in answer.casefold()
+
+
+
+def test_leading_no_not_quite_is_classified_as_disagreement():
+    decision = analyze_message("Нет, не совсем.")
+    assert decision["intent"] == "disagreement"
+    assert decision["act"] == "challenge"
+    assert decision["strategy"] == "contextual_ai"
+
+
+
+def test_leading_no_i_meant_something_else_is_classified_as_correction():
+    decision = analyze_message(
+        "Нет, я говорил не о работе.", context="Собеседник: Я устал от работы."
+    )
+    assert decision["intent"] == "correction"
+    assert decision["act"] == "repair"
+    assert decision["strategy"] == "contextual_ai"

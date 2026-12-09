@@ -1,6 +1,6 @@
 # Реестр функций Сказа
 
-Последняя подтверждённая сверка: 2026-12-08, PR #8 CI run `48126048120` — success (**389 passed, 3 subtests**); compileall прошёл на кодовом HEAD `423c5af0a1d38018a5ee70222e3f5fc7bb33c7c0`. Включает FTS5 (PR #6) и восстановление отложенного анализа памяти (PR #7). Статус отражает код и тесты, а не только планы в старых заметках.
+Последняя подтверждённая сверка: 2026-12-09. Validate #1888 (run 48314844467) — 497 passed, 3 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли. Рабочая ветка fix/local-chat-runtime-and-creative-retrieval; APK/EXE не собирались.
 
 ## Работает в коде
 
@@ -12,17 +12,18 @@
 | Групповая память | Общие события, темы, факты и шутки; отдельный group_context; retrieval учитывает контекст короткого продолжения разговора — `bot.py`, `storage.py` |
 | Память здоровья | Прямо сообщённые сведения разрешены только в личной памяти; запрет переноса в группы — `conversation_memory.py`, `bot.py` |
 | История и ответы Сказа | Сохранение сообщений, consent-фильтр и локальный поиск: FTS5/BM25 с русским prefix matching; при отсутствии FTS5 — прежний Python-поиск. Триггеры поддерживают индекс при изменении/удалении; `storage.py`, `bot.py` |
-| Персона и голос | Канон личности, естественная русская речь, поддержка без роли психолога — `bot/SKAZ_PERSONA.md`, `bot/SKAZ_VOICE.md` |
+| Персона и голос | Общая персона `bot/SKAZ_PERSONA.md` и руководство `bot/SKAZ_VOICE.md` включаются в cloud system prompt и компактный local-model prompt. Synthetic dialogue lab теперь использует настоящий production persona prompt вместо тестовой заглушки; тесты проверяют передачу голоса в AI route и сохранение ключевых правил после local prompt compaction. Реальное качество генерации внешней/локальной модели всё ещё требует живых сравнительных прогонов. Для них добавлен opt-in `tools/skaz_voice_eval.py` (10 синтетических сценариев, OpenRouter live mode и импорт ответов локальной Qwen); стенд не запускается в CI, автоматические метрики не заменяют ручную оценку. |
 | Облачный ИИ и fallback | OpenRouter HTTP-транспорт/retry/failover — `ai_gateway.py`; circuit breaker (3 ошибки/60 секунд/recovery probe), приоритет очереди и локальный fallback — `ai_orchestrator.py`, `provider_resilience.py`; Android LiteRT-LM и compact prompt — `local_model.py`; Telegram-контекст и интеграция — `bot.py`; состояние очереди/локальные блокировки и runtime-status — `ai_runtime_state.py`; лимиты — `openrouter_policy.py`; классификация и автономные ответы — `core_engine.py`; резерв после сбоя провайдера — `fallback_responses.py` |
 | Android runtime | Встроенная Python-среда, foreground service, локальная модель и управление — `android-manager/` |
+| Единый локальный чат Windows/Android | В рабочей ветке обе оболочки используют bot.process_local_chat_message() и общий on_message() → respond(). Android JSON — UI mirror SQLite; legacy JSON migration добавлена. Validate #1856 — 477 passed, 3 subtests. |
 | Офлайн-ядро | Узкие ответы и приоритетная кризисная маршрутизация — `core_engine.py` |
 | Мир Сказа | Календарь, погода, путешествия, NPC, отношения, встречи, долги и обещания — `world.py`, `npc_life.py`, `living_world.py` и смежные модули |
 | Приключения и проекты | Долгие дела, выборы, последствия и личная жизнь — `adventures.py`, `skaz_projects.py`, `living_world.py` |
 | Межмировые находки | Артефакты, тетрадь, советы собеседников и последствия решений — `interworld_research.py` |
 | Лавка | Посещения и покупки — `shop.py` |
 | Инициатива | Редкие личные/групповые сообщения с паузами и ограничителями — `bot.py`, настройки хранения |
-| Архив переписок | Отдельные gzip JSONL snapshots в приватном GitHub; без шифрования; debounce и ограничение частоты — `bot.py`, `diagnostics.py` |
-| Диагностика | Отдельный поток технических событий без текста переписок и секретов — `diagnostics.py`; ограниченная телеметрия классификатора (intent/act/strategy/confidence) |
+| Архив переписок | Runtime export реальных переписок в GitHub отключён в `bot.py`; compatibility-функция закрыта fail-closed. Владелец подтвердил: существующие `conversations/` — тестовые переписки. Репозиторий временно Public из-за лимита GitHub Actions для Private; владелец сам закроет его после завершения разработки. Не блокирует текущую работу. |
+| Диагностика | `build_health_snapshot()` объединяет SQLite, AI runtime locks/counters, метаданные status-файлов и сводку diagnostic events. Android OwnerPanelActivity имеет owner-only кнопку «Проверить состояние»; запрос проверяет owner ID, выполняет SQLite inspection в worker thread и выводит только безопасные статусы. Python CI зелёный; физический Android UI не проверен. Upload требует `private == true`. |
 | AI runtime state | Общие блокировки, дедупликация уведомлений о квоте и runtime-status — `ai_runtime_state.py` |
 | Восстановление анализа памяти | SQLite остаётся источником очереди: после запуска и по умолчанию каждые 5 минут (`SKAZ_MEMORY_RECOVERY_SECONDS`) цикл подбирает consent-разрешённые необработанные сообщения, запускает по одной личной/групповой задаче, чередуя области; не запускается при выключенном OpenRouter или активной дневной квоте — `bot.py`, `storage.py` |
 
@@ -31,8 +32,10 @@
 | Функция | Что подтверждено и чего не хватает |
 |---|---|
 | Обучение на истории | Структурированная память и анализ накопленных сообщений работают; отложенные задачи восстанавливаются из SQLite после перезапуска/квотной паузы. Полного автоматического анализа gzip-архивов, обновления eval и обратного применения результатов всё ещё нет. Это не fine-tuning весов модели. |
-| Архивы | Загрузка реализована; retention/compaction Git history и автоматический анализ архивов не завершены. |
+| Архивы переписок | Runtime upload реальных переписок отключён; автоматическая выгрузка не выполняется. Существующие архивы `conversations/` — тестовые transcripts по подтверждению владельца; временная Public-видимость из-за GitHub Actions quota не блокирует разработку. |
 | Qwen3 на Android | Интеграция и compile-check есть; реальный inference и сравнение моделей на устройстве ещё нужно проверить. |
+| Творческая мастерская | В рабочей ветке исправлен startup lookup, добавлена диагностика каталога, рекурсивный Markdown retrieval и тесты новых/повреждённых файлов; структурированные сцены обрабатываются отдельно. Validate #1856 — success, 477 passed, 3 subtests; физическая Android-проверка не выполнена. |
+| Локальный Android-чат | В рабочей ветке добавлен local-only режим службы без чтения Telegram-токена и без polling; при уже работающем Telegram runtime используется существующий IPC loop. Validate #1856 — success, 477 passed, 3 subtests; local-only режим дополнен world/memory loops; APK намеренно не собирался, Android runtime на устройстве не проверен. |
 | Поддержка | Правила и кризисный offline path есть; качество нужно проверить в реальных цепочках после обновления хоста. |
 | Панель владельца | В main: закрытый Android-экран, выбор личных чатов, черновик/предпросмотр/подтверждение, owner ID gate, SQLite-журнал, persistent календарь событий (адресат/время/место/день мира), учёт в летописи и очередь отложенной доставки с отменой. Validate #1229 (313 passed, 3 subtests) прошёл; Android Kotlin compile check #27 прошёл, включая date/time pickers и локальное отображение времени. APK и живое устройство не проверены. Подтверждение фактического участия в событии ещё не реализовано. |
 
@@ -53,4 +56,4 @@
 4. Не считать документ, план, prompt или успешную компиляцию доказательством работы функции на живом устройстве.
 5. Новое решение владельца имеет приоритет над устаревшими историческими записями; историю решений не стирать, а помечать как superseded.
 
-| Windows desktop runtime | PR pending: native Windows control panel runs the same `bot.py` runtime as Android, reusing Telegram handlers, memory, canon, AI orchestration, initiative/world loops, diagnostics and owner-panel IPC. Credentials use current-user DPAPI; local Qwen is provided through Ollama. Requires Android polling to be stopped before PC runtime starts. Windows/Android SQLite stores remain separate; GitHub archive upload is available, bidirectional DB merge is not yet implemented. Awaiting Windows build and validation CI. |
+| Windows desktop runtime | Windows UI uses the shared Python core; local chat calls process_local_chat_message() → on_message() → respond(), the same path as Android. DPAPI credentials and Ollama remain Windows-only adapters. Windows/Android SQLite databases are separate; no cross-device merge. EXE build manual-only and not run for current branch. |

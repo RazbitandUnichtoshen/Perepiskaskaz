@@ -141,6 +141,16 @@ async def upload_diagnostics(token, repository=REPOSITORY):
         url = "https://api.github.com/repos/" + repository + "/contents/" + REMOTE_PATH
         timeout = aiohttp.ClientTimeout(total=25, connect=10, sock_read=15)
         async with aiohttp.ClientSession(timeout=timeout) as session:
+            repository_url = "https://api.github.com/repos/" + repository
+            async with session.get(repository_url, headers=headers) as response:
+                if response.status != 200:
+                    record_diagnostic("github_upload_skipped", http_status=response.status, stage="repository_visibility_check")
+                    return False
+                repository_info = await response.json(content_type=None)
+                if repository_info.get("private") is not True:
+                    log.warning("GitHub diagnostics upload skipped: repository is not private")
+                    record_diagnostic("github_upload_skipped", stage="repository_not_private")
+                    return False
             sha = None
             async with session.get(url, headers=headers, params={"ref": "main"}) as response:
                 if response.status == 200:
@@ -219,55 +229,11 @@ def conversation_archive_path(chat_id):
 _conversation_upload_locks = {}
 
 async def upload_chat_conversation(token, chat_id, records, repository=REPOSITORY):
-    """Refresh the authorized chat transcript in the private repository."""
-    if not token or not str(chat_id).lstrip("-").isdigit():
-        return False
-    chat_number = int(chat_id)
-    snapshot = build_conversation_snapshot(records)
-    if not snapshot:
-        return False
-    compressed = gzip.compress(snapshot.encode("utf-8"), mtime=0)
-    encoded = base64.b64encode(compressed).decode("ascii")
-    if len(encoded) > 900_000:
-        record_diagnostic("conversation_upload_skipped", stage="archive_too_large")
-        return False
-    remote_path = conversation_archive_path(chat_id)  # v2 never overwrites legacy archive paths.
-    headers = {
-        "Authorization": "Bearer " + token,
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "Skaz-Automatic-Conversation-Archive",
-    }
-    url = "https://api.github.com/repos/" + repository + "/contents/" + remote_path
-    timeout = aiohttp.ClientTimeout(total=30, connect=10, sock_read=15)
-    lock = _conversation_upload_locks.setdefault(chat_number, asyncio.Lock())
-    try:
-        async with lock:
-            async with aiohttp.ClientSession(timeout=timeout) as session:
-                sha = None
-                async with session.get(url, headers=headers, params={"ref": "main"}) as response:
-                    if response.status == 200:
-                        remote = await response.json(content_type=None)
-                        sha = remote.get("sha")
-                    elif response.status != 404:
-                        record_diagnostic("conversation_upload_failed", http_status=response.status, stage="lookup")
-                        return False
-                payload = {
-                    "message": "chore(conversations): refresh automatic chat archive",
-                    "content": encoded,
-                    "branch": "main",
-                }
-                if sha:
-                    payload["sha"] = sha
-                async with session.put(url, headers=headers, json=payload) as response:
-                    if response.status not in (200, 201):
-                        record_diagnostic("conversation_upload_failed", http_status=response.status, stage="upload")
-                        return False
-        record_diagnostic("conversation_upload_succeeded", stage="upload")
-        return True
-    except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError) as error:
-        record_diagnostic("conversation_upload_failed", exception_type=type(error).__name__, stage="network")
-        return False
+    """Compatibility stub: raw conversation export to GitHub is permanently disabled."""
+    # Keep the old call signature so older deployments fail closed instead of
+    # unexpectedly uploading private transcripts after a future refactor.
+    record_diagnostic("conversation_upload_skipped", stage="disabled")
+    return False
 
 
 # Backward-compatible import name for any older deployment.
@@ -304,6 +270,90 @@ def inspect_sqlite_database(db_path=None):
         if connection is not None:
             connection.close()
     return result
+
+
+def _file_metadata(path):
+    """Return file metadata only; never read status-file contents."""
+    if not path:
+        return {"configured": False, "exists": False, "size_bytes": 0, "age_seconds": None}
+    target = Path(path)
+    try:
+        stat = target.stat()
+    except OSError:
+        return {"configured": True, "exists": False, "size_bytes": 0, "age_seconds": None}
+    age = max(0, int(datetime.now(timezone.utc).timestamp() - stat.st_mtime))
+    return {"configured": True, "exists": target.is_file(), "size_bytes": stat.st_size, "age_seconds": age}
+
+
+def _diagnostic_log_summary(path):
+    """Read only allowlisted operational log records and retain event names/timestamps."""
+    summary = {"exists": False, "size_bytes": 0, "event_count": 0, "latest_event": None,
+               "latest_event_at": None, "event_counts": {}, "error_type": None}
+    target = Path(path)
+    try:
+        if not target.is_file():
+            return summary
+        summary["exists"] = True
+        summary["size_bytes"] = target.stat().st_size
+        counts = {}
+        latest = None
+        with target.open("r", encoding="utf-8", errors="replace") as handle:
+            for raw_line in handle:
+                try:
+                    item = json.loads(raw_line)
+                except (TypeError, ValueError):
+                    continue
+                if not isinstance(item, dict):
+                    continue
+                event = _safe(item.get("event"), 80)
+                timestamp = _safe(item.get("timestamp"), 48)
+                if not event:
+                    continue
+                counts[event] = counts.get(event, 0) + 1
+                summary["event_count"] += 1
+                if timestamp and (latest is None or timestamp > latest[0]):
+                    latest = (timestamp, event)
+        summary["event_counts"] = counts
+        if latest:
+            summary["latest_event_at"], summary["latest_event"] = latest
+    except OSError as error:
+        summary["error_type"] = type(error).__name__
+    return summary
+
+
+def build_health_snapshot(runtime_state=None, db_path=None, status_paths=None, diagnostics_path=None):
+    """Build a read-only operational snapshot without opening conversations, prompts, or owner drafts."""
+    database = inspect_sqlite_database(db_path)
+    configured_status_paths = status_paths if status_paths is not None else {
+        "runtime": os.getenv("SKAZ_STATUS_FILE", "").strip(),
+        "owner_panel": DATA_DIR / "owner_panel" / "state.json",
+    }
+    status = {name: _file_metadata(path) for name, path in configured_status_paths.items()}
+    runtime = {}
+    if runtime_state is not None:
+        try:
+            runtime = runtime_state.health_snapshot()
+        except (AttributeError, RuntimeError, TypeError):
+            runtime = {"snapshot_error": "RuntimeStateUnavailable"}
+    return {
+        "schema_version": 1,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "database": {
+            "exists": bool(database.get("exists")),
+            "size_bytes": int(database.get("size_bytes") or 0),
+            "readable": bool(database.get("readable")),
+            "quick_check_ok": database.get("quick_check") == ["ok"],
+            "integrity_check_ok": database.get("integrity_check") == ["ok"],
+            "wal_present": bool(database.get("wal_present")),
+            "shm_present": bool(database.get("shm_present")),
+            "error_type": database.get("error_type"),
+        },
+        "runtime": runtime,
+        "status_files": status,
+        "diagnostics": _diagnostic_log_summary(
+            diagnostics_path if diagnostics_path is not None else DIAGNOSTICS_FILE
+        ),
+    }
 
 
 def record_sqlite_health(db_path=None):

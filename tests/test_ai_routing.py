@@ -52,6 +52,16 @@ def test_ordinary_fallback_uses_context_for_short_followup(monkeypatch):
     assert "двер" in answer.lower() or "продолжай" in answer.lower() or "слушаю" in answer.lower()
 
 
+def test_short_agreement_without_skaz_reply_keeps_the_previous_user_topic(monkeypatch):
+    import bot
+    monkeypatch.setattr(bot, "is_enabled", lambda chat_id: False)
+    answer = bot.ordinary_fallback(
+        -100, "да", context_text="Аня: Мы нашли странную дверь в подвале"
+    )
+    assert "двер" in answer.casefold()
+    assert "слушаю" in answer.casefold() or "нить держу" in answer.casefold()
+
+
 def test_ordinary_fallback_does_not_return_current_message_as_archive_hit(monkeypatch):
     import bot
     monkeypatch.setattr(bot, "is_enabled", lambda chat_id: True)
@@ -566,7 +576,7 @@ def test_local_model_system_prompt_supports_custom_system_text():
     compact = build_local_model_system_prompt("CUSTOM_VOICE_RULES")
 
     assert "CUSTOM_VOICE_RULES" in compact
-    assert "Ты — Telegram-Сказ" in compact
+    assert "Ты — Сказ" in compact
 
 
 def test_local_model_prompt_selects_late_persona_and_voice_sections():
