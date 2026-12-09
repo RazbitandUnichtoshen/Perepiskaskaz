@@ -1,11 +1,11 @@
-# Актуальный checkpoint — 2026-12-09, после PR #35
+# Актуальный checkpoint — 2026-12-09, после PR #35 и проверки PR #36
 
 - main: PR #35 слит (squash), merge commit e774c7e3a960c956780fa48c12b44636658f381c.
-- PR #35 Validate run 48370729053: SUCCESS; все шаги зелёные — offline core, Android Python bundle audit, compileall, synthetic production dialogue replay, полный pytest.
+- PR #35 Validate run 48370729053: SUCCESS; offline core, Android Python bundle audit, compileall, synthetic production dialogue replay и полный pytest.
 - PR #32–#34: trusted continuity, SQLite restart/replay, project scopes и explicit correction priority уже слиты; PR #34 Validate run 48367319316: 533 passed, 61 subtests.
-- Следующая регрессия в ветке test/per-turn-no-ai-guards: исправлен guard must_not_call_ai, чтобы считать AI calls внутри конкретного хода; добавлен 16-й production scenario «AI turn → offline greeting → offline gratitude» и тест.
-- PR #36 будет создан после синхронного обновления документации; CI ещё не запущен/не подтверждён.
-- Следующие приоритеты после этого: расширять production dialogue benchmark до 150–200 сценариев; длинные replay memory/SQLite restart/timeout; offline variety audit; cross-platform parity. Не считать routing cases свободной генерацией.
+- PR #36: ветка test/per-turn-no-ai-guards; Validate run 48372410728 SUCCESS — core 83 passed, 61 subtests; full suite 535 passed, 61 subtests; Android Python bundle audit, compileall и synthetic production dialogue replay успешны. PR ещё открыт; ожидает merge.
+- Исправлен must_not_call_ai guard: теперь измеряется число AI-вызовов внутри конкретного хода. Добавлен 16-й production scenario «AI turn → offline greeting → offline gratitude» и регрессионный тест.
+- Следующие приоритеты после merge: расширять production dialogue benchmark до 150–200 сценариев; длинные replay memory/SQLite restart/timeout; offline variety audit; cross-platform parity; межмировые последствия; аудит границ bot.py/core_engine.py.
 - Не тратить OpenRouter-квоту на рутинные тесты. Не запускать live evaluation, не собирать APK/Gradle или Windows EXE без прямого распоряжения. Физические Windows/Android smoke tests остаются неподтверждёнными.
 
 ---
