@@ -9,7 +9,7 @@
 - Offline fallback получает отдельные вариативные ответы на вопросы о доверии, обещаниях, любопытстве, смелости и памяти; фактологические вопросы не подменяются философскими шаблонами.
 - Production synthetic dialogue lab расширяется с 27 до 50 сценариев /71 turns: характер, интересы, отношения, наука, технологии, музыка, логика, юмор, исправление ошибки и возвращение к прежней теме.
 - Voice evaluation corpus расширяется с 21 до 37 synthetic cases с ручными review notes; live OpenRouter не запускался.
-- CI должен подтвердить новый пакет перед merge.
+- Validate run `48382879278` — SUCCESS: 50/50 production dialogue scenarios, 548 passed +61 subtests, 84 core tests +61 subtests, Android bundle audit и compileall passed. Live model evaluation не запускалась.
 
 
 ## 2026-12-09 — глубина диалога: философия и разные области знаний
