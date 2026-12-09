@@ -56,7 +56,7 @@ try {
 if ($report.ollama_running) {
     foreach ($model in $Models) {
         $installed = @($report.ollama_models | Where-Object {
-            $_ -eq $model -or $_.StartsWith("$($model.Split(':')[0]):")
+            $_ -eq $model
         })
         if ($installed.Count -eq 0) {
             $report.smoke_tests += @{
