@@ -22,6 +22,7 @@ Telegram-бот и приложения «Сказ» по серии книг «
 - Локальный чат не регистрирует новый Telegram-контакт, не вызывает Telegram API и не требует Telegram token.
 - В общий prompt добавлена turn-specific директива по типу диалога; вариативность offline core использует контекст хода, а не только chat ID.
 - Добавлены parity/history migration tests; Validate #1856 подтвердил полный Python suite и Android bundle audit.
+- Последний пакет диалоговой полировки: вариативные grounded-ответы о занятии/погоде/новостях, контекстные fallback для follow-up/correction/disagreement/agreement/advice/support, отдельные директивы agreement/greeting/gratitude/farewell и три новые сценария eval. CI для этого пакета ожидается.
 
 ## Проверки и ограничения
 - Validate #1856: 477 passed, 3 subtests; Android bundle audit (29 root modules, 27 reachable), compileall и synthetic dialogue lab успешны.
@@ -36,6 +37,6 @@ Telegram-бот и приложения «Сказ» по серии книг «
 ## Следующие задачи
 1. Python CI зелёный. Следующий шаг — расширить диалоговый benchmark и подготовить безопасные platform smoke tests без сборки.
 2. Проверить полный parity path: одинаковый prompt/context/memory/fallback, миграцию старой Android JSON history, локальный режим без Telegram.
-3. Продолжить диалоговый benchmark: follow-up, смена темы, коррекция, несогласие, юмор, small talk, советы, эмоциональная/кризисная поддержка, вопросы о каноне, слухи, повторяемость и возврат к теме после перезапуска.
+3. Дождаться CI последнего пакета диалоговой полировки; затем продолжить benchmark: follow-up, смена темы, коррекция, несогласие, юмор, small talk, советы, эмоциональная/кризисная поддержка, вопросы о каноне, слухи, повторяемость и возврат к теме после перезапуска.
 4. Сверять новые тестовые ответы с bot/SKAZ_PERSONA.md, bot/SKAZ_VOICE.md, creative/ и lore/. Не выдавать черновики creative за произошедшие события или книжный канон.
 5. Сверить все устаревшие README/планы/реестры с фактическим кодом и обновлять их после каждого пакета.
