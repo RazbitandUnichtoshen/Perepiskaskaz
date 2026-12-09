@@ -383,7 +383,7 @@ class AndroidPanelDiagnosticUploadTests(unittest.TestCase):
             core_log.write_text(json.dumps({
                 "timestamp": "2026-12-09T10:00:00Z",
                 "event": "runtime_started",
-            }) + "\\n", encoding="utf-8")
+            }) + "\n", encoding="utf-8")
             with (
                 patch.object(diagnostics, "DATA_DIR", directory),
                 patch.object(diagnostics, "DIAGNOSTICS_FILE", core_log),
@@ -393,5 +393,4 @@ class AndroidPanelDiagnosticUploadTests(unittest.TestCase):
                 result = asyncio.run(diagnostics.upload_diagnostics("test-token"))
 
         assert result is False
-        assert FakeSession.put_called is False
-\n
+        assert FakeSession.put_called is False\n
