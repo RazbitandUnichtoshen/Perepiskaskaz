@@ -53,3 +53,14 @@ def test_runtime_prompts_use_the_canonical_memory_policies():
     assert "PERSONAL_MEMORY_POLICY" in source
     assert "GROUP_MEMORY_POLICY" in source
     assert "Не сохраняй психиатрические, медицинские, травматические и кризисные подробности" not in source
+
+
+
+def test_runtime_memory_prompt_tracks_advice_only_with_provenance_and_outcome_evidence():
+    source = (Path(__file__).resolve().parents[1] / "bot.py").read_text(encoding="utf-8")
+    assert "advice — отдельная личная категория" in source
+    assert "source_kind skaz_reply" in source
+    assert "status offered" in source
+    assert "not_helpful" in source
+    assert "никогда не угадывай" in source
+    assert "никогда не переносятся в group_context" in source
