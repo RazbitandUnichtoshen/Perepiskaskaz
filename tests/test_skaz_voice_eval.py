@@ -15,7 +15,8 @@ def test_voice_cases_have_unique_ids_and_cover_core_behaviours():
     assert len(cases) >= 8
     assert {"ordinary", "personality", "disagreement", "support", "advice",
             "continuity", "canon", "naturalness", "philosophy", "science",
-            "ethics", "history", "art", "curiosity"} <= categories
+            "ethics", "history", "art", "curiosity", "character_depth",
+            "relationships", "technology"} <= categories
 
 
 def test_assessor_flags_generic_assistant_voice_and_forbidden_phrases():
@@ -61,3 +62,13 @@ def test_voice_eval_has_broad_domain_cases_without_live_provider_calls():
     }]
     assert len(reflection) >= 8
     assert all(case.get("review_note") and case.get("messages") for case in reflection)
+
+
+
+def test_voice_eval_has_character_grounded_cases_and_manual_review_notes():
+    cases = load_cases()
+    grounded = [case for case in cases if case["category"] in {
+        "character_depth", "relationships", "curiosity", "technology"
+    }]
+    assert len(grounded) >= 10
+    assert all(case.get("review_note") for case in grounded)

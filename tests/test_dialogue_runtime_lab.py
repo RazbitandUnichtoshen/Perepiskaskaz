@@ -79,3 +79,40 @@ def test_reflective_scenarios_receive_the_new_voice_guidance():
         system = harness.prompts[0]["system"].casefold()
         assert "разговоры о философии, науке и незнакомых темах" in system
         assert "собственную позицию" in system
+
+
+
+def test_runtime_lab_covers_personal_character_and_cross_domain_dialogues():
+    report = run_suite()
+    by_id = {item["id"]: item for item in report["results"]}
+    expected = {
+        "character_old_maps",
+        "character_broken_mechanisms",
+        "character_evidence_over_rumor",
+        "character_not_a_mascot",
+        "character_flaws",
+        "character_wants_to_travel",
+        "curiosity_about_user_world",
+        "trust_after_mistake",
+        "promise_weight",
+        "curiosity_risk",
+        "courage_and_fear",
+        "memory_reliability",
+        "technology_neutrality",
+        "science_gravity",
+        "astronomy_observable_universe",
+        "music_and_emotion",
+        "useless_collections",
+        "trade_and_sharing",
+        "logic_liar_paradox",
+        "nine_lives",
+        "door_memory",
+        "multi_turn_correcting_map",
+        "multi_turn_topic_return",
+    }
+    assert expected <= by_id.keys()
+    for scenario_id in expected:
+        assert by_id[scenario_id]["passed"], (scenario_id, by_id[scenario_id]["failures"])
+    assert by_id["multi_turn_correcting_map"]["ai_calls"] == 2
+    assert by_id["multi_turn_topic_return"]["turns"] == 3
+    assert by_id["multi_turn_topic_return"]["ai_calls"] == 3

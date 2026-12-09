@@ -1,11 +1,11 @@
-# Актуальный checkpoint — 2026-12-09, после PR #39
+# Актуальный checkpoint — 2026-12-09, после PR #40
 
-- Подтверждённый HEAD `main`: `c580b86ba7d3b68faf1a3a1e44f90144129bb8a5` (PR #39 merged).
-- Post-merge main Validate run `48380435360` — SUCCESS: offline core 84 passed +61 subtests; `skaz_eval.py` — 150/150 single cases и 71/71 chains (354 turns); Android Python bundle audit, compileall, synthetic production dialogue replay и полный pytest suite прошли.
-- Production dialogue harness в main: 27/27 synthetic scenarios, включая 11 новых тематических/многоходовых сценариев; fake provider, никакого live AI/Telegram.
-- Voice evaluation corpus: 21 synthetic case; live OpenRouter evaluation не запускалась. Ручная оценка сохранённых ответов и live mode остаются opt-in.
-- Сказ получил единые правила рассуждения о философии, науке, истории, этике, искусстве и других темах; compact local prompt сохраняет эти правила. Offline fallback отвечает на ограниченный круг явно философских вопросов и не подменяет фактологические ответы догадками.
-- Исправлено различение «Как ты думаешь…» и «Как ты?» в общем dialogue director и provider fallback; обычные варианты «Как у тебя дела?» сохранены тестами.
+- Подтверждённый HEAD `main`: `fda3c0a18b3cc0a9f14db242203c057a5a857e37` (PR #39 с кодом и PR #40 с handoff/docs merged).
+- Post-merge main Validate run `48381251963` — SUCCESS: 84 core tests +61 subtests; `skaz_eval.py` — 150/150 single cases и 71/71 chains (354 turns); production dialogue 27/27; full pytest 543 passed +61 subtests; Android Python bundle audit и compileall.
+- Production dialogue harness в main: 27 сценариев. PR #41 добавляет 23 сценария и доводит набор до 50 (71 synthetic turns), включая личные интересы, доверие, обещания, науку, технологии, музыку, логику, юмор и multi-turn correction/topic return. Validate run `48382879278` — SUCCESS: 50/50.
+- Voice evaluation в main: 21 synthetic case; PR #41 доводит набор до 37. Live OpenRouter evaluation не запускалась.
+- PR #39 добавил философское и междисциплинарное рассуждение; PR #41 связывает позицию Сказа с уже утверждёнными интересами из `SKAZ_PERSONA.md` — картами, заметками, механизмами, ремеслом, уважением к свидетельствам и неприязнью к пустым обещаниям. Не добавлять ему новую биографию.
+- Offline fallback в main отвечает на ограниченный круг философских вопросов; PR #41 расширяет его на доверие, обещания, любопытство, смелость и память. Фактические вопросы по-прежнему не должны получать выдуманные ответы.
 - Открытые PR #14 (Windows), #19 (living world) и #24 (local Qwen) существенно отстают от `main`; не вливать их целиком без аудита/переноса отдельных изменений.
 - Ограничения владельца: не запускать OpenRouter/live Telegram, не собирать APK/EXE без прямого разрешения. Физические Windows/Android smoke tests остаются непроверенными.
 

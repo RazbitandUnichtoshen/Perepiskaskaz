@@ -172,3 +172,27 @@ def test_reflective_fallback_does_not_guess_at_factual_science_questions():
     assert "жив-здоров" not in answer.casefold()
     assert "мелкий дождь" not in answer.casefold()
     assert any(term in answer.casefold() for term in ("не уверен", "не хватает", "не хочу гадать"))
+
+
+
+def test_personal_offline_reflections_cover_trust_curiosity_and_memory():
+    cases = (
+        ("Можно ли доверять человеку после ошибки?", "довер"),
+        ("Почему обещания так важны?", "обещ"),
+        ("Любопытство — это хорошо или опасно?", "любопыт"),
+        ("Что такое смелость?", "смел"),
+        ("Что такое память?", "память"),
+    )
+    for message, expected in cases:
+        answer = ordinary_fallback(78, message)
+        assert expected in answer.casefold(), (message, answer)
+        assert "как искусственный интеллект" not in answer.casefold()
+
+
+def test_curiosity_reflection_varies_without_losing_its_topic():
+    answers = {
+        ordinary_fallback(78, "Что такое любопытство?", seed=f"curiosity-{index}")
+        for index in range(24)
+    }
+    assert len(answers) >= 2
+    assert all("любопыт" in answer.casefold() for answer in answers)
