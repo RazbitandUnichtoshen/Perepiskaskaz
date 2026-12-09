@@ -93,6 +93,7 @@ def test_relationship_reference_does_not_turn_proposed_friendship_into_fact():
 def test_relevant_creative_reloads_new_markdown_without_process_restart(tmp_path, monkeypatch):
     (tmp_path / "runtime").mkdir()
     monkeypatch.setattr(creative_context, "CREATIVE_DIR", tmp_path)
+    monkeypatch.setattr(creative_context, "CREATIVE_DOCS", list(creative_context.CREATIVE_DOCS))
     (tmp_path / "runtime" / "new_story.md").write_text(
         "# Новый сосед\n\nЛевен нашёл сломанный табурет у мастерской.",
         encoding="utf-8",
