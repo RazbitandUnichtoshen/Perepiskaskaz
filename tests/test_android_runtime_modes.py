@@ -44,26 +44,39 @@ def test_local_entrypoint_clears_telegram_token_and_never_calls_bot_main():
     assert "run_polling" not in local
 
 
-def test_local_chat_loop_uses_only_private_ipc_callback():
+def test_local_chat_loop_uses_shared_private_ipc_and_background_state():
     calls = []
 
     class FakeBot:
         SUPERADMIN_TELEGRAM_ID = "owner-1"
-        reply_to_android_chat = object()
+        process_local_chat_message = object()
         record_diagnostic = object()
+        local_chat_history = object()
+        import_legacy_local_chat_history = object()
 
-        async def android_chat_loop(self, data_dir, owner_id, callback, diagnostic=None):
-            calls.append(("chat", data_dir, owner_id, callback, diagnostic))
+        async def android_chat_loop(
+            self, data_dir, owner_id, callback, diagnostic=None,
+            history_loader=None, history_migrator=None,
+        ):
+            calls.append((
+                "chat", data_dir, owner_id, callback, diagnostic,
+                history_loader, history_migrator,
+            ))
 
         async def living_world_loop(self, app):
             calls.append(("world", app))
+
+        async def memory_analysis_recovery_loop(self):
+            calls.append(("memory",))
 
     fake = FakeBot()
     asyncio.run(android_entry.serve_local_chat(fake, "/private/app/data"))
     assert calls == [
         ("chat", "/private/app/data", "owner-1",
-         fake.reply_to_android_chat, fake.record_diagnostic),
+         fake.process_local_chat_message, fake.record_diagnostic,
+         fake.local_chat_history, fake.import_legacy_local_chat_history),
         ("world", None),
+        ("memory",),
     ]
 
 
@@ -83,12 +96,12 @@ def test_bot_startup_refreshes_creative_docs_without_undefined_global():
     assert "len(CREATIVE_DOCS)" not in source
 
 
-def test_android_chat_does_not_force_a_new_story_for_generic_life_questions():
+def test_local_chat_uses_the_shared_dialogue_director_and_no_second_prompt_builder():
     source = read_source("bot.py")
-    start = source.index("async def reply_to_android_chat")
-    end = source.index("\ndef build_skaz_system_prompt", start)
-    callback = source[start:end]
-    assert "allow_new=False" in callback
+    assert "async def reply_to_android_chat" not in source
+    assert "dialogue_response_directive(dialogue_decision)" in source
+    assert "generic_smalltalk" in source
+    assert "process_local_chat_message" in source
 
 
 
