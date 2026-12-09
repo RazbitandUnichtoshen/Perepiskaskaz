@@ -21,6 +21,7 @@ from diagnostics import record_diagnostic, upload_diagnostics, upload_chat_conve
 from telegram_delivery import send_reply_parts
 from ai_runtime_state import AIRuntimeState, write_status_file
 from owner_panel import owner_panel_loop
+from android_chat import android_chat_loop
 from openrouter_policy import FreeModelQuota, is_daily_free_limit, is_free_model
 from ai_gateway import ask_openrouter_locked
 from ai_orchestrator import ask_ai as orchestrate_ai_request
@@ -171,6 +172,92 @@ def load_skaz_voice():
         return ""
 
 SKAZ_VOICE=load_skaz_voice()
+
+async def reply_to_android_chat(user_text, history):
+    """Answer in the app using the same persona, memory, world and AI router as Telegram."""
+    owner_id = int(SUPERADMIN_TELEGRAM_ID)
+    history_text = "\\n".join(
+        ("Собеседник" if item.get("role") == "user" else "Сказ") + ": " + str(item.get("text") or "")[:1200]
+        for item in history[-32:]
+    )
+    continuity_query = build_continuity_query(user_text, history_text)
+    living = advance_living_world()
+    snapshot = living.get("snapshot") or world_snapshot()
+    life_state = {
+        "location": snapshot.get("location"),
+        "weather": snapshot.get("weather"),
+        "adventure": (living.get("adventure") or {}).get("summary"),
+    }
+    decision = analyze_message(user_text, context=history_text, life_state=life_state)
+    if decision.get("can_handle_offline"):
+        offline = core_respond(
+            user_text, context=history_text, life_state=life_state,
+            variant_seed=str(owner_id),
+        )
+        if offline:
+            record_diagnostic(
+                "dialogue_core_reply", component="android_chat",
+                intent=decision.get("intent"), act=decision.get("act"),
+                confidence=decision.get("confidence"), strategy=decision.get("strategy"),
+                engine="offline_core",
+            )
+            return offline
+
+    memory_enabled = has_memory_consent(owner_id, owner_id)
+    profile = get_person_profile(owner_id) if memory_enabled else None
+    continuity = (
+        format_continuity(get_person_continuity(owner_id), continuity_query)
+        if memory_enabled else "Личная непрерывность пока недоступна."
+    )
+    recalled = search_messages(owner_id, continuity_query, limit=8) if memory_enabled else []
+    recalled_text = "\\n".join(
+        f"[{item.get('created_at') or 'дата неизвестна'}] {item.get('display_name')}: {item.get('message', '')[:500]}"
+        for item in recalled
+    )
+    diary = get_skaz_diary(owner_id, limit=12, user_id=owner_id) if memory_enabled else []
+    diary_text = "\\n".join(
+        f"[{item.get('created_at') or 'дата неизвестна'}] Сказ ранее говорил: {item.get('reply', '')[:500]}"
+        for item in diary[-10:]
+    )
+    combined_query = user_text + "\\n" + history_text
+    canon = relevant_lore(combined_query)
+    creative = relevant_creative(combined_query)
+    day_index = int(snapshot.get("day_index") or 0)
+    life_context, offered_scenes = build_creative_life_context(
+        combined_query, day_index=day_index, allow_new=True
+    )
+    world_context = format_world_context(snapshot)
+    adventure_context = format_adventure_context(living.get("adventure"))
+    npc_context = format_npc_context(living.get("npc_life"))
+    life_ledger = living.get("life_ledger_context", "")
+    prompt = (
+        "Это личный разговор с Сказом внутри его Android-приложения. Отвечай как самостоятельный собеседник, "
+        "а не как техническая справка. История приложения ниже — реальная переписка, не выдумывай события.\\n\\n"
+        f"КАНОН КНИГ:\\n{canon}\\n\\n"
+        f"ТВОРЧЕСКАЯ МАСТЕРСКАЯ (черновики, не канон):\\n{creative or 'Нет подходящих материалов.'}\\n\\n"
+        f"ПРЕДЛОЖЕННЫЕ СЦЕНЫ ЛИЧНОЙ ЖИЗНИ (не прожиты до выбора):\\n{life_context or 'Нет подходящей сцены.'}\\n\\n"
+        f"МИР СЕЙЧАС:\\n{world_context}\\n{adventure_context}\\n{npc_context}\\n{life_ledger}\\n\\n"
+        f"ЛИЧНАЯ ПАМЯТЬ СОБЕСЕДНИКА:\\n{profile or 'Пока нет подтверждённого портрета.'}\\n"
+        f"НЕЗАВЕРШЁННЫЕ ТЕМЫ И ОБЕЩАНИЯ:\\n{continuity}\\n"
+        f"РЕЛЕВАНТНЫЕ ПРЕЖНИЕ СООБЩЕНИЯ:\\n{recalled_text or 'Не найдено.'}\\n"
+        f"ПРЕЖНИЕ ОТВЕТЫ СКАЗА:\\n{diary_text or 'Пока нет.'}\\n\\n"
+        f"ИСТОРИЯ ЭТОГО ЧАТА:\\n{history_text}\\n\\n"
+        f"ТЕКУЩЕЕ СООБЩЕНИЕ:\\n{user_text}\\n\\n"
+        "Отвечай по существу, обычно 1–5 предложений. Не повторяй недавние формулировки, "
+        "не задавай вопрос автоматически. Не выдумывай воспоминания и не раскрывай другим людям личный контекст. "
+        "Если сцена предлагает выбор, оставь пользователю возможность придумать собственное действие, отказаться или сменить тему. "
+        "Сцену можно записать в летопись только после реального выбора и служебной метки события."
+    )
+    system = build_skaz_system_prompt() + (
+        "\\n\\nОСОБАЯ СВЯЗЬ С ДЕМЕНЦИЕЙ: этот Android-чат открыт владельцем, которого Сказ знает как Деменцию. "
+        "Это факт отдельной биографии Telegram-Сказа, не книжный канон. Относись с доверием, но не льсти и не соглашайся автоматически."
+    )
+    answer = await ask_ai(system, prompt, temperature=0.72)
+    cleaned, event = extract_creative_life_event(answer, offered_scenes)
+    if event:
+        record_creative_life_event(event, day_index, datetime.now(timezone.utc).isoformat())
+    return cleaned.strip()
+
 
 def build_skaz_system_prompt():
     # Reload author-maintained character files for each new prompt.
@@ -2159,6 +2246,13 @@ async def start_background_loops(app):
         owner_panel_loop(app, panel_data_dir, SUPERADMIN_TELEGRAM_ID,
                          build_skaz_system_prompt, ask_ai, schedule_chat_archive_sync),
         name="skaz-owner-panel",
+    )
+    app.create_task(
+        android_chat_loop(
+            panel_data_dir, SUPERADMIN_TELEGRAM_ID, reply_to_android_chat,
+            diagnostic=record_diagnostic,
+        ),
+        name="skaz-android-chat",
     )
 
 
