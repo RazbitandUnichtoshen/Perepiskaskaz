@@ -241,12 +241,18 @@ class App(tk.Tk):
             with sqlite3.connect(DB) as db:
                 rows=[]
                 tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-                if "messages" in tables:
+                if "messages" in tables and "memory_consents" in tables:
                     rows.extend((stamp or "",name,msg) for name,msg,stamp in db.execute(
-                        "SELECT display_name,message,created_at FROM messages WHERE chat_id=? ORDER BY id DESC LIMIT 35",(owner,)).fetchall())
-                if "skaz_diary" in tables:
+                        "SELECT m.display_name,m.message,m.created_at FROM messages m "
+                        "JOIN memory_consents mc ON mc.chat_id=m.chat_id AND mc.user_id=m.user_id "
+                        "WHERE m.chat_id=? AND mc.user_id=? AND mc.enabled=1 AND m.created_at>=mc.updated_at "
+                        "ORDER BY m.id DESC LIMIT 80",(owner,owner)).fetchall())
+                if "skaz_diary" in tables and "memory_consents" in tables:
                     rows.extend((stamp or "","Сказ",msg) for msg,stamp in db.execute(
-                        "SELECT reply,created_at FROM skaz_diary WHERE chat_id=? AND user_id=? ORDER BY id DESC LIMIT 35",(owner,owner)).fetchall())
+                        "SELECT d.reply,d.created_at FROM skaz_diary d "
+                        "JOIN memory_consents mc ON mc.chat_id=d.chat_id AND mc.user_id=? AND mc.enabled=1 "
+                        "WHERE d.chat_id=? AND d.user_id=? AND d.created_at>=mc.updated_at "
+                        "ORDER BY d.id DESC LIMIT 80",(owner,owner,owner)).fetchall())
             self.chat_history.configure(state="normal"); self.chat_history.delete("1.0","end")
             for _,speaker,msg in sorted(rows,key=lambda x:x[0])[-60:]:
                 self._chat_insert(speaker,msg)
