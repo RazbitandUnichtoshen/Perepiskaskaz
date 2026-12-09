@@ -82,9 +82,43 @@ def test_repository_workshop_retrieves_personal_hobbies_without_confirming_them(
 
 
 def test_relationship_reference_does_not_turn_proposed_friendship_into_fact():
+    docs = [
+        ("RELATIONSHIPS_AND_SOCIAL_CIRCLE.md",
+         "# Отношения и доверие\n\n"
+         "Левен и Сказ могут стать друзьями; возможны дружба, приятельство "
+         "или доброжелательная дистанция. Это варианты, не установленный факт. "
+         "Доверие растёт только после прожитых поступков.")
+    ]
     result = creative_context.relevant_creative(
         "Левен и Сказ дружба доверие отношения",
-        creative_context.CREATIVE_DOCS,
+        docs,
     )
     assert "RELATIONSHIPS_AND_SOCIAL_CIRCLE.md" in result
-    assert "возможные" in result.casefold() or "черновик" in result.casefold()
+    assert "возможны" in result.casefold() or "варианты" in result.casefold()
+
+def test_relevant_creative_reloads_new_markdown_without_process_restart(tmp_path, monkeypatch):
+    (tmp_path / "runtime").mkdir()
+    monkeypatch.setattr(creative_context, "CREATIVE_DIR", tmp_path)
+    monkeypatch.setattr(creative_context, "CREATIVE_DOCS", list(creative_context.CREATIVE_DOCS))
+    (tmp_path / "runtime" / "new_story.md").write_text(
+        "# Новый сосед\n\nЛевен нашёл сломанный табурет у мастерской.",
+        encoding="utf-8",
+    )
+    result = creative_context.relevant_creative("Левен сломанный табурет мастерская")
+    assert "runtime/new_story.md" in result
+    assert "Левен нашёл сломанный табурет" in result
+
+
+def test_runtime_metadata_with_nested_json_is_not_retrieved_as_literature():
+    source = (
+        "# История\n\nЛевен бережно хранит старые записи.\n\n"
+        "<!-- SKAZ_LIFE_STORY\n"
+        '{"story_id":"demo","participants":[{"id":"leven","name":"Левен",'
+        '"relationship_effects":{"leven":{"trust_delta":2}}}]}\n'
+        "SKAZ_LIFE_STORY -->"
+    )
+    chunks = creative_context._chunks([("story.md", source)])
+    combined = "\n".join(item[2] for item in chunks)
+    assert "Левен бережно хранит старые записи" in combined
+    assert "SKAZ_LIFE_STORY" not in combined
+    assert "trust_delta" not in combined
