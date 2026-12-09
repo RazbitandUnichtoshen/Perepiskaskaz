@@ -142,6 +142,13 @@ def relevant_creative(query, docs=None, limit=DEFAULT_LIMIT):
             score += inverse * normalized * min(frequency, 2)
         score += 7.0 * len(exact_terms & words)
         score += 2.0 * len(set(query_tokens) & heading_words)
+        # English filenames can otherwise hide high-value Russian relationship
+        # references behind newer, longer stories in the top-five cutoff.
+        if re.search(r"отнош|друж|довер|обид|знаком|сближ", phrase):
+            if any(marker in name.casefold() for marker in (
+                "relationship", "social_circle", "npc_agency", "npc_identity"
+            )):
+                score += 14.0
         if len(phrase) >= 8 and phrase in searchable:
             score += 4.0
         if score >= 1.2:
