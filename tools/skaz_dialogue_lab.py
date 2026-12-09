@@ -304,7 +304,9 @@ def run_suite(path=SCENARIOS_PATH):
         with DialogueHarness(scenario.get("ai_replies", [])) as harness:
             previous = None
             for index, turn in enumerate(scenario.get("turns", []), start=1):
+                ai_calls_before_turn = len(harness.prompts)
                 answer = asyncio.run(harness.turn(turn["message"]))
+                ai_calls_during_turn = len(harness.prompts) - ai_calls_before_turn
                 folded = answer.casefold()
                 expected = turn.get("expected_any", [])
                 if not answer.strip():
@@ -329,8 +331,12 @@ def run_suite(path=SCENARIOS_PATH):
                     prompt = harness.prompts[-1]["prompt"] if harness.prompts else ""
                     if str(token).casefold() not in prompt.casefold():
                         failures.append({"turn": index, "reason": "ai_prompt_missing_context:" + str(token)})
-                if turn.get("must_not_call_ai") and len(harness.prompts):
-                    failures.append({"turn": index, "reason": "unexpected_ai_route"})
+                if turn.get("must_not_call_ai") and ai_calls_during_turn:
+                    failures.append({
+                        "turn": index,
+                        "reason": "unexpected_ai_route",
+                        "calls_during_turn": ai_calls_during_turn,
+                    })
                 quality_rules = turn.get("quality", {})
                 quality_issues = _review_answer(answer, quality_rules)
                 harness.transcript[-1]["quality_review"] = {

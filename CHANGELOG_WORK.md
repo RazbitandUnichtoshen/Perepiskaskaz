@@ -985,3 +985,11 @@
 - Live AI, пользовательские архивы, APK/Gradle и Windows EXE не запускались.
 - Следующая регрессия в работе: проверить переключение проектов через реальный build_continuity_query() и короткие follow-up, включая возврат к предыдущему проекту без смешивания записей.
 
+## 2026-12-09 — per-turn no-AI routing guard
+
+- PR #35 merged to main (merge commit e774c7e3a960c956780fa48c12b44636658f381c); Validate run 48370729053 SUCCESS, including offline core tests, Android Python bundle audit, compileall, synthetic production pipeline and full pytest.
+- Found a harness correctness gap: must_not_call_ai used the cumulative prompt count for the whole scenario. In a mixed chain, an earlier legitimate AI turn could make a later offline turn look like an AI call.
+- Changed the guard to compare prompt count immediately before/after each individual turn.
+- Added production scenario ai_turn_then_offline_no_ai_followups: one canon question uses the fake AI adapter, then greeting and gratitude must stay offline. Scenario suite grows from 15 to 16; a regression test asserts exactly one AI call across three turns.
+- Validate run 48372410728 SUCCESS: core 83 passed, 61 subtests; full suite 535 passed, 61 subtests; Android Python bundle audit, compileall and synthetic production dialogue replay passed.
+- No live provider, network, Telegram, user archives, APK/Gradle or Windows EXE used. PR #36 is ready for merge.

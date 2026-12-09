@@ -1,13 +1,12 @@
-# Актуальный checkpoint — 2026-12-09, после PR #34
+# Актуальный checkpoint — 2026-12-09, после PR #35 и проверки PR #36
 
-- База main: merge commit PR #34 795efaae12f60e21a9ea3cec7152c43fe6c701bb.
-- PR #32 (trusted continuity merge): Validate run 48364046923 SUCCESS — 528 passed, 61 subtests.
-- PR #33 (SQLite restart/replay): Validate run 48364619608 SUCCESS — 529 passed, 61 subtests.
-- PR #34 (project scope/correction priority): Validate run 48367319316 SUCCESS — 533 passed, 61 subtests; Android Python bundle audit, compileall и synthetic production dialogue replay прошли.
-- Неподтверждённые предположения больше не понижают доверенную память; scope сохраняется и участвует в дедупликации/retrieval; явные поправки имеют более высокий приоритет.
-- Текущая дополнительная проверка в ветке test/scoped-continuity-replay-coverage: связать build_continuity_query() с переключением между проектами и короткими follow-up, сохранив обе ветки контекста без смешивания. CI для этой ветки ещё не подтверждён.
-- Следующий большой приоритет после этой регрессии: расширять no-AI corpus и многоходовые production replay-цепочки; отдельно считать false positives/false negatives и проверять variety.
-- Квоту OpenRouter беречь. Не запускать live evaluation, не собирать APK/Gradle или Windows EXE без прямого распоряжения. Физические Windows/Android smoke tests остаются неподтверждёнными.
+- main: PR #35 слит (squash), merge commit e774c7e3a960c956780fa48c12b44636658f381c.
+- PR #35 Validate run 48370729053: SUCCESS; offline core, Android Python bundle audit, compileall, synthetic production dialogue replay и полный pytest.
+- PR #32–#34: trusted continuity, SQLite restart/replay, project scopes и explicit correction priority уже слиты; PR #34 Validate run 48367319316: 533 passed, 61 subtests.
+- PR #36: ветка test/per-turn-no-ai-guards; Validate run 48372410728 SUCCESS — core 83 passed, 61 subtests; full suite 535 passed, 61 subtests; Android Python bundle audit, compileall и synthetic production dialogue replay успешны. PR ещё открыт; ожидает merge.
+- Исправлен must_not_call_ai guard: теперь измеряется число AI-вызовов внутри конкретного хода. Добавлен 16-й production scenario «AI turn → offline greeting → offline gratitude» и регрессионный тест.
+- Следующие приоритеты после merge: расширять production dialogue benchmark до 150–200 сценариев; длинные replay memory/SQLite restart/timeout; offline variety audit; cross-platform parity; межмировые последствия; аудит границ bot.py/core_engine.py.
+- Не тратить OpenRouter-квоту на рутинные тесты. Не запускать live evaluation, не собирать APK/Gradle или Windows EXE без прямого распоряжения. Физические Windows/Android smoke tests остаются неподтверждёнными.
 
 ---
 

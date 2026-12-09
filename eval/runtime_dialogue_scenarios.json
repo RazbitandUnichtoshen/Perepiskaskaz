@@ -582,5 +582,39 @@
       }
     ],
     "expected_ai_calls": 2
+  },
+  {
+    "id": "ai_turn_then_offline_no_ai_followups",
+    "description": "После сложного вопроса, переданного AI, простые последующие реплики остаются в автономном ядре.",
+    "ai_replies": [
+      "Башню у Чёрного тракта построил мастер Орден."
+    ],
+    "expected_ai_calls": 1,
+    "turns": [
+      {
+        "message": "Кто построил башню за Чёрным трактом?",
+        "expected_any": [
+          "мастер Орден"
+        ]
+      },
+      {
+        "message": "Привет!",
+        "expected_any": [
+          "Привет",
+          "Здравствуй",
+          "рад"
+        ],
+        "must_not_call_ai": true
+      },
+      {
+        "message": "Спасибо",
+        "expected_any": [
+          "пустяки",
+          "не за что",
+          "обращайся"
+        ],
+        "must_not_call_ai": true
+      }
+    ]
   }
 ]
