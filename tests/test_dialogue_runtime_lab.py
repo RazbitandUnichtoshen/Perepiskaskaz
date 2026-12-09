@@ -17,3 +17,17 @@ def test_runtime_lab_exercises_offline_and_contextual_ai_routes():
     assert by_id["offline_crisis_safety"]["ai_calls"] == 0
     assert by_id["canon_question_and_contextual_followup"]["ai_calls"] == 2
     assert by_id["provider_failure_fallback"]["passed"]
+
+
+def test_runtime_lab_passes_real_skaz_persona_and_voice_to_ai_requests():
+    import asyncio
+    from tools.skaz_dialogue_lab import DialogueHarness
+
+    with DialogueHarness(["Ответ по тестовому канону."]) as harness:
+        asyncio.run(harness.turn("Кто построил башню у Чёрного тракта?"))
+        assert harness.prompts, "the canon question should use the contextual AI route"
+        system = harness.prompts[0]["system"]
+        assert "ЛИЧНОСТЬ И ЛИЧНАЯ ЛЕТОПИСЬ СКАЗА" in system
+        assert "РУКОВОДСТВО ПО ЖИВОЙ РЕЧИ И ПОСТРОЕНИЮ ФРАЗ" in system
+        assert "не обычным сетевым помощником" in system
+        assert "любопытный, наблюдательный, ехидный" in system

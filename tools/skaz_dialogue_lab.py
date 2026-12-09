@@ -21,6 +21,9 @@ if str(ROOT) not in sys.path:
 import bot  # noqa: E402
 import creative_life  # noqa: E402
 
+# Keep the real production persona in synthetic pipeline tests; only the AI provider is mocked.
+PRODUCTION_SYSTEM_PROMPT = bot.build_skaz_system_prompt
+
 SCENARIOS_PATH = ROOT / "eval" / "runtime_dialogue_scenarios.json"
 
 
@@ -89,7 +92,7 @@ class DialogueHarness:
             "get_person_continuity": lambda *a, **k: {},
             "format_continuity": lambda *a, **k: "",
             "get_group_person_profiles": lambda *a, **k: [],
-            "build_skaz_system_prompt": lambda: "Тестовая роль Сказа. Соблюдай канон и контекст.",
+            "build_skaz_system_prompt": PRODUCTION_SYSTEM_PROMPT,
             "record_diagnostic": lambda *a, **k: None,
             "send_reply_parts": self._send_reply_parts,
             "record_canon_stories_from_reply": lambda *a, **k: None,

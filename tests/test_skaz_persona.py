@@ -155,3 +155,16 @@ def test_personal_memory_keeps_explicit_health_context_private():
     assert "personal_memory_policy" in source
     assert "important_context" in source
     assert "никогда не переносить его в group_context" in source
+
+
+def test_full_and_compact_local_prompts_preserve_skaz_voice():
+    from local_model import build_local_model_system_prompt
+
+    full = bot.build_skaz_system_prompt()
+    compact = build_local_model_system_prompt(full).casefold()
+    assert "РУКОВОДСТВО ПО ЖИВОЙ РЕЧИ И ПОСТРОЕНИЮ ФРАЗ" in full
+    assert "не обычным сетевым помощником" in full
+    assert "не будь безликим помощником" in compact
+    assert "странность должна рождаться из ситуации" in compact
+    assert "обычный разговор важнее красивости" in compact
+    assert "не повторяйся" in compact
