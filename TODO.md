@@ -3,7 +3,7 @@
 - [x] PR #39 (reflective voice) и PR #40 (handoff/docs) слиты в `main`; HEAD `fda3c0a18b3cc0a9f14db242203c057a5a857e37`.
 - [x] Post-merge Validate run `48381251963` — SUCCESS: 84 core tests +61 subtests; 150/150 single cases; 71/71 chains /354 turns; 27/27 production dialogue scenarios; full suite 543 passed +61 subtests; Android bundle audit и compileall.
 - [x] В main — reflective voice guidance, compact local prompt guardrails и bounded offline philosophy fallback.
-- [ ] PR #41 расширяет production dialogue с 27 до 50 сценариев (71 turns), voice evaluation с 21 до 37 кейсов; добавляет grounded personal viewpoint и offline reflections для доверия, обещаний, любопытства, смелости и памяти. Проверки CI ожидаются.
+- [x] PR #41: production dialogue расширен с 27 до 50 сценариев (71 turns), voice evaluation — с 21 до 37 кейсов; добавлены grounded personal viewpoint и offline reflections для доверия, обещаний, любопытства, смелости и памяти. Validate run `48382879278` — SUCCESS: 50/50 production scenarios, 548 passed +61 subtests.
 - [ ] Дальше расширять production-pipeline scenarios к 150–200 осмысленным цепочкам, покрывая естественность, разнообразие, memory continuity, смену темы, несогласие, коррекцию и фактическую неопределённость.
 - [ ] Продолжить длинные memory/SQLite restart replay, advice-memory, последствия обещаний и решений, cross-platform parity и аудит `bot.py`/`core_engine.py`/fallback.
 - [ ] Открытые PR #14/#19/#24 аудировать отдельно: ветки существенно отстают от main; переносить только актуальные изолированные изменения.
