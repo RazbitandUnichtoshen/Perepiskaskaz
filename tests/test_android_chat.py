@@ -28,6 +28,20 @@ def test_android_chat_persists_conversation_and_uses_reply_callback(tmp_path):
     asyncio.run(run())
 
 
+def test_android_chat_accepts_private_ipc_without_exposing_owner_id_in_request(tmp_path):
+    async def reply(text, history):
+        return "Ответ владельцу."
+
+    async def run():
+        result = await android_chat.process_chat_request(
+            {"id": "3123456789abcdef", "text": "Привет"},
+            tmp_path, "configured-owner", reply,
+        )
+        assert result["status"] == "ok"
+        assert result["reply"] == "Ответ владельцу."
+    asyncio.run(run())
+
+
 def test_android_chat_rejects_non_owner_and_oversized_messages(tmp_path):
     async def reply(text, history):
         raise AssertionError("reply must not be called")
