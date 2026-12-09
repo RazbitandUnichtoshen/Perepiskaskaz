@@ -958,3 +958,11 @@
 - Kept bare yes/no responses out of the deterministic reply layer when the previous turn is needed.
 - Added seven regression tests for phrase variants and boundary distinctions.
 - Preserved the existing golden contract for short “Не совсем” (act=acknowledge) after the first full CI run caught a mismatch; rerun passed: 83 offline-core tests, 61 subtests; full suite 524 passed, 61 subtests. Android bundle audit, compileall and synthetic production dialogue pipeline passed. No live AI calls or app builds.
+
+
+## 2026-12-09 — continuity memory trust-boundary fix (in progress)
+
+- Found a merge risk: a repeated `tentative` / `inference` item could overwrite the status and provenance of an existing trusted continuity entry.
+- Tightened merge semantics so tentative/inferred repetitions cannot downgrade trusted entries or change their source; trusted direct user statements, explicit corrections and Skaz replies can still update lifecycle status.
+- Added regression coverage for confirmed preference preservation, explicit user resolution, inferred commitment completion rejection and Skaz-owned commitment completion.
+- CI validation pending. No live AI calls, no user archives, no app builds.

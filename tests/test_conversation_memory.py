@@ -219,3 +219,97 @@ def test_vague_followup_does_not_promote_unconfirmed_inference_to_fact():
     rendered = format_continuity(memory, "И что?")
 
     assert "предположение, не факт" in rendered
+
+
+
+def test_inference_cannot_downgrade_confirmed_memory_or_its_provenance():
+    previous = empty_continuity()
+    previous["preferences"] = [{
+        "text": "Предпочитает обсуждать проект небольшими этапами",
+        "status": "confirmed",
+        "source_kind": "direct_user",
+        "evidence_ids": ["db:10"],
+    }]
+    incoming = empty_continuity()
+    incoming["preferences"] = [{
+        "text": "Предпочитает обсуждать проект небольшими этапами",
+        "status": "tentative",
+        "source_kind": "inference",
+        "evidence_ids": ["db:11"],
+    }]
+
+    merged = merge_continuity(previous, incoming)
+
+    item = merged["preferences"][0]
+    assert item["status"] == "confirmed"
+    assert item["source_kind"] == "direct_user"
+    assert item["evidence_ids"] == ["db:10", "db:11"]
+
+
+def test_explicit_user_resolution_can_close_an_open_thread():
+    previous = empty_continuity()
+    previous["open_threads"] = [{
+        "text": "Вернуться к проверке восстановления памяти после перезапуска",
+        "status": "open",
+        "source_kind": "direct_user",
+        "evidence_ids": ["db:20"],
+    }]
+    incoming = empty_continuity()
+    incoming["open_threads"] = [{
+        "text": "Вернуться к проверке восстановления памяти после перезапуска",
+        "status": "resolved",
+        "source_kind": "direct_user",
+        "evidence_ids": ["db:21"],
+    }]
+
+    merged = merge_continuity(previous, incoming)
+
+    item = merged["open_threads"][0]
+    assert item["status"] == "resolved"
+    assert item["source_kind"] == "direct_user"
+    assert item["evidence_ids"] == ["db:20", "db:21"]
+
+
+def test_inferred_resolution_cannot_close_a_user_commitment():
+    previous = empty_continuity()
+    previous["commitments"] = [{
+        "text": "Подготовить результаты проверки диалоговой памяти",
+        "status": "open",
+        "source_kind": "direct_user",
+        "evidence_ids": ["db:30"],
+    }]
+    incoming = empty_continuity()
+    incoming["commitments"] = [{
+        "text": "Подготовить результаты проверки диалоговой памяти",
+        "status": "completed",
+        "source_kind": "inference",
+        "evidence_ids": ["db:31"],
+    }]
+
+    merged = merge_continuity(previous, incoming)
+
+    item = merged["commitments"][0]
+    assert item["status"] == "open"
+    assert item["source_kind"] == "direct_user"
+
+
+def test_skaz_reply_can_update_only_its_own_trusted_commitment():
+    previous = empty_continuity()
+    previous["commitments"] = [{
+        "text": "Сказ проверит восстановление памяти после перезапуска",
+        "status": "open",
+        "source_kind": "skaz_reply",
+        "evidence_ids": ["reply:40"],
+    }]
+    incoming = empty_continuity()
+    incoming["commitments"] = [{
+        "text": "Сказ проверит восстановление памяти после перезапуска",
+        "status": "completed",
+        "source_kind": "skaz_reply",
+        "evidence_ids": ["reply:41"],
+    }]
+
+    merged = merge_continuity(previous, incoming)
+
+    assert merged["commitments"][0]["status"] == "completed"
+    assert merged["commitments"][0]["evidence_ids"] == ["reply:40", "reply:41"]
