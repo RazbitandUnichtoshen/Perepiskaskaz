@@ -10,6 +10,7 @@ from skaz_projects import advance_skaz_projects, ensure_skaz_projects, get_skaz_
 from npc_goals import advance_npc_goals, get_known_npc_goals, format_known_npc_goals
 from canon_history import (format_skaz_canon_history_context, format_canon_scene_opportunity,
                            get_skaz_canon_stories)
+from creative_life import advance_creative_life_offscreen
 from interworld_research import (ensure_interworld_notebook, advance_interworld_research,
                                   advance_interworld_artifact, advance_interworld_artifact_actions,
                                   format_interworld_context, get_interworld_notebook)
@@ -63,6 +64,8 @@ def advance_living_world(now=None):
             daily_event = daily_adventure(day, now=event_time, snapshot=daily_snapshot)
             npc_result = daily_npc_life(daily_snapshot, event_time.isoformat(), daily_event)
             advance_npc_goals(day, daily_event, _npc_goal_encounters(npc_result), event_time.isoformat())
+            # NPC-only events continue in the world ledger, not in Skaz's memory.
+            advance_creative_life_offscreen(day, event_time.isoformat())
             project_events = advance_skaz_projects(day, get_skaz_adventure(day), daily_snapshot, event_time.isoformat())
             research_event = advance_interworld_research(day, daily_snapshot, daily_event, event_time.isoformat())
             artifact_event = advance_interworld_artifact(day, daily_snapshot, daily_event, event_time.isoformat())
