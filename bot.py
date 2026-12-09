@@ -1155,7 +1155,7 @@ async def process_local_chat_message(user_text, history=None):
     )
     context = SimpleNamespace(bot=LocalBot())
     await on_message(update, context)
-    return "\\n".join(replies).strip()
+    return "\n".join(replies).strip()
 
 
 def local_chat_history(limit=80):
@@ -1330,7 +1330,7 @@ async def respond(update,context):
     canon=relevant_lore(content+" "+context_text)
     creative_materials=relevant_creative(content+" "+context_text)
     creative_life_context, offered_creative_scene_ids = build_creative_life_context(
-        content + "\\n" + context_text, int(world_snapshot_now["day_index"])
+        content + "\n" + context_text, int(world_snapshot_now["day_index"])
     )
     offered_creative_offscreen_ids = offered_offscreen_event_ids_for_scenes(
         offered_creative_scene_ids
@@ -1387,7 +1387,7 @@ async def respond(update,context):
             life_state=life_state_for_core,
         )
         prompt += (
-            "\\n\\nПРАВИЛО ДЛЯ ТЕКУЩЕГО ХОДА: "
+            "\n\nПРАВИЛО ДЛЯ ТЕКУЩЕГО ХОДА: "
             + dialogue_response_directive(dialogue_decision)
         )
         core_answer = None
@@ -1409,7 +1409,8 @@ async def respond(update,context):
         if (not artifact_consultation or artifact_consultation.get("status") != "advice_received") and not creative_life_needs_model:
             core_answer = core_respond(
                 content, context=context_text, has_image=bool(image_bytes),
-                life_state=life_state_for_core,\n                variant_seed=hashlib.sha256(\n                    (str(chat_id) + ':' + str(msg.message_id) + ':' + context_text).encode('utf-8')\n                ).hexdigest()[:16],
+                life_state=life_state_for_core,
+                variant_seed=hashlib.sha256(\n                    (str(chat_id) + ':' + str(msg.message_id) + ':' + context_text).encode('utf-8')\n                ).hexdigest()[:16],
             )
         if core_answer:
             answer = core_answer
