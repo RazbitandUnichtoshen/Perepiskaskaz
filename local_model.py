@@ -178,6 +178,7 @@ def _sanitize_local_model_output(value):
     text = str(value or "")
     text = re.sub(r"</?(?:Date|Time|Location|PLACEHOLDER)\\b[^>]*>", "", text, flags=re.IGNORECASE)
     text = re.sub(r"\\[\\[SKAZ_[A-Z0-9_]+.*?\\]\\]", "", text, flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r" {2,}", " ", text)
     text = re.sub(r"[ \\t]+\\n", "\\n", text)
     return text.strip()
 
