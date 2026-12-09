@@ -79,7 +79,7 @@ def build_local_model_system_prompt(system):
                 "Единая память о знакомых в разных беседах",
             ),
             per_section_chars=175,
-            fallback_chars=900,
+            fallback_chars=750,
         )
         voice_excerpt = _compact_markdown_sections(
             voice_part,
@@ -99,7 +99,7 @@ def build_local_model_system_prompt(system):
                 "Последняя проверка перед отправкой",
             ),
             per_section_chars=145,
-            fallback_chars=1900,
+            fallback_chars=1350,
         )
     else:
         voice_excerpt = source[-1900:].strip()
