@@ -517,3 +517,13 @@ def test_leading_no_not_quite_is_classified_as_disagreement():
     assert decision["intent"] == "disagreement"
     assert decision["act"] == "challenge"
     assert decision["strategy"] == "contextual_ai"
+
+
+
+def test_leading_no_i_meant_something_else_is_classified_as_correction():
+    decision = analyze_message(
+        "Нет, я говорил не о работе.", context="Собеседник: Я устал от работы."
+    )
+    assert decision["intent"] == "correction"
+    assert decision["act"] == "repair"
+    assert decision["strategy"] == "contextual_ai"
