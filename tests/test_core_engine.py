@@ -64,7 +64,7 @@ class OfflineCoreTests(unittest.TestCase):
                 "adventure": "Разбираю найденные письма у окна.",
             },
         )
-        self.assertIn("старой башне", answer)
+        self.assertIn("в старой башне", answer)
         self.assertIn("Разбираю найденные письма", answer)
         self.assertNotIn("чердаке", answer)
 
@@ -402,7 +402,7 @@ def test_kagalot_small_talk_reports_only_grounded_local_state():
     assert decision["intent"] == "local_news"
     assert decision["can_handle_offline"] is True
     answer = respond("Что нового в Кагалоте?", life_state=state)
-    assert "больших новостей пока нет" in answer
+    assert any(phrase in answer for phrase in ("больших новостей пока нет", "без громких вестей", "без городских сенсаций"))
     assert "Соляном ряду" in answer
     assert "следы старого посыльного" in answer
     assert "мелкий дождь" in answer
@@ -435,3 +435,47 @@ def test_wellbeing_reply_uses_natural_weather_sentence():
     answer = respond("Как дела?", life_state=state)
     assert "У нас сейчас мелкий дождь." in answer
     assert "Погода у нас мелкий дождь" not in answer
+
+
+
+def test_activity_small_talk_varies_without_inventing_world_state():
+    state = {
+        "location": "Соляной ряд",
+        "weather": "мелкий дождь",
+        "adventure": "Проверяю следы старого посыльного.",
+    }
+    answers = {
+        respond("Чем занимаешься?", life_state=state, variant_seed=f"activity-{index}")
+        for index in range(24)
+    }
+    assert len(answers) >= 2
+    assert all("Соляном ряду" in answer for answer in answers)
+    assert all("следы старого посыльного" in answer for answer in answers)
+
+
+def test_kagalot_news_varies_without_inventing_citywide_events():
+    state = {
+        "location": "Соляной ряд",
+        "weather": "мелкий дождь",
+        "adventure": "Проверяю следы старого посыльного.",
+    }
+    answers = {
+        respond("Что нового в Кагалоте?", life_state=state, variant_seed=f"news-{index}")
+        for index in range(24)
+    }
+    assert len(answers) >= 2
+    assert all("Кагалоте" in answer for answer in answers)
+    assert all("Соляном ряду" in answer for answer in answers)
+    assert all("следы старого посыльного" in answer for answer in answers)
+    assert all("мелкий дождь" in answer for answer in answers)
+
+
+def test_weather_small_talk_is_not_forced_to_end_with_a_question():
+    state = {"location": "Соляной ряд", "weather": "мелкий дождь"}
+    answers = {
+        respond("Как погода?", life_state=state, variant_seed=f"weather-{index}")
+        for index in range(24)
+    }
+    assert len(answers) >= 2
+    assert all("мелкий дождь" in answer for answer in answers)
+    assert any("?" not in answer for answer in answers)

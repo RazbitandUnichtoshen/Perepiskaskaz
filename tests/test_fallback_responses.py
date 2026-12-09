@@ -88,3 +88,46 @@ def test_dialogue_seed_is_passed_to_offline_core(monkeypatch):
     answer = ordinary_fallback(42, "Привет!", seed="dialogue-turn-17")
     assert answer == "Ответ ядра."
     assert calls[0][1]["variant_seed"] == "dialogue-turn-17"
+
+
+
+def test_contextual_followup_fallback_keeps_the_previous_thread_without_inventing():
+    answer = ordinary_fallback(
+        12, "А почему именно он?",
+        context_text="Собеседник: Кто построил башню?\nСказ: Башню построил мастер Орден.",
+    )
+    assert "мастер Орден" in answer
+    assert "не стану выдумывать" in answer or "нет" in answer
+
+
+def test_correction_fallback_accepts_the_user_repair_without_defensiveness():
+    answer = ordinary_fallback(
+        12, "Нет, я имел в виду другую башню.",
+        context_text="Собеседник: Расскажи о башне.\nСказ: Ты говоришь о Счётной башне.",
+    )
+    assert "Поправку принял" in answer or "свернул не туда" in answer
+
+
+def test_disagreement_fallback_does_not_agree_automatically():
+    answer = ordinary_fallback(
+        12, "Нет, я не согласен.",
+        context_text="Собеседник: Это опасно.\nСказ: Думаю, это безопасно.",
+    )
+    assert "не буду упираться" in answer or "слишком уверенно" in answer
+
+
+def test_contextual_advice_fallback_does_not_ask_the_user_to_repeat_the_story():
+    answer = ordinary_fallback(
+        12, "Что мне делать?",
+        context_text="Собеседник: Я откладываю важную работу и уже боюсь сорвать срок.\nСказ: Понимаю.",
+    )
+    assert "не буду заставлять повторять" in answer or "не просить пересказывать" in answer
+    assert "не хватает самой ситуации" not in answer.lower()
+
+
+def test_contextual_support_fallback_remembers_the_disclosed_context():
+    answer = ordinary_fallback(
+        12, "Мне всё ещё тяжело.",
+        context_text="Собеседник: Вчера я рассказал о тяжёлой утрате.\nСказ: Я слушаю.",
+    )
+    assert "повторять" in answer.lower() or "не забыл" in answer.lower()

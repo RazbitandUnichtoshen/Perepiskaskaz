@@ -159,6 +159,8 @@ def _location_phrase(value: str) -> str:
     location = str(value or "").strip()
     if not location:
         return ""
+    if re.match(r"^(?:в|на|у|за|под|около|возле|перед)\s+", location, re.IGNORECASE):
+        return location
     return _LOCATION_PHRASES.get(location, f"в районе «{location}»")
 
 
@@ -225,7 +227,11 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             location = str(life_state.get("location") or "").strip()
             where = _location_phrase(location) if location else "в Кагалоте"
             where = where[0].upper() + where[1:] + " "
-            return f"{where}сейчас {weather.lower()}. А у вас там как?"
+            return _choose_variant((
+                f"{where}сейчас {weather.lower()}. А у вас там как?",
+                f"Сейчас у меня {weather.lower()}; нахожусь {_location_phrase(location) if location else 'в Кагалоте'}.",
+                f"У нас {weather.lower()} {_location_phrase(location) if location else 'в Кагалоте'}. Погода сегодня не балует.",
+            ), context=context, seed=f"{variant_seed}:{text}")
     if re.search(r"\b(?:что нового в кагалоте|как там кагалот|что происходит в кагалоте|какие новости в кагалоте)\b", lower) and life_state:
         location = str(life_state.get("location") or "").strip()
         activity = str(life_state.get("adventure") or "").strip()
@@ -234,20 +240,32 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
                    f"У нас сейчас {weather.lower()}." if weather else ""]
         details = [part for part in details if part]
         if details:
-            return "В Кагалоте больших новостей пока нет. " + " ".join(details)
-        return "Пока свежих вестей нет. Не стану выдавать старый слух за сегодняшнюю новость."
+            opening = _choose_variant((
+                "В Кагалоте больших новостей пока нет.",
+                "В Кагалоте пока без громких вестей.",
+                "В Кагалоте пока без городских сенсаций.",
+            ), context=context, seed=f"{variant_seed}:{text}")
+            return opening + " " + " ".join(details)
+        return _choose_variant((
+            "Пока свежих вестей нет. Не стану выдавать старый слух за сегодняшнюю новость.",
+            "Надёжных новостей пока не добыл. Старые слухи за сегодняшние выдавать не стану.",
+        ), context=context, seed=f"{variant_seed}:{text}")
     if re.search(r"\b(?:чем занимаешься|что делаешь|что поделываешь|как проводишь время)\b", lower) and life_state:
         location = str(life_state.get("location") or "").strip()
         activity = str(life_state.get("adventure") or "").strip()
         weather = str(life_state.get("weather") or "").strip()
-        details = [
-            f"Сейчас я { _location_phrase(location) }." if location else "",
-            activity,
-            f"За окном {weather.lower()}." if weather else "",
-        ]
-        details = [part for part in details if part]
-        if details:
-            return " ".join(details)
+        location_text = _location_phrase(location) if location else ""
+        weather_text = f" За окном {weather.lower()}." if weather else ""
+        if activity and location_text:
+            options = (
+                f"Сейчас я {location_text}. {activity}{weather_text}",
+                f"{activity} Я сейчас {location_text}.{weather_text}",
+                f"Я сейчас {location_text}; {activity[0].lower() + activity[1:]}{weather_text}",
+            )
+        else:
+            details = [f"Сейчас я {location_text}." if location_text else "", activity, weather_text]
+            options = (" ".join(part for part in details if part),)
+        return _choose_variant(options, context=context, seed=f"{variant_seed}:{text}")
 
     if re.search(r"\b(?:как дела|как ты|как поживаешь|как сам)\b", lower):
         if life_state:
@@ -437,9 +455,9 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
     # Short conditional follow-ups often make no sense without the previous turn.
     # Route them before the generic question detector so the director preserves the thread.
     if re.search(
-        r"^(?:а почему|почему так|и что дальше|а дальше|а как же|но ведь|"
-        r"а если|а что если|а что насч[её]т|а насч[её]т|в таком случае|"
-        r"и тогда|а потом|что будет если|допустим|предположим)\b",
+        r"^(?:а почему|почему так|почему|и что дальше|и что|и дальше|а что дальше|а что потом|"
+        r"а дальше|а как же|но ведь|а если|а что если|а что насч[её]т|а насч[её]т|"
+        r"в таком случае|и тогда|а потом|что будет если|допустим|предположим)\b",
         lower,
     ):
         result.update(intent="follow_up", act="continue_topic", confidence=0.82,

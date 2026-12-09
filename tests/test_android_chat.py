@@ -159,3 +159,23 @@ def test_android_chat_loop_migrates_legacy_json_and_refreshes_from_sqlite(tmp_pa
         assert seen["legacy"][0]["text"] == "Старая реплика"
         assert android_chat.load_history(tmp_path) == load()
     asyncio.run(run())
+
+
+
+def test_dialogue_director_treats_agreement_as_an_answer_not_a_new_question():
+    directive = bot.android_dialogue_directive({"intent": "agreement"})
+    assert "не задавай тот же вопрос снова" in directive
+    assert "оставь паузу" in directive
+
+
+def test_dialogue_director_allows_a_conversation_to_breathe():
+    directive = bot.android_dialogue_directive({"intent": "acknowledgment"})
+    assert "не заставляй собеседника развивать тему" in directive
+    assert "естественно дышать" in directive
+
+
+def test_dialogue_director_keeps_greetings_and_farewells_unforced():
+    greeting = bot.android_dialogue_directive({"intent": "greeting"})
+    farewell = bot.android_dialogue_directive({"intent": "farewell"})
+    assert "Ответь тепло и коротко" in greeting
+    assert "не открывай новую тему вопросом" in farewell
