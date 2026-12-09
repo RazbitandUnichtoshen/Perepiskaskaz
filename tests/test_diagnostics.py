@@ -395,3 +395,71 @@ class AndroidPanelDiagnosticUploadTests(unittest.TestCase):
 
         assert result is False
         assert FakeSession.put_called is False
+
+class AggregateHealthSnapshotTests(unittest.TestCase):
+    def test_snapshot_combines_database_runtime_and_metadata_without_reading_status_contents(self):
+        import sqlite3
+        from ai_runtime_state import AIRuntimeState
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            database = root / "group_chronicle.db"
+            with sqlite3.connect(database) as connection:
+                connection.execute("CREATE TABLE sample(value TEXT)")
+                connection.execute("INSERT INTO sample VALUES ('must not appear in health output')")
+            runtime_status = root / "runtime.status"
+            runtime_status.write_text("Bearer do-not-read-this-secret", encoding="utf-8")
+            panel_state = root / "owner_panel" / "state.json"
+            panel_state.parent.mkdir()
+            panel_state.write_text('{"draft_text":"private owner draft must not appear"}', encoding="utf-8")
+            log_path = root / "diagnostics.jsonl"
+            log_path.write_text(
+                json.dumps({"timestamp":"2026-12-09T12:00:00Z","event":"runtime_started","message":"not allowlisted"}) + "\n"
+                + json.dumps({"timestamp":"2026-12-09T12:01:00Z","event":"provider_timeout"}) + "\n",
+                encoding="utf-8",
+            )
+            state = AIRuntimeState()
+            assert state.local_model_lock.acquire(blocking=False)
+            try:
+                snapshot = diagnostics.build_health_snapshot(
+                    runtime_state=state,
+                    db_path=database,
+                    status_paths={"runtime": runtime_status, "owner_panel": panel_state},
+                    diagnostics_path=log_path,
+                )
+            finally:
+                state.local_model_lock.release()
+
+        rendered = json.dumps(snapshot, ensure_ascii=False)
+        assert snapshot["database"]["readable"] is True
+        assert snapshot["database"]["quick_check_ok"] is True
+        assert snapshot["database"]["integrity_check_ok"] is True
+        assert snapshot["runtime"]["local_model_lock_locked"] is True
+        assert snapshot["runtime"]["request_lock_locked"] is False
+        assert snapshot["diagnostics"]["event_count"] == 2
+        assert snapshot["diagnostics"]["latest_event"] == "provider_timeout"
+        assert snapshot["status_files"]["owner_panel"]["exists"] is True
+        assert "must not appear" not in rendered
+        assert "do-not-read-this-secret" not in rendered
+        assert "private owner draft" not in rendered
+        assert str(root) not in rendered
+
+    def test_snapshot_reports_missing_and_corrupt_files_without_mutating_them(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            missing = root / "missing.db"
+            corrupt = root / "corrupt.db"
+            corrupt.write_bytes(b"not sqlite")
+            before = corrupt.read_bytes()
+            snapshot = diagnostics.build_health_snapshot(
+                db_path=missing,
+                status_paths={"runtime": ""},
+                diagnostics_path=root / "missing.jsonl",
+            )
+            assert snapshot["database"]["exists"] is False
+            assert snapshot["status_files"]["runtime"]["configured"] is False
+            assert snapshot["diagnostics"]["exists"] is False
+            damaged = diagnostics.build_health_snapshot(db_path=corrupt, status_paths={}, diagnostics_path=root / "missing.jsonl")
+            assert damaged["database"]["exists"] is True
+            assert damaged["database"]["readable"] is False
+            assert corrupt.read_bytes() == before
+

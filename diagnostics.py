@@ -272,6 +272,90 @@ def inspect_sqlite_database(db_path=None):
     return result
 
 
+def _file_metadata(path):
+    """Return file metadata only; never read status-file contents."""
+    if not path:
+        return {"configured": False, "exists": False, "size_bytes": 0, "age_seconds": None}
+    target = Path(path)
+    try:
+        stat = target.stat()
+    except OSError:
+        return {"configured": True, "exists": False, "size_bytes": 0, "age_seconds": None}
+    age = max(0, int(datetime.now(timezone.utc).timestamp() - stat.st_mtime))
+    return {"configured": True, "exists": target.is_file(), "size_bytes": stat.st_size, "age_seconds": age}
+
+
+def _diagnostic_log_summary(path):
+    """Read only allowlisted operational log records and retain event names/timestamps."""
+    summary = {"exists": False, "size_bytes": 0, "event_count": 0, "latest_event": None,
+               "latest_event_at": None, "event_counts": {}, "error_type": None}
+    target = Path(path)
+    try:
+        if not target.is_file():
+            return summary
+        summary["exists"] = True
+        summary["size_bytes"] = target.stat().st_size
+        counts = {}
+        latest = None
+        with target.open("r", encoding="utf-8", errors="replace") as handle:
+            for raw_line in handle:
+                try:
+                    item = json.loads(raw_line)
+                except (TypeError, ValueError):
+                    continue
+                if not isinstance(item, dict):
+                    continue
+                event = _safe(item.get("event"), 80)
+                timestamp = _safe(item.get("timestamp"), 48)
+                if not event:
+                    continue
+                counts[event] = counts.get(event, 0) + 1
+                summary["event_count"] += 1
+                if timestamp and (latest is None or timestamp > latest[0]):
+                    latest = (timestamp, event)
+        summary["event_counts"] = counts
+        if latest:
+            summary["latest_event_at"], summary["latest_event"] = latest
+    except OSError as error:
+        summary["error_type"] = type(error).__name__
+    return summary
+
+
+def build_health_snapshot(runtime_state=None, db_path=None, status_paths=None, diagnostics_path=None):
+    """Build a read-only operational snapshot without opening conversations, prompts, or owner drafts."""
+    database = inspect_sqlite_database(db_path)
+    configured_status_paths = status_paths or {
+        "runtime": os.getenv("SKAZ_STATUS_FILE", "").strip(),
+        "owner_panel": DATA_DIR / "owner_panel" / "state.json",
+    }
+    status = {name: _file_metadata(path) for name, path in configured_status_paths.items()}
+    runtime = {}
+    if runtime_state is not None:
+        try:
+            runtime = runtime_state.health_snapshot()
+        except (AttributeError, RuntimeError, TypeError):
+            runtime = {"snapshot_error": "RuntimeStateUnavailable"}
+    return {
+        "schema_version": 1,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "database": {
+            "exists": bool(database.get("exists")),
+            "size_bytes": int(database.get("size_bytes") or 0),
+            "readable": bool(database.get("readable")),
+            "quick_check_ok": database.get("quick_check") == ["ok"],
+            "integrity_check_ok": database.get("integrity_check") == ["ok"],
+            "wal_present": bool(database.get("wal_present")),
+            "shm_present": bool(database.get("shm_present")),
+            "error_type": database.get("error_type"),
+        },
+        "runtime": runtime,
+        "status_files": status,
+        "diagnostics": _diagnostic_log_summary(
+            diagnostics_path if diagnostics_path is not None else DIAGNOSTICS_FILE
+        ),
+    }
+
+
 def record_sqlite_health(db_path=None):
     """Inspect the active SQLite file read-only and persist only non-content health metadata."""
     snapshot = inspect_sqlite_database(db_path)
