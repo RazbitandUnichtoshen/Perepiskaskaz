@@ -1271,7 +1271,7 @@ async def respond(update,context):
         # turns are routed to OpenRouter/Qwen; their failure falls back again
         # through the deterministic core before ordinary canned dialogue.
         creative_life_needs_model = bool(creative_life_context) and dialogue_decision["intent"] not in {"crisis", "crisis_support", "emotional_support", "self_harm", "emergency", "safety"}
-        if (not artifact_consultation or artifact_consultation.get("status") != "advice_received") and dialogue_decision["can_handle_offline"] and not creative_life_needs_model:
+        if (not artifact_consultation or artifact_consultation.get("status") != "advice_received") and not creative_life_needs_model:
             core_answer = core_respond(
                 content, context=context_text, has_image=bool(image_bytes),
                 life_state=life_state_for_core, variant_seed=str(chat_id),
