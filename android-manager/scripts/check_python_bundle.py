@@ -12,8 +12,38 @@ third_party = {"aiohttp", "dotenv", "telegram", "java"}
 
 if not GRADLE.is_file() or "include '*.py'" not in GRADLE.read_text(encoding="utf-8"):
     errors.append("Gradle must copy every root-level *.py module into Chaquopy.")
-if not CREATIVE.is_dir() or "copySkazCreative" not in GRADLE.read_text(encoding="utf-8"):
+gradle_source = GRADLE.read_text(encoding="utf-8") if GRADLE.is_file() else ""
+if not CREATIVE.is_dir() or "copySkazCreative" not in gradle_source:
     errors.append("Android APK must package creative/ Markdown into app assets for the runtime.")
+creative_docs = sorted(path for path in CREATIVE.rglob("*") if path.is_file() and path.suffix.casefold() == ".md") if CREATIVE.is_dir() else []
+if not creative_docs:
+    errors.append("The creative workshop must contain at least one Markdown document.")
+if 'include "**/*.md"' not in gradle_source:
+    errors.append("Android creative asset task must include nested Markdown documents.")
+service_path = ROOT / "android-manager" / "app" / "src" / "main" / "java" / "com" / "skaz" / "manager" / "BotRuntimeService.java"
+chat_path = service_path.with_name("ChatActivity.java")
+entry_path = ROOT / "android_entry.py"
+bot_path = ROOT / "bot.py"
+if service_path.is_file():
+    service_source = service_path.read_text(encoding="utf-8")
+    if 'copyAssetTree("creative", creative)' not in service_source and 'replaceAssetTree("creative", creative)' not in service_source:
+        errors.append("Android runtime must copy the packaged creative workshop into app-private storage.")
+    if '"run_local_chat"' not in service_source:
+        errors.append("Android service must expose the Telegram-independent local chat entrypoint.")
+if chat_path.is_file():
+    chat_source = chat_path.read_text(encoding="utf-8")
+    if "ACTION_LOCAL_CHAT" not in chat_source or 'CredentialStore.get(this, "telegram_token")' in chat_source:
+        errors.append("Opening ChatActivity must start local chat without requiring a Telegram token.")
+if entry_path.is_file():
+    entry_source = entry_path.read_text(encoding="utf-8")
+    if 'os.environ["TELEGRAM_BOT_TOKEN"] = ""' not in entry_source or "serve_local_chat(bot, data)" not in entry_source:
+        errors.append("Local Android chat entrypoint must clear Telegram credentials and serve only local chat IPC.")
+if bot_path.is_file():
+    bot_source = bot_path.read_text(encoding="utf-8")
+    if "from creative_context import relevant_creative, refresh_creative_docs" not in bot_source:
+        errors.append("Bot startup must import the creative workshop refresh function.")
+    if "creative_docs = refresh_creative_docs()" not in bot_source:
+        errors.append("Bot startup must refresh creative documents before reporting their count.")
 
 trees = {}
 for path in sorted(ROOT.glob("*.py")):

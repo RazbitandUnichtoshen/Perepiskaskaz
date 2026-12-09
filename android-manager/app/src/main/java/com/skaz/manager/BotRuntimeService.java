@@ -20,7 +20,10 @@ public class BotRuntimeService extends Service {
     private static final String TAG = "SkazRuntime";
     private static final String CHANNEL_ID = "skaz_bot_runtime";
     private static final int NOTIFICATION_ID = 7001;
+    public static final String ACTION_LOCAL_CHAT = "com.skaz.manager.action.LOCAL_CHAT";
+    public static final String ACTION_TELEGRAM_BOT = "com.skaz.manager.action.TELEGRAM_BOT";
     private Thread pythonThread;
+    private volatile boolean localChatOnly;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -28,48 +31,58 @@ public class BotRuntimeService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        String action = intent == null ? "start" : intent.getAction();
+        String action = intent == null
+                ? getSharedPreferences("skaz_runtime", MODE_PRIVATE).getString("runtime_mode", ACTION_TELEGRAM_BOT)
+                : intent.getAction();
         if ("stop".equals(action)) {
             stopForeground(true);
             stopSelf();
             return START_NOT_STICKY;
         }
         startForegroundCompat();
-        setStatus("Запускается встроенный Python…");
+        // Reuse an already-running worker without changing its persisted mode.
+        // In particular, opening the local chat must not turn a live Telegram
+        // service into a local-only service on the next process restart.
         if (pythonThread != null && pythonThread.isAlive()) return START_STICKY;
-
-        pythonThread = new Thread(this::runPythonBot, "skaz-python-runtime");
+        localChatOnly = ACTION_LOCAL_CHAT.equals(action);
+        getSharedPreferences("skaz_runtime", MODE_PRIVATE).edit()
+                .putString("runtime_mode", localChatOnly ? ACTION_LOCAL_CHAT : ACTION_TELEGRAM_BOT)
+                .apply();
+        setStatus(localChatOnly
+                ? "Запускается локальный чат Сказа. Telegram не используется…"
+                : "Запускается служба Сказа…");
+        pythonThread = new Thread(() -> runPythonRuntime(localChatOnly), "skaz-python-runtime");
         pythonThread.start();
         return START_STICKY;
     }
 
-    private void runPythonBot() {
+    private void runPythonRuntime(boolean localOnly) {
         try {
-            String telegram = CredentialStore.get(this, "telegram_token");
-            String openRouter = CredentialStore.get(this, "openrouter_key");
-            String model = CredentialStore.get(this, "openrouter_model");
-            String githubToken = CredentialStore.get(this, "github_diagnostics_token");
+            String telegram = localOnly ? "" : CredentialStore.get(this, "telegram_token");
+            String openRouter = readOptionalCredential("openrouter_key");
+            String model = readOptionalCredential("openrouter_model");
+            String githubToken = localOnly ? "" : readOptionalCredential("github_diagnostics_token");
             boolean openRouterEnabled = getSharedPreferences("skaz_runtime", MODE_PRIVATE)
                     .getBoolean("openrouter_enabled", true);
-            if (telegram == null || telegram.trim().isEmpty()) {
+            if (!localOnly && (telegram == null || telegram.trim().isEmpty())) {
                 setStatus("Не задан Telegram Bot Token. Открой настройки приложения.");
                 stopSelf();
                 return;
             }
             File root = new File(getFilesDir(), "skaz");
             File lore = new File(root, "lore");
-            if (!lore.exists() && !lore.mkdirs()) throw new IllegalStateException("Не удалось создать папку lore");
-            copyAssetTree("lore", lore);
+            replaceAssetTree("lore", lore);
             File creative = new File(root, "creative");
-            if (!creative.exists() && !creative.mkdirs()) throw new IllegalStateException("Не удалось создать папку creative");
-            copyAssetTree("creative", creative);
+            replaceAssetTree("creative", creative);
 
             if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
-            setStatus(!openRouterEnabled
-                    ? "Python загружен. Режим локальной Qwen3 — OpenRouter отключён."
-                    : (openRouter == null || openRouter.trim().isEmpty()
-                        ? "Python загружен. Запускаю Сказа без внешнего ИИ…"
-                        : "Python загружен. Сказ подключается к Telegram…"));
+            setStatus(localOnly
+                    ? "Python загружен. Поднимаю локальный чат без Telegram…"
+                    : (!openRouterEnabled
+                        ? "Python загружен. Режим локальной Qwen3 — OpenRouter отключён."
+                        : (openRouter == null || openRouter.trim().isEmpty()
+                            ? "Python загружен. Запускаю Сказа без внешнего ИИ…"
+                            : "Python загружен. Сказ подключается к Telegram…")));
             String localModelPath = "";
             try {
                 if (LocalModelManager.isReady(this)) {
@@ -78,11 +91,20 @@ public class BotRuntimeService extends Service {
             } catch (Exception ignored) {
                 // The deterministic offline core remains available without the model.
             }
-            Python.getInstance().getModule("android_entry").callAttr(
-                    "run_bot", telegram, openRouter,
-                    model == null ? "openrouter/free" : model,
-                    root.getAbsolutePath(), lore.getAbsolutePath(), githubToken, localModelPath, openRouterEnabled);
-            setStatus("Сказ остановлен.");
+            if (localOnly) {
+                Python.getInstance().getModule("android_entry").callAttr(
+                        "run_local_chat", openRouter,
+                        model == null ? "openrouter/free" : model,
+                        root.getAbsolutePath(), lore.getAbsolutePath(), githubToken,
+                        localModelPath, openRouterEnabled);
+            } else {
+                Python.getInstance().getModule("android_entry").callAttr(
+                        "run_bot", telegram, openRouter,
+                        model == null ? "openrouter/free" : model,
+                        root.getAbsolutePath(), lore.getAbsolutePath(), githubToken,
+                        localModelPath, openRouterEnabled);
+            }
+            setStatus(localOnly ? "Локальный чат Сказа остановлен." : "Сказ остановлен.");
             stopSelf();
         } catch (PyException e) {
             Log.e(TAG, "Python bot failed", e);
@@ -91,7 +113,36 @@ public class BotRuntimeService extends Service {
         } catch (Exception e) {
             Log.e(TAG, "Could not start embedded bot", e);
             setStatus("Не удалось запустить Сказ: " + safeMessage(e));
+            stopSelf();
         }
+    }
+
+    private String readOptionalCredential(String name) {
+        try {
+            return CredentialStore.get(this, name);
+        } catch (Exception error) {
+            // Optional AI/diagnostics settings must not prevent the offline chat from starting.
+            Log.w(TAG, "Optional setting is unavailable: " + name);
+            return "";
+        }
+    }
+
+    private void replaceAssetTree(String assetPath, File destination) throws Exception {
+        deleteRecursively(destination);
+        if (!destination.mkdirs() && !destination.isDirectory()) {
+            throw new IllegalStateException("Не удалось создать " + destination);
+        }
+        copyAssetTree(assetPath, destination);
+    }
+
+    private void deleteRecursively(File target) throws Exception {
+        if (target == null || !target.exists()) return;
+        if (target.isDirectory()) {
+            File[] children = target.listFiles();
+            if (children == null) throw new IllegalStateException("Не удалось прочитать " + target);
+            for (File child : children) deleteRecursively(child);
+        }
+        if (!target.delete()) throw new IllegalStateException("Не удалось удалить устаревший файл " + target);
     }
 
     private void copyAssetTree(String assetPath, File destination) throws Exception {

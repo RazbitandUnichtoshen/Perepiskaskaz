@@ -1,4 +1,4 @@
-import os, asyncio, logging, re, json, random, time, math
+import os, asyncio, logging, re, json, random, time, math, hashlib
 from functools import lru_cache
 from pathlib import Path
 from datetime import datetime, timezone
@@ -31,7 +31,7 @@ from local_model import (
     local_model_response_async as run_local_model_async,
 )
 from core_engine import analyze_message, respond as core_respond
-from creative_context import relevant_creative
+from creative_context import relevant_creative, refresh_creative_docs
 from creative_life import (
     build_creative_life_context, extract_creative_life_event, record_creative_life_event,
     offered_offscreen_event_ids_for_scenes,
@@ -173,13 +173,47 @@ def load_skaz_voice():
 
 SKAZ_VOICE=load_skaz_voice()
 
+def format_android_chat_history(user_text, history, limit=32):
+    """Format prior turns only; android_chat has already appended the current user turn."""
+    window = max(0, int(limit))
+    items = list(history or [])
+    items = items[-window:] if window else []
+    current = str(user_text or "").strip()
+    if (items and isinstance(items[-1], dict)
+            and items[-1].get("role") == "user"
+            and str(items[-1].get("text") or "").strip() == current):
+        items = items[:-1]
+    return "\n".join(
+        ("Собеседник" if item.get("role") == "user" else "Сказ")
+        + ": " + str(item.get("text") or "")[:1200]
+        for item in items if isinstance(item, dict)
+    )
+
+
+def android_dialogue_directive(decision):
+    """Translate the deterministic dialogue director into one concise response rule."""
+    intent = str((decision or {}).get("intent") or "unknown")
+    return {
+        "follow_up": "Продолжай именно предыдущую мысль и отвечай на короткое уточнение в её контексте; не начинай новую тему.",
+        "correction": "Признай возможное недопонимание, обнови трактовку по поправке собеседника и не защищай прежний ошибочный ответ.",
+        "clarification": "Объясни иначе и проще, при необходимости на коротком примере; не повторяй дословно прежнее объяснение.",
+        "disagreement": "Отнесись к возражению по существу: выясни различие взглядов, спокойно объясни свою позицию и не соглашайся автоматически.",
+        "emotional_support": "Сначала отреагируй на конкретные чувства и обстоятельства из контекста; не выдавай советы без просьбы и не превращай разговор в допрос.",
+        "advice": "Дай применимый совет с небольшими шагами, учитывая уже рассказанные обстоятельства; обозначь неопределённость, если фактов не хватает.",
+        "humor": "Подхвати шутку естественно и коротко, не объясняй её и не выдавливай ответную остроту.",
+        "question": "Ответь на заданный вопрос напрямую; проверь книжный канон и память, а неизвестное не заполняй догадкой.",
+        "crisis_support": "Сосредоточься на безопасности и бережной поддержке. Не романтизируй опасность; при непосредственном риске прямо предложи обратиться в экстренную службу и к человеку рядом.",
+        "wellbeing": "Ответь о собственном состоянии через конкретные события и состояние мира; избегай пустого шаблонного «всё хорошо».",
+        "activity": "Поделись конкретным занятием или планом, который подтверждается состоянием мира; не выдумывай уже случившиеся события.",
+        "local_news": "Расскажи о событиях в мире, отделяя подтверждённое от слухов и черновых сюжетных зацепок.",
+        "identity": "Сохраняй устойчивую личность Сказа из персоны и книжного мира; не превращай ответ в техническое описание модели.",
+    }.get(intent, "Поддерживай обычный разговор, отвечай на смысл реплики и не навязывай сцену или обязательный встречный вопрос.")
+
+
 async def reply_to_android_chat(user_text, history):
     """Answer in the app using the same persona, memory, world and AI router as Telegram."""
     owner_id = int(SUPERADMIN_TELEGRAM_ID)
-    history_text = "\n".join(
-        ("Собеседник" if item.get("role") == "user" else "Сказ") + ": " + str(item.get("text") or "")[:1200]
-        for item in history[-32:]
-    )
+    history_text = format_android_chat_history(user_text, history, limit=32)
     continuity_query = build_continuity_query(user_text, history_text)
     living = advance_living_world()
     snapshot = living.get("snapshot") or world_snapshot()
@@ -188,11 +222,16 @@ async def reply_to_android_chat(user_text, history):
         "weather": snapshot.get("weather"),
         "adventure": (living.get("adventure") or {}).get("summary"),
     }
+    seed_material = "\n".join(
+        str(item.get("role") or "") + ":" + str(item.get("text") or "")[:500]
+        for item in history[-12:]
+    )
+    variant_seed = hashlib.sha256(seed_material.encode("utf-8")).hexdigest()[:16]
     decision = analyze_message(user_text, context=history_text, life_state=life_state)
     if decision.get("can_handle_offline"):
         offline = core_respond(
             user_text, context=history_text, life_state=life_state,
-            variant_seed=str(owner_id),
+            variant_seed=variant_seed,
         )
         if offline:
             record_diagnostic(
@@ -224,7 +263,7 @@ async def reply_to_android_chat(user_text, history):
     creative = relevant_creative(combined_query)
     day_index = int(snapshot.get("day_index") or 0)
     life_context, offered_scenes = build_creative_life_context(
-        combined_query, day_index=day_index, allow_new=True
+        combined_query, day_index=day_index, allow_new=False
     )
     world_context = format_world_context(snapshot)
     adventure_context = format_adventure_context(living.get("adventure"))
@@ -233,6 +272,7 @@ async def reply_to_android_chat(user_text, history):
     prompt = (
         "Это личный разговор с Сказом внутри его Android-приложения. Отвечай как самостоятельный собеседник, "
         "а не как техническая справка. История приложения ниже — реальная переписка, не выдумывай события.\n\n"
+        f"ПРАВИЛО ДЛЯ ТЕКУЩЕГО ХОДА: {android_dialogue_directive(decision)}\n\n"
         f"КАНОН КНИГ:\n{canon}\n\n"
         f"ТВОРЧЕСКАЯ МАСТЕРСКАЯ (черновики, не канон):\n{creative or 'Нет подходящих материалов.'}\n\n"
         f"ПРЕДЛОЖЕННЫЕ СЦЕНЫ ЛИЧНОЙ ЖИЗНИ (не прожиты до выбора):\n{life_context or 'Нет подходящей сцены.'}\n\n"
@@ -243,8 +283,13 @@ async def reply_to_android_chat(user_text, history):
         f"ПРЕЖНИЕ ОТВЕТЫ СКАЗА:\n{diary_text or 'Пока нет.'}\n\n"
         f"ИСТОРИЯ ЭТОГО ЧАТА:\n{history_text}\n\n"
         f"ТЕКУЩЕЕ СООБЩЕНИЕ:\n{user_text}\n\n"
-        "Отвечай по существу, обычно 1–5 предложений. Не повторяй недавние формулировки, "
-        "не задавай вопрос автоматически. Не выдумывай воспоминания и не раскрывай другим людям личный контекст. "
+        "Отвечай по существу, обычно 1–5 предложений. Не повторяй недавние формулировки и не начинай каждый ответ одинаково. "
+        "Меняй естественный ритм: иногда короткая реплика, иногда небольшое наблюдение, иногда подробный ответ. "
+        "Не добавляй фэнтезийную метафору в каждую фразу; странность должна появляться к месту. "
+        "Не задавай вопрос автоматически: иногда достаточно отреагировать, пошутить, возразить или поделиться собственным мнением. "
+        "Не соглашайся автоматически и не льсти. Если собеседник ошибается, мягко скажи об этом. "
+        "Подхватывай конкретные детали последних сообщений, но не пересказывай их. "
+        "Не выдумывай воспоминания и не раскрывай другим людям личный контекст. "
         "Если сцена предлагает выбор, оставь пользователю возможность придумать собственное действие, отказаться или сменить тему. "
         "Сцену можно записать в летопись только после реального выбора и служебной метки события."
     )
@@ -252,7 +297,27 @@ async def reply_to_android_chat(user_text, history):
         "\n\nОСОБАЯ СВЯЗЬ С ДЕМЕНЦИЕЙ: этот Android-чат открыт владельцем, которого Сказ знает как Деменцию. "
         "Это факт отдельной биографии Telegram-Сказа, не книжный канон. Относись с доверием, но не льсти и не соглашайся автоматически."
     )
-    answer = await ask_ai(system, prompt, temperature=0.72)
+    try:
+        answer = await ask_ai(system, prompt, temperature=0.78)
+    except Exception as error:
+        log.warning("Android chat AI route failed; using in-character fallback (%s)",
+                    type(error).__name__)
+        record_diagnostic(
+            "android_chat_ai_fallback",
+            component="android_chat",
+            error_type=type(error).__name__,
+            strategy="offline_fallback",
+        )
+        answer = _ordinary_fallback(
+            owner_id,
+            user_text,
+            context_text=history_text,
+            seed=variant_seed,
+            life_state=life_state,
+            user_id=owner_id,
+        )
+        if not answer:
+            answer = "Связь с моей головой сейчас не лучшая. Но я здесь и могу тебя выслушать."
     cleaned, event = extract_creative_life_event(answer, offered_scenes)
     if event:
         record_creative_life_event(event, day_index, datetime.now(timezone.utc).isoformat())
@@ -2219,8 +2284,12 @@ def main():
         log.error("SQLite startup health check did not pass; details recorded without conversation data")
     else:
         log.info("SQLite startup health check passed; database_size_bytes=%s", database_health.get("size_bytes", 0))
-    log.info("Loaded %s lore files",len(LORE_DOCS))
-    log.info("Loaded %s creative workshop files (draft-only)",len(CREATIVE_DOCS))
+    log.info("Loaded %s lore files", len(LORE_DOCS))
+    creative_docs = refresh_creative_docs()
+    if creative_docs:
+        log.info("Loaded %s creative workshop files (draft-only)", len(creative_docs))
+    else:
+        log.error("Creative workshop is missing or empty; story retrieval is unavailable")
     app=Application.builder().token(TOKEN).post_init(start_background_loops).build()
     # Archive all slash-commands, but allow only the owner to execute them.
     app.add_handler(MessageHandler(filters.COMMAND, owner_only_commands), group=-2)

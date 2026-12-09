@@ -54,7 +54,7 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
     query = re.sub(r"@\w+", " ", raw)
     query = re.sub(r"(?i)(?<![\w])сказ(?![\w])[:,]?", " ", query).strip(" \t\n,.:;!?—-")
     lowered = query.casefold()
-    core_answer = core_respond(query, context=context_text, has_image=has_image, life_state=life_state)
+    core_answer = core_respond(query, context=context_text, has_image=has_image, life_state=life_state, variant_seed=str(seed or ""))
     if core_answer is not None:
         return core_answer
 

@@ -373,11 +373,30 @@ public class MainActivity extends Activity {
                 showStatus("Не удалось прочитать защищённые настройки: " + e.getMessage());
                 return;
             }
+            service.setAction(BotRuntimeService.ACTION_TELEGRAM_BOT);
             try {
-                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(service);
-                else startService(service);
-                showStatus("Запускаю встроенный Python и Сказа. Termux не требуется.");
-                handler.postDelayed(this::refreshFiles, 2500);
+                String currentMode = getSharedPreferences("skaz_runtime", MODE_PRIVATE)
+                        .getString("runtime_mode", "");
+                if (BotRuntimeService.ACTION_LOCAL_CHAT.equals(currentMode)) {
+                    // The local-only worker has no Telegram client. Restart it explicitly
+                    // in bot mode instead of silently reusing the wrong runtime.
+                    stopService(service);
+                    handler.postDelayed(() -> {
+                        try {
+                            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(service);
+                            else startService(service);
+                            showStatus("Запускаю Telegram-службу Сказа. Локальный чат останется доступен.");
+                            handler.postDelayed(this::refreshFiles, 2500);
+                        } catch (Exception error) {
+                            showStatus("Android не разрешил запуск фоновой службы: " + error.getMessage());
+                        }
+                    }, 600);
+                } else {
+                    if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(service);
+                    else startService(service);
+                    showStatus("Запускаю встроенный Python и Сказа. Termux не требуется.");
+                    handler.postDelayed(this::refreshFiles, 2500);
+                }
             } catch (Exception e) {
                 showStatus("Android не разрешил запуск фоновой службы: " + e.getMessage());
             }

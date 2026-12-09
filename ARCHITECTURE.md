@@ -1,6 +1,6 @@
 # Архитектура Сказа
 
-Последняя актуализация: 2026-12-08.
+Последняя актуализация: 2026-12-09. Python Validate #1830: 470 passed, 3 subtests; APK/Gradle не запускались.
 
 Эта карта объясняет, какой модуль владеет какой ответственностью, как проходит сообщение и где безопасно делать изменения. Перед добавлением функции сверяй эту карту, затем FEATURE_REGISTRY.md и тесты.
 
@@ -16,18 +16,27 @@
 8. **`telegram_delivery.py`** отправляет части ответа последовательно и возвращает Telegram message IDs; ошибка доставки пробрасывается вызывающему коду. `bot.py` сохраняет ответ в дневник только после успешного завершения отправки всех частей.
 9. **`storage.py`** хранит входящие сообщения, личную/групповую память и дневник ответов; отдельные `telegram_message_receipts` атомарно блокируют повторную обработку одного `(chat_id, message_id)`. `bot.py` планирует архивную синхронизацию и диагностику.
 
+## Локальный Android-чат без Telegram
+
+1. Android ChatActivity пишет запрос в app-private IPC inbox и запускает BotRuntimeService с явным действием ACTION_LOCAL_CHAT. Экран не читает Telegram Bot Token и не требует его наличия.
+2. Если Telegram-служба уже работает, её существующий android_chat_loop обслуживает локальный IPC без переключения режима. Если службы нет, BotRuntimeService вызывает android_entry.run_local_chat.
+3. run_local_chat очищает TELEGRAM_BOT_TOKEN, загружает ту же персону, книжный retrieval, creative retrieval, память, состояние мира и AI router, затем запускает android_chat_loop и независимый living_world_loop. Он не вызывает bot.main(), Application или run_polling.
+4. Запуск Telegram из главного экрана использует отдельное ACTION_TELEGRAM_BOT. Если перед этим работал local-only режим, служба останавливается и запускается заново в Telegram-режиме. BootReceiver также явно выбирает Telegram-режим.
+5. creative_context.py рекурсивно индексирует Markdown из creative/; creative_life.py обрабатывает только валидные структурированные блоки SKAZ_LIFE_STORY. Черновики не становятся воспоминаниями без подтверждённого отыгрыша.
+
 ## Владение модулями
 
 | Модуль | Основная ответственность | Не должен делать |
 |---|---|---|
 | `telegram_delivery.py` | Последовательная отправка частей ответа и возврат Telegram message IDs; ошибки доставки пробрасываются вызывающему коду | Не записывать дневник/архив и не решать доменную логику |
-| `bot.py` | Telegram-адаптер и оркестратор: handlers, контекст, маршрутизация, вызовы доменов; загрузка lore и кэшируемый BM25 retrieval книжного канона | Содержать длинные наборы fallback-фраз, SQL-схему или логику NPC |
+| `bot.py` | Telegram-адаптер и оркестратор, а также общий callback личного Android-чата; контекст, маршрутизация, домены, книжный и творческий retrieval | Содержать длинные наборы fallback-фраз, SQL-схему или логику NPC |
 | `core_engine.py` | Чистое офлайн-ядро: классификация и детерминированные ответы | Читать БД, обращаться к Telegram/HTTP, менять мир |
 | `ai_runtime_state.py` | Состояние очереди AI, блокировка локального native inference, дедупликация уведомления о квоте и запись runtime-status | Не содержит Telegram handlers, сетевых вызовов, SQLite или Android UI |
 | `ai_orchestrator.py` | Арбитраж AI-запросов: приоритет ответов людям, defer фоновых задач, timeout ожидания очереди, circuit breaker провайдера и выбор локального fallback | Владеть Telegram handlers, HTTP transport или Android Java bridge |
 | `ai_gateway.py` | HTTP-транспорт OpenRouter: payload, модельный failover, retry, timeout и обработка ответов провайдера; настройки и callbacks внедряются снаружи | Владеть Telegram-контекстом, очередью запросов, локальным Android runtime или SQLite |
 | `local_model.py` | Компактирование системного промпта и безопасный вызов Android LiteRT-LM; блокировка зависшего native inference, timeout и диагностика через callbacks | Владеть очередью запросов, Telegram, OpenRouter или SQLite |
-| `fallback_responses.py` | Последний резервный текстовый ответ при ошибке ИИ; защита от повторов | Владеть хранением; получает `get_skaz_diary_fn`, `search_messages_fn`, `is_enabled_fn` через dependency injection |
+| `creative_context.py`, `creative_life.py` | Рекурсивный draft-only Markdown retrieval с stat-signature cache; структурированные сцены, проверка выбора и запись только подтверждённых событий личной летописи | Подменять книжный канон или автоматически превращать черновик в воспоминание |
+| `fallback_responses.py` | Последний резервный текстовый ответ при ошибке ИИ; защита от повторов и передача seed вариативности в офлайн-ядро | Владеть хранением; получает `get_skaz_diary_fn`, `search_messages_fn`, `is_enabled_fn` через dependency injection |
 | `storage.py` | SQLite schema, запросы, миграции, атомарные переходы состояния, receipts Telegram и локальный FTS5/BM25-поиск с fallback; consent-safe выборки отложенного анализа памяти | Решать, что должен сказать Сказ, или оркестрировать игровые циклы |
 | `conversation_memory.py` | Чистые функции разбора, валидации, объединения и форматирования continuity | Открывать SQLite или смешивать личную память с групповой |
 | `world.py` | География, время и снимок текущего мира | Продвигать NPC-жизнь или обрабатывать Telegram |

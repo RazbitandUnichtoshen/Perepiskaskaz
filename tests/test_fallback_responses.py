@@ -1,5 +1,6 @@
 import unittest
 
+import fallback_responses
 from fallback_responses import ordinary_fallback
 
 
@@ -73,3 +74,17 @@ class FallbackResponsesTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+def test_dialogue_seed_is_passed_to_offline_core(monkeypatch):
+    calls = []
+
+    def fake_core(message, **kwargs):
+        calls.append((message, kwargs))
+        return "Ответ ядра."
+
+    monkeypatch.setattr(fallback_responses, "core_respond", fake_core)
+    answer = ordinary_fallback(42, "Привет!", seed="dialogue-turn-17")
+    assert answer == "Ответ ядра."
+    assert calls[0][1]["variant_seed"] == "dialogue-turn-17"

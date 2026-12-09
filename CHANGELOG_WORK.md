@@ -812,3 +812,33 @@
 - README, политика памяти/архивов, протокол хранителя, PROJECT_MEMORY и TODO приведены к запрету дальнейшей выгрузки/коммита пользовательских данных.
 - Требуется отдельное действие владельца: сделать репозиторий приватным через настройки GitHub и проверить, какие пользователи имели доступ. Этот исполнитель не имеет доступного действия для изменения visibility.
 - CI для этого пакета ещё не запускался.
+
+
+
+## 2026-12-09 — исправление creative retrieval и локального Android-чата
+
+- Исправлена ошибка старта: bot.py обращался к CREATIVE_DOCS, который не импортировался. Теперь startup вызывает refresh_creative_docs() и пишет явную диагностику, если мастерская пуста.
+- creative_context.py рекурсивно загружает .md/.MD, читает UTF-8 с BOM, изолирует повреждённые файлы и предоставляет безопасную сводку состояния каталога.
+- Android ChatActivity больше не требует Telegram Bot Token и запускает ACTION_LOCAL_CHAT. Отдельный android_entry.run_local_chat очищает TELEGRAM_BOT_TOKEN и запускает только локальный IPC loop; Telegram polling не создаётся.
+- Если Telegram runtime уже работает, открытие чата использует существующий android_chat_loop и не меняет режим службы. Главный экран и BootReceiver используют явный ACTION_TELEGRAM_BOT.
+- Android service теперь синхронизирует packaged lore/ и creative/ assets, удаляя устаревшие файлы перед копированием. Bundle audit проверяет эти пути и раздельные entrypoints.
+- Для локального диалога добавлен seed от последних реплик, он передаётся в офлайн-ядро и fallback. Общие вопросы о самочувствии больше не запускают новую сюжетную сцену автоматически.
+- Добавлены regression tests для Creative docs discovery, local-only service, mode persistence и вариативности fallback.
+- **Проверки ещё не запускались на этой ветке. APK/Gradle-сборка намеренно не запускалась по распоряжению владельца.** Не считать изменения готовыми до Python CI и последующего code review.
+
+
+
+- Дополнительная проверка Validate #1815 (run 48250260278) на HEAD `1fdb46dae77dd1a04dc430778839a10627af984e`: Android bundle audit прошёл (29 root Python modules, 27 reachable modules), compileall прошёл, synthetic dialogue lab прошёл, полный pytest — **465 passed, 3 subtests passed**.
+- В Android chat prompt исключено повторное включение текущего user-turn в недавнюю историю: текущая реплика передаётся только отдельным полем. Добавлены тесты для обычного, уже добавленного и нулевого history window.
+- APK/Gradle-сборка и физический Android-тест не запускались. Изменения находятся в рабочей ветке, не в main.
+
+
+- Финальная проверка текущего пакета: Validate #1822 (run 48250731240) — success, **467 passed, 3 subtests passed**. Android bundle audit проверил 29 root Python modules и 27 достижимых модулей Android startup; compileall и synthetic dialogue lab прошли.
+- Creative retrieval оптимизирован: stat-signature cache перечитывает содержимое мастерской только при изменении набора файлов или их метаданных. Добавлены тесты кэширования, добавления нового документа и изоляции альтернативного каталога.
+- APK/Gradle и физический Android не запускались; код остаётся в отдельной ветке, main не менялся.
+
+
+- Финальный кодовый прогон Validate #1830 (run 48251197819): **470 passed, 3 subtests passed**; Android bundle audit, Python compileall, synthetic dialogue lab и полный pytest завершились успешно.
+- Local-only Android runtime теперь параллельно обслуживает локальный IPC-чат и независимый living_world_loop: календарь и личный мир Сказа продолжают развиваться без Telegram polling.
+- В Android prompt добавлены директивы по типу хода (продолжение, поправка, уточнение, несогласие, поддержка, кризисная поддержка, личные новости/самочувствие), чтобы модель отвечала на реальную функцию реплики, а не только на её текст.
+- APK/Gradle-сборка и физический Android-тест по-прежнему не запускались; main не изменён.

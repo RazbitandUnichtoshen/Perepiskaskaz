@@ -15,6 +15,7 @@ public class BootReceiver extends BroadcastReceiver {
             if (CredentialStore.get(context, "telegram_token").trim().isEmpty()
                     || CredentialStore.get(context, "openrouter_key").trim().isEmpty()) return;
             Intent service = new Intent(context, BotRuntimeService.class);
+            service.setAction(BotRuntimeService.ACTION_TELEGRAM_BOT);
             if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(service);
             else context.startService(service);
         } catch (Exception ignored) {

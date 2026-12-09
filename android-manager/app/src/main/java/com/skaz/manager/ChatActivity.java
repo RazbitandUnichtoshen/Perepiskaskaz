@@ -112,7 +112,7 @@ public class ChatActivity extends Activity {
         header.addView(back, new LinearLayout.LayoutParams(-2, -2));
         root.addView(header, matchWrap());
 
-        statusView = text("Подключаю личный канал…", 0xFFFFD78A, 12);
+        statusView = text("Запускаю локальный чат…", 0xFFFFD78A, 12);
         statusView.setPadding(dp(10), dp(9), dp(10), dp(9));
         statusView.setBackgroundColor(0xFF202833);
         LinearLayout.LayoutParams statusParams = matchWrap();
@@ -158,28 +158,21 @@ public class ChatActivity extends Activity {
 
     private void startRuntimeIfConfigured() {
         try {
-            String token = CredentialStore.get(this, "telegram_token");
-            if (token == null || token.trim().isEmpty()) {
-                runtimeConfigured = false;
-                runtimeReady = false;
-                composer.setEnabled(false);
-                sendButton.setEnabled(false);
-                statusView.setText("Сначала укажи Telegram Bot Token в настройках приложения. OpenRouter необязателен.");
-                return;
-            }
             runtimeConfigured = true;
+            runtimeReady = false;
             composer.setEnabled(false);
             sendButton.setEnabled(false);
             Intent service = new Intent(this, BotRuntimeService.class);
+            service.setAction(BotRuntimeService.ACTION_LOCAL_CHAT);
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(service);
             else startService(service);
-            statusView.setText("Запускаю ядро Сказа. Чат откроется после готовности службы.");
+            statusView.setText("Запускаю локальное ядро Сказа. Telegram для этого чата не нужен.");
         } catch (Exception error) {
             runtimeConfigured = false;
             runtimeReady = false;
             composer.setEnabled(false);
             sendButton.setEnabled(false);
-            statusView.setText("Не удалось запустить Сказа: " + error.getClass().getSimpleName());
+            statusView.setText("Не удалось запустить локальное ядро: " + error.getClass().getSimpleName());
         }
     }
 
@@ -189,7 +182,7 @@ public class ChatActivity extends Activity {
         if (!statusFile.isFile()) return;
         try {
             String value = readFile(statusFile).trim();
-            boolean ready = value.contains("Сказ подключился к Telegram и готов к работе.");
+            boolean ready = value.contains("Локальный чат Сказа готов.") || value.contains("Сказ подключился к Telegram и готов к работе.");
             if (ready != runtimeReady) {
                 runtimeReady = ready;
                 composer.setEnabled(ready);
@@ -200,7 +193,7 @@ public class ChatActivity extends Activity {
             } else if (value.contains("Ошибка") || value.contains("Не удалось") || value.toLowerCase().contains("не задан")) {
                 statusView.setText(value);
             } else if (pendingId.isEmpty()) {
-                statusView.setText("Подключаю Сказа… " + value);
+                statusView.setText("Готовлю чат… " + value);
             }
         } catch (Exception error) {
             runtimeReady = false;

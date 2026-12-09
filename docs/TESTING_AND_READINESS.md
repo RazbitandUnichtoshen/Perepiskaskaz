@@ -128,3 +128,15 @@
 - Validate #1224 failed one new subprocess test because its child process resolved `SKAZ_DATA_DIR/group_chronicle.db` while the parent fixture inspected a different filename. The fixture was corrected to point both processes at the exact same app-data database path.
 - Validate #1228 exercised the corrected subprocess tests successfully, but the overall suite had one unrelated failure in the newly added owner-panel late-event test: it assumed the target event would be the first calendar row. The assertion now locates the event by its stable `action_id` before checking `expired`.
 - This test-only correction is awaiting the next normal push CI. No Actions rerun or manual dispatch was used.
+
+
+## Проверка local-chat и creative retrieval — 2026-12-09
+
+Рабочая ветка `fix/local-chat-runtime-and-creative-retrieval`, Validate #1830 (run 48251197819), HEAD `1fdb46dae77dd1a04dc430778839a10627af984e`:
+- Android bundle audit: success; 29 root Python modules packaged, 27 modules reachable from Android startup.
+- Python compileall: success.
+- Synthetic production dialogue lab: success.
+- Full pytest: **470 passed, 3 subtests passed**.
+- Android Gradle/APK build intentionally not run; physical device and live Telegram checks remain outstanding.
+
+- Local-only runtime additionally runs the autonomous world heartbeat and the prompt receives the dialogue director's turn-specific instruction. Neither starts Telegram.
