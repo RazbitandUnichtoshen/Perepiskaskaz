@@ -32,7 +32,7 @@
 ## Рабочее состояние
 
 - Основная ветка: `main`; PR #28 уже слит. Текущий актуальный HEAD сверять через GitHub перед каждым новым изменением.
-- Последняя полная проверка PR #28: оба check-run на HEAD `2e9bf2c5c08a896e3a7ce5b99fbd2eacbf7d92ff` — SUCCESS; контрольная точка полного suite: **508 passed, 4 subtests passed**.
+- Последняя полная проверка PR #29 после слияния: Validate run `48354410263` — SUCCESS; **69 core tests**, полный suite **510 passed, 4 subtests**.
 - Последний CI после включения явного no-AI шага: Validate run `48353494597` — SUCCESS; core `67 passed, 4 subtests`, полный suite `508 passed, 4 subtests`.
 - Последние пакеты подключили read-only health snapshot к owner panel и расширили synthetic dialogue golden set до 100 кейсов; новые routing edge cases исправлены. Android bundle audit, Python compileall, synthetic production dialogue replay и полный pytest suite прошли.
 - В CI успешно прошли Android Python bundle audit, compileall, synthetic production dialogue regression и полный Python suite.
@@ -52,6 +52,7 @@
 - Windows/Android не тестировались на физических устройствах в этой сессии; проверены код, CI и Android bundle audit.
 
 ### Диалоговое ядро
+- Исправлен порядок распознавания явного отрицания суицидального намерения: фраза «не хочу умереть» больше не ловится как положительный сигнал из-за совпадения подстроки; отдельный положительный риск в той же реплике по-прежнему имеет приоритет. PR #29, два regression tests, CI green.
 - Исправлено продолжение темы после короткого «да», в том числе когда в контексте ещё нет реплики Сказа.
 - Усилено различение поправки, частичного несогласия и обычного несогласия.
 - Контекстный follow-up после рассказа о тяжёлой утрате отделён от кризисной классификации: поддержка не должна автоматически превращаться в оценку риска.

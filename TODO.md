@@ -1,7 +1,7 @@
 # Обновление статуса — 2026-12-09 (после PR #28)
 
 - [x] PR #28 слит в `main` через squash merge: `3371b8987e7f7ab4302d9b6d9e5aacbb40328d4f`.
-- [x] Последний HEAD PR прошёл оба GitHub Actions check-run; основной job завершился success (bundle audit, compileall, synthetic production dialogue replay, полный Python suite).
+- [x] PR #29 с исправлением отрицания кризисных фраз слит в main (`38f3cdb1209651bcea24098051fc0ae6481ae273`); Validate run `48354410263` success: 69 core tests, 510 full-suite tests, 4 subtests.
 - [x] Workflow `.github/workflows/skaz-voice-evaluation.yml` доступен в main и использует уже существующий GitHub Secret `OPENROUTER_API_KEY2`; секрет передаётся как env `OPENROUTER_API_KEY`. Не запрашивать ключ повторно и не раскрывать его.
 - [ ] Live voice evaluation отложена по решению владельца: не запускать без конкретной необходимости; квоту OpenRouter беречь.
 
@@ -29,7 +29,7 @@
 - [ ] После каждого изменения core запускать целевые offline tests, затем полный suite и Android bundle audit. Не собирать APK/EXE без разрешения.
 
 
-PR #28 слит в `main` (merge commit `3371b8987e7f7ab4302d9b6d9e5aacbb40328d4f`). Последний CI после включения отдельного no-AI шага: Validate run `48353494597` — success; `tests/test_core_engine.py`: **67 passed, 4 subtests**; Android bundle audit, compileall, synthetic production dialogue replay и полный pytest: **508 passed, 4 subtests**. APK/Gradle и Windows EXE сборки manual-only и не запускаются до прямого распоряжения владельца. FEATURE_REGISTRY.md — единственный реестр функционального статуса; CHANGELOG_WORK.md — история; HANDOFF.md — текущая передача контекста. Старые чек-листы и планы не являются вторым backlog.
+PR #28 слит в `main` (merge commit `3371b8987e7f7ab4302d9b6d9e5aacbb40328d4f`). Последний CI после PR #29: Validate run `48354410263` — success; `tests/test_core_engine.py`: **69 passed, 4 subtests**; Android bundle audit, compileall, synthetic production dialogue replay и полный pytest: **510 passed, 4 subtests**. APK/Gradle и Windows EXE сборки manual-only и не запускаются до прямого распоряжения владельца. FEATURE_REGISTRY.md — единственный реестр функционального статуса; CHANGELOG_WORK.md — история; HANDOFF.md — текущая передача контекста. Старые чек-листы и планы не являются вторым backlog.
 
 [x] означает подтверждение кодом/тестами/CI. Успешный CI не доказывает работу на физическом Android или живом Telegram.
 
