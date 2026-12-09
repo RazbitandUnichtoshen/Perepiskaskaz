@@ -15,7 +15,7 @@
 - Последний HEAD PR `2e9bf2c5c08a896e3a7ce5b99fbd2eacbf7d92ff`: оба GitHub Actions check-run success; основной job полностью завершён успешно. Полный suite на предыдущей контрольной точке: 508 passed, 4 subtests. Слияние завершено; старые указания «PR открыт/merge не выполнялся» ниже считать историческими.
 - Владелец подтвердил, что OpenRouter API-ключи уже находятся в GitHub Secrets. Использовать `OPENROUTER_API_KEY2` в новом voice-evaluation workflow; workflow передаёт его в переменную окружения `OPENROUTER_API_KEY`. Ранее существовал и проверялся `OPENROUTER_API_KEY`. Не читать и не раскрывать значения секретов, не просить владельца добавлять их повторно.
 - `.github/workflows/skaz-voice-evaluation.yml` уже в main. Запускать только вручную через GitHub Actions → Evaluate Skaz voice; default `openrouter/free`, optional secondary model; результат — artifact `skaz-voice-evaluation`. Автоматических запусков на push/PR нет.
-- Следующий приоритет: провести live voice evaluation через этот workflow, разобрать artifact и вручную оценить характер/естественность/повторы; затем адресно улучшать persona/voice. После этого — многоходовая проверка памяти после перезапуска, consistency audit и platform smoke tests по отдельному разрешению. APK/EXE не собирать до прямого указания.
+- Следующий приоритет: расширять офлайн-ядро, no-AI regression cases, многоходовые проверки памяти после перезапуска, consistency audit и общий Windows/Android pipeline. Live voice evaluation отложена по решению владельца и запускается только при конкретной необходимости. APK/EXE не собирать до прямого указания.
 
 ---
 
