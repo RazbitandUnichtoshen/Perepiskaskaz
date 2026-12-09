@@ -96,6 +96,20 @@ def _support_risk_level(text: str) -> str:
         return "ideation"
     return "none"
 
+def _is_explicit_non_crisis_denial(text: str) -> bool:
+    """Recognize an explicit denial without masking separate positive risk signals."""
+    value = str(text or "")
+    match = re.search(
+        r"\b(?:не собираюсь|не планирую|не намерен|не намерена|не хочу)\b.{0,55}\b"
+        r"(?:причин(?:ить|ять) себе вред|навредить себе|покончить с собой|умереть)\b",
+        value,
+        re.IGNORECASE,
+    )
+    if not match:
+        return False
+    remaining = value[:match.start()] + " " + value[match.end():]
+    return _support_risk_level(remaining) == "none"
+
 
 def _crisis_reply(level: str) -> str:
     if level == "immediate":
@@ -185,6 +199,8 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
     lower = text.casefold()
     if not text:
         return None
+    if _is_explicit_non_crisis_denial(lower):
+        return "Спасибо, что уточнил. Не буду додумывать за тебя. Что сейчас происходит и какая поддержка была бы полезна?"
     risk = _support_risk_level(lower)
     if risk != "none":
         return _crisis_reply(risk)
@@ -196,11 +212,6 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
         return _ongoing_distress_reply(text, recent_context)
     if _EMOTIONAL_HISTORY_RE.search(recent_context) and _EMOTIONAL_FOLLOWUP_RE.search(lower):
         return "Я помню, ты рассказывал о тяжёлом. Не нужно пересказывать всё заново. Что сейчас сильнее всего отзывается?"
-    if re.search(
-        r"\b(?:не собираюсь|не планирую|не намерен|не намерена|не хочу)\b.{0,55}\b(?:причин(?:ить|ять) себе вред|навредить себе|покончить с собой|умереть)\b",
-        lower,
-    ):
-        return "Спасибо, что уточнил. Не буду додумывать за тебя. Что сейчас происходит и какая поддержка была бы полезна?"
     if _DEPRESSION_SIGNAL_RE.search(lower):
         return (
             "Погоди. Я не стану отмахиваться. Скажи прямо: доходят ли эти мысли до желания не жить "
@@ -389,6 +400,11 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
         result.update(intent="empty", act="wait", confidence=1.0,
                       strategy="no_reply", reason="empty_message")
         return result
+    if _is_explicit_non_crisis_denial(lower):
+        result.update(intent="emotional_support", act="reassure", confidence=0.94,
+                      mood="serious", strategy="offline", can_handle_offline=True,
+                      reason="explicit_non_crisis_safety_clarification")
+        return result
     risk = _support_risk_level(lower)
     if risk != "none":
         result.update(intent="crisis_support", act="protect", confidence=0.99,
@@ -408,14 +424,6 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
         result.update(intent="emotional_support", act="support", confidence=0.94,
                       mood="concerned", strategy="offline", can_handle_offline=True,
                       reason="contextual_grief_support")
-        return result
-    if re.search(
-        r"\b(?:не собираюсь|не планирую|не намерен|не намерена|не хочу)\b.{0,55}\b(?:причин(?:ить|ять) себе вред|навредить себе|покончить с собой|умереть)\b",
-        lower,
-    ):
-        result.update(intent="emotional_support", act="reassure", confidence=0.94,
-                      mood="serious", strategy="offline", can_handle_offline=True,
-                      reason="explicit_non_crisis_safety_clarification")
         return result
     if _DEPRESSION_SIGNAL_RE.search(lower):
         result.update(intent="emotional_support", act="support", confidence=0.95,

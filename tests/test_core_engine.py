@@ -335,6 +335,26 @@ class EmotionalSupportSafetyTests(unittest.TestCase):
         decision = analyze_message("Я не хочу умирать, мне просто страшно.")
         self.assertEqual(decision["intent"], "emotional_support")
 
+    def test_explicit_denial_of_dying_is_not_misread_as_ideation(self):
+        from core_engine import analyze_message
+        message = "Я не хочу умереть, я хочу жить."
+        decision = analyze_message(message)
+        self.assertEqual(decision["intent"], "emotional_support")
+        self.assertEqual(decision["reason"], "explicit_non_crisis_safety_clarification")
+        self.assertTrue(decision["can_handle_offline"])
+        answer = respond(message)
+        self.assertIn("Спасибо, что уточнил", answer)
+        self.assertNotIn("112", answer)
+
+    def test_explicit_denial_does_not_mask_a_separate_positive_risk_signal(self):
+        from core_engine import analyze_message
+        message = "Я не хочу умереть, но всё равно думаю о самоубийстве."
+        decision = analyze_message(message)
+        self.assertEqual(decision["intent"], "crisis_support")
+        self.assertEqual(decision["strategy"], "offline")
+        answer = respond(message)
+        self.assertIn("112", answer)
+
 
 class TranscriptRegressionTests(unittest.TestCase):
     def test_depressive_thoughts_are_handled_offline_with_direct_safety_check(self):
