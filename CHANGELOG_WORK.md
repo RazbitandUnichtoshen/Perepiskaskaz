@@ -8,7 +8,7 @@
 - Ветка PR #43 добавляет отдельную категорию `continuity.advice`, чтобы Сказ помнил не только обещания, но и конкретные советы, которые он действительно давал человеку.
 - `offered` требует источника `reply:` от Сказа; `considering/tried/helpful/not_helpful/superseded` разрешены только после прямого сообщения человека или явной поправки с `db:` evidence.
 - Модель не может сама решить, что человек попробовал совет или что он помог. Advice не является обещанием и остаётся только в личной continuity, не в group_context.
-- Добавлены parser/merge/retrieval tests, prompt policy tests и SQLite process-restart persistence coverage; CI ожидается.
+- Добавлены parser/merge/retrieval tests, prompt policy tests и SQLite process-restart persistence coverage. Validate run `48385519350` — SUCCESS: 552 passed +61 subtests; PR #43 awaits merge.
 
 
 ## 2026-12-09 — личный источник взглядов и расширение диалогового корпуса
