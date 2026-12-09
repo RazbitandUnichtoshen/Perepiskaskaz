@@ -601,6 +601,6 @@ def test_each_new_story_companion_can_be_offered_and_persist_a_valid_choice(tmp_
         )
         assert event is not None, story_id
         saved = creative_life.record_creative_life_event(
-            event, 100 + index, f"2026-12-09T00:0{index}:00+00:00"
+            event, 100 + index, f"2026-12-09T00:{index:02d}:00+00:00"
         )
         assert saved and saved.get("created"), story_id
