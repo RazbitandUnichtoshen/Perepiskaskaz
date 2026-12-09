@@ -991,4 +991,5 @@
 - Found a harness correctness gap: must_not_call_ai used the cumulative prompt count for the whole scenario. In a mixed chain, an earlier legitimate AI turn could make a later offline turn look like an AI call.
 - Changed the guard to compare prompt count immediately before/after each individual turn.
 - Added production scenario ai_turn_then_offline_no_ai_followups: one canon question uses the fake AI adapter, then greeting and gratitude must stay offline. Scenario suite grows from 15 to 16; a regression test asserts exactly one AI call across three turns.
-- No live provider, network, Telegram, user archives, APK/Gradle or Windows EXE used. CI for this branch remains pending.
+- Validate run 48372410728 SUCCESS: core 83 passed, 61 subtests; full suite 535 passed, 61 subtests; Android Python bundle audit, compileall and synthetic production dialogue replay passed.
+- No live provider, network, Telegram, user archives, APK/Gradle or Windows EXE used. PR #36 is ready for merge.
