@@ -1,0 +1,92 @@
+name: Local Qwen model training camp
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: "JSON array of Ollama models to test"
+        required: false
+        default: '["qwen2.5:3b","qwen3:0.6b"]'
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        model: ${{ fromJSON(inputs.models || '["qwen2.5:3b","qwen3:0.6b"]') }}
+    name: "Ollama ${{ matrix.model }}"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Windows and Android PowerShell diagnostics
+        shell: pwsh
+        run: |
+          $files = @("tools/check_local_qwen.ps1", "tools/check_android_qwen.ps1")
+          foreach ($file in $files) {
+            [scriptblock]::Create((Get-Content -Raw $file)) | Out-Null
+            Write-Host "PowerShell syntax OK: $file"
+          }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Ollama
+        shell: pwsh
+        run: |
+          winget install --id Ollama.Ollama -e --silent --accept-source-agreements --accept-package-agreements
+          $ollama = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"
+          if (!(Test-Path $ollama)) {
+            $command = Get-Command ollama -ErrorAction SilentlyContinue
+            if ($command) { $ollama = $command.Source }
+          }
+          if (!(Test-Path $ollama)) { throw "Ollama executable was not found after installation" }
+          "OLLAMA_EXE=$ollama" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Start Ollama and download model
+        shell: pwsh
+        env:
+          MODEL: ${{ matrix.model }}
+        run: |
+          $env:OLLAMA_HOST = "127.0.0.1:11434"
+          $ready = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            try {
+              Invoke-RestMethod "http://127.0.0.1:11434/api/tags" -TimeoutSec 2 | Out-Null
+              $ready = $true
+              break
+            } catch {
+              Start-Sleep -Seconds 2
+            }
+          }
+          if (!$ready) {
+            Start-Process -FilePath $env:OLLAMA_EXE -ArgumentList "serve" -WindowStyle Hidden
+            for ($i = 0; $i -lt 60; $i++) {
+              try {
+                Invoke-RestMethod "http://127.0.0.1:11434/api/tags" -TimeoutSec 2 | Out-Null
+                $ready = $true
+                break
+              } catch {
+                Start-Sleep -Seconds 2
+              }
+            }
+          }
+          if (!$ready) { throw "Ollama API did not become ready" }
+          & $env:OLLAMA_EXE pull $env:MODEL
+          if ($LASTEXITCODE -ne 0) { throw "Failed to download $env:MODEL" }
+      - name: Install Skaz runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run real local inference benchmark
+        shell: pwsh
+        env:
+          MODEL: ${{ matrix.model }}
+        run: |
+          python tools/local_model_bench.py --model "$env:MODEL" --output "artifacts/$($env:MODEL.Replace(':','-'))-report.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: "local-qwen-${{ strategy.job-index }}"
+          path: artifacts/*.json
+          if-no-files-found: ignore
+          retention-days: 14
