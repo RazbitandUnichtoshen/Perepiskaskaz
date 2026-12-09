@@ -127,3 +127,11 @@ def test_boot_receiver_never_restores_local_chat_as_a_telegram_service():
         "android-manager/app/src/main/java/com/skaz/manager/BootReceiver.java"
     )
     assert "service.setAction(BotRuntimeService.ACTION_TELEGRAM_BOT)" in source
+
+def test_boot_receiver_autostart_does_not_require_optional_openrouter_key():
+    source = read_source(
+        "android-manager/app/src/main/java/com/skaz/manager/BootReceiver.java"
+    )
+    assert 'CredentialStore.get(context, "telegram_token")' in source
+    assert "telegramToken == null || telegramToken.trim().isEmpty()" in source
+    assert 'CredentialStore.get(context, "openrouter_key")' not in source
