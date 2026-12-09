@@ -270,3 +270,12 @@ Validate #1279 (`48073719656`) passed on 2026-12-08, including Python compilatio
 - `owner_panel_loop` вызывает SQLite/diagnostic inspection через `asyncio.to_thread`, чтобы не блокировать основной event loop. Снимок сохраняется в `owner_panel/state.json` и остаётся доступен UI после обработки запроса.
 - Validate #1906 (run `48318950368`) — success: **500 passed, 3 subtests passed**; Android bundle audit, compileall и synthetic production dialogue replay прошли.
 - Gradle/APK и физический Android UI smoke test не запускались; выполнить только после прямого разрешения владельца.
+
+
+## GitHub / OpenRouter — подтверждённая настройка владельца (2026-12-09)
+
+- Владелец прямо подтвердил, что API-ключи уже добавлены в GitHub Secrets; не утверждать, что API-ключ отсутствует или что требуется заново его добавлять.
+- Известные имена секретов из предыдущих настроек: `OPENROUTER_API_KEY` (ранняя проверка авторизации) и `OPENROUTER_API_KEY2` (поздняя настройка, используемая voice-evaluation workflow). Для нового workflow используется именно `secrets.OPENROUTER_API_KEY2`, которое передаётся процессу как env `OPENROUTER_API_KEY`.
+- Наличие и успешная авторизация ранее проверялись тестовым workflow; текущий workflow проверяет наличие секрета при ручном запуске. Само значение секрета никогда не читать, не выводить, не копировать в файлы/логи/коммиты и не запрашивать у владельца.
+- PR #28 слит в `main` 2026-12-09 через squash merge. Merge commit: `3371b8987e7f7ab4302d9b6d9e5aacbb40328d4f`. Head PR: `2e9bf2c5c08a896e3a7ce5b99fbd2eacbf7d92ff`. На этом HEAD оба GitHub Actions check-run завершились success; основной job включал Android Python bundle audit, compileall, synthetic production dialogue replay и полный pytest. Это не заменяет физические проверки Android/Windows или live LLM оценку.
+- Workflow `.github/workflows/skaz-voice-evaluation.yml` теперь находится в main и доступен для ручного запуска через GitHub Actions → Evaluate Skaz voice. По умолчанию модель `openrouter/free`; вторая модель задаётся необязательно. Артефакт: `skaz-voice-evaluation`. Не запускать его автоматически на push/PR и не тратить API без явного тестового запуска.
