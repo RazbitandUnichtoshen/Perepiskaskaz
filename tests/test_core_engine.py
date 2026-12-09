@@ -723,3 +723,6 @@ def test_how_do_you_think_is_not_misclassified_as_wellbeing():
     ordinary = analyze_message("Как ты?", life_state=world)
     assert ordinary["intent"] == "wellbeing"
     assert respond("Как ты?", life_state=world) is not None
+    ordinary_variant = analyze_message("Ха-ха, всё хорошо, как у тебя дела?", life_state=world)
+    assert ordinary_variant["intent"] == "wellbeing"
+    assert respond("Ха-ха, всё хорошо, как у тебя дела?", life_state=world) is not None
