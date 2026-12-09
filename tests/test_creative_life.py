@@ -534,3 +534,22 @@ def test_new_creative_companions_are_loadable_without_merging_same_named_npcs():
             not choice.get("next_scene_id") or choice["next_scene_id"] in scene_ids
             for scene in story["scenes"] for choice in scene["choices"]
         ), story_id
+
+
+def test_city_news_question_does_not_interrupt_active_personal_story(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    story = next(
+        item for item in creative_life.load_creative_life_stories()
+        if item["story_id"] == "neighbor_in_the_rain"
+    )
+    scene = story["scenes"][0]
+    choice = scene["choices"][0]
+    creative_life.record_creative_life_event(
+        {"story": story, "scene": scene, "choice": choice, "summary": choice["outcome"]},
+        10, "2026-12-09T00:00:00+00:00",
+    )
+    context, offered = creative_life.build_creative_life_context(
+        "Что нового в Кагалоте?", day_index=11
+    )
+    assert context == ""
+    assert offered == set()
