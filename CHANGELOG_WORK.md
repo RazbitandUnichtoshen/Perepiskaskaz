@@ -976,3 +976,12 @@
 - Raised explicit corrections above ordinary continuity entries in retrieval ranking.
 - Updated the memory extraction prompt and added synthetic regressions for scope separation, project filtering, correction priority and legacy entries.
 - CI validation pending. No live AI calls, no user archives, no APK/EXE builds.
+
+## 2026-12-09 — continuity trust, SQLite replay and project scope
+
+- PR #32 защищает доверенные continuity-записи от понижения статуса и provenance из-за повторного inference; доверенные прямые сообщения, явные поправки и подтверждённые ответы Сказа сохраняют право менять состояние. Validate run 48364046923: **528 passed, 61 subtests passed**.
+- PR #33 добавляет изолированный SQLite restart/replay regression: сохранение открытой темы и предпочтения, повторная загрузка после переинициализации БД, объединение новой поправки и отсутствие утечки между двумя пользователями. Validate run 48364619608: **529 passed, 61 subtests passed**.
+- PR #34 добавляет project/topic scope к continuity, разделяет одинаковые записи разных проектов, фильтрует чужой scope при явном названии проекта и поднимает explicit corrections в retrieval. Validate run 48367319316: **533 passed, 61 subtests passed**; Android bundle audit, compileall и synthetic production dialogue replay успешны.
+- Live AI, пользовательские архивы, APK/Gradle и Windows EXE не запускались.
+- Следующая регрессия в работе: проверить переключение проектов через реальный build_continuity_query() и короткие follow-up, включая возврат к предыдущему проекту без смешивания записей.
+
