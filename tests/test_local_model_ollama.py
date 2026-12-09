@@ -50,7 +50,7 @@ def test_ollama_local_provider_uses_persona_and_reports_backend(monkeypatch):
     assert events[-1][1]["backend"] == "ollama:qwen-test:3b"
 
 
-def test_ollama_failure_disables_local_provider_until_restart(monkeypatch):
+def test_ollama_transport_failure_keeps_local_provider_recoverable(monkeypatch):
     monkeypatch.setenv("SKAZ_LOCAL_PROVIDER", "ollama")
     monkeypatch.setenv("SKAZ_LOCAL_LLM_AVAILABLE", "1")
 
@@ -68,5 +68,7 @@ def test_ollama_failure_disables_local_provider_until_restart(monkeypatch):
         has_unexpected_script=lambda value: False,
     )
     assert result == ""
-    assert "SKAZ_LOCAL_LLM_AVAILABLE" not in __import__("os").environ
+    assert __import__("os").environ.get("SKAZ_LOCAL_LLM_AVAILABLE") == "1"
     assert events[-1][0] == "local_model_generation_failed"
+    assert events[-1][1]["retryable"] is True
+    assert events[-1][1]["disabled_until_restart"] is False

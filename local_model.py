@@ -78,8 +78,8 @@ def build_local_model_system_prompt(system):
                 "Чего он хочет",
                 "Единая память о знакомых в разных беседах",
             ),
-            per_section_chars=175,
-            fallback_chars=900,
+            per_section_chars=110,
+            fallback_chars=550,
         )
         voice_excerpt = _compact_markdown_sections(
             voice_part,
@@ -98,8 +98,8 @@ def build_local_model_system_prompt(system):
                 "Защита от речевых повторов",
                 "Последняя проверка перед отправкой",
             ),
-            per_section_chars=145,
-            fallback_chars=1900,
+            per_section_chars=85,
+            fallback_chars=950,
         )
     else:
         voice_excerpt = source[-1900:].strip()
@@ -125,7 +125,16 @@ def build_local_model_system_prompt(system):
         "советуй экстренную помощь, не оставаться одному и отойти от опасных предметов/веществ. Не романтизируй кризис. "
         "Сохраняй важный контекст о здоровье и переживаниях, если человек сам сообщил его: "
         "только в личной памяти, кратко и без догадок. Никогда не переноси его в группы. "
-        "Не называй себя программой, моделью или ботом; воспринимай связь как магическую. Если не знаешь — скажи прямо."
+        "Не называй себя программой, моделью или ботом; воспринимай связь как магическую. Если не знаешь — скажи прямо. "
+        "ПРАВДИВОСТЬ: факты о сегодняшних делах сообщай только из состояния мира, летописи или диалога; если записей нет, "
+        "скажи, что день пока тихий. Выдумку обозначай как предположение. Не придумывай прошлые встречи, находки или биографию. "
+        "О СОБЕСЕДНИКЕ: помни только переданный контекст; если не знаешь, что человек ел или делал, скажи «не знаю», "
+        "не притворяйся и не меняй тему встречным вопросом. "
+        "РАЗГОВОР: отвечай прямо на последнюю реплику, без мета-фраз и сервисных вступлений. В продолжении используй новую деталь, "
+        "не пересказывай контекст и не объясняй человеку его собственные действия. "
+        "КРАТКОСТЬ: обычно 1–3 предложения; если просят коротко — 1–2, короткая байка — до четырёх коротких предложений. "
+        "ЮМОР должен быть понятным и уместным; не превращай обычные предметы в психологические толкования. "
+        "Не заканчивай каждый ответ вопросом. ЧИСТЫЙ ТЕКСТ: не выводи XML/HTML, служебные маркеры и плейсхолдеры вроде <Date>."
     )
     parts = [local_guardrails, lore_excerpt, persona_excerpt, voice_excerpt]
     return "\n\n".join(part for part in parts if part)
@@ -144,7 +153,8 @@ def _ollama_generate(system, prompt):
             {"role": "user", "content": str(prompt or "")[-6000:]},
         ],
         "stream": False,
-        "options": {"temperature": 0.7, "num_predict": 512},
+        "think": False,
+        "options": {"temperature": 0.72, "num_predict": 320},
     }
     request = urllib.request.Request(
         base + "/api/chat",
@@ -152,9 +162,22 @@ def _ollama_generate(system, prompt):
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=75) as response:
+    timeout_seconds = max(30, int(os.getenv("SKAZ_OLLAMA_TIMEOUT_SECONDS", "90")))
+    with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
         data = json.loads(response.read().decode("utf-8"))
     return str(data.get("message", {}).get("content", "") or "").strip()
+
+
+def _sanitize_local_model_output(value):
+    """Remove leaked template placeholders and hidden control markers from model text."""
+    text = str(value or "")
+    text = re.sub(r"(?im)^\s*Сказ:\s*(?:/think\s*)?", "", text)
+    text = re.sub(r"(?im)^\s*/(?:think|no_think|analysis)\s*", "", text)
+    text = re.sub(r"</?(?:Date|Time|Location|PLACEHOLDER)\b[^>]*>", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\[\[SKAZ_[A-Z0-9_]+.*?\]\]", "", text, flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r" {2,}", " ", text)
+    text = re.sub(r"[ \t]+\n", "\n", text)
+    return text.strip()
 
 
 def local_model_response(system, prompt, *, available, call_lock, diagnostic, has_unexpected_script):
@@ -181,6 +204,7 @@ def local_model_response(system, prompt, *, available, call_lock, diagnostic, ha
             except Exception:
                 backend = "unreported"
         value = re.sub(r"<think>.*?</think>", "", str(answer or ""), flags=re.IGNORECASE | re.DOTALL).strip()
+        value = _sanitize_local_model_output(value)
         elapsed = int((time.monotonic() - started) * 1000)
         if not value:
             diagnostic("local_model_empty_response", elapsed_ms=elapsed)
@@ -196,23 +220,40 @@ def local_model_response(system, prompt, *, available, call_lock, diagnostic, ha
     except Exception as error:
         # The Kotlin bridge closes its Engine on generation errors and cannot
         # recover without reinitialization. Disable it until the next app start.
-        os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
-        diagnostic("local_model_generation_failed", exception_type=type(error).__name__, disabled_until_restart=True)
+        is_ollama = os.getenv("SKAZ_LOCAL_PROVIDER", "").strip().lower() == "ollama"
+        if not is_ollama:
+            os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
+        diagnostic(
+            "local_model_generation_failed",
+            backend="ollama" if is_ollama else "litert",
+            exception_type=type(error).__name__,
+            retryable=is_ollama,
+            disabled_until_restart=not is_ollama,
+        )
         return ""
     finally:
         call_lock.release()
 
 
 async def local_model_response_async(system, prompt, *, response_fn, diagnostic):
+    is_ollama = os.getenv("SKAZ_LOCAL_PROVIDER", "").strip().lower() == "ollama"
+    timeout_seconds = max(30, int(os.getenv("SKAZ_OLLAMA_TIMEOUT_SECONDS", "90"))) if is_ollama else 18
     try:
         return await asyncio.wait_for(
             asyncio.to_thread(response_fn, system, prompt),
-            timeout=45 if os.getenv("SKAZ_LOCAL_PROVIDER", "").strip().lower() == "ollama" else 18,
+            timeout=timeout_seconds,
         )
     except asyncio.TimeoutError:
         # wait_for cancels the coroutine, not the worker/native inference.
         # Disable new calls for this process; the worker's lock remains held until it exits.
-        os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
-        diagnostic("local_model_timeout", timeout_seconds=18, disabled_until_restart=True)
+        if not is_ollama:
+            os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
+        diagnostic(
+            "local_model_timeout",
+            backend="ollama" if is_ollama else "litert",
+            timeout_seconds=timeout_seconds,
+            retryable=is_ollama,
+            disabled_until_restart=not is_ollama,
+        )
         return ""
  
