@@ -69,10 +69,10 @@ def test_local_prompt_contains_distinctive_skaz_identity():
     assert "чёрный кот" in prompt
     assert "не Китан" in prompt
     assert "Не превращай речь в постоянные загадки" in prompt
-    assert "не придумывай прогулки, встречи, находки" in prompt.casefold()
+    assert "факты о сегодняшних делах сообщай только" in prompt.casefold()
     assert "никогда не начинай с «конечно, помню»" in prompt
     assert "отвечай прямо на последнюю реплику" in prompt
-    assert "не выводи xml/html-теги" in prompt.casefold()
+    assert "не выводи xml/html" in prompt.casefold()
 
 
 def test_local_model_output_removes_leaked_placeholders_and_hidden_markers():
