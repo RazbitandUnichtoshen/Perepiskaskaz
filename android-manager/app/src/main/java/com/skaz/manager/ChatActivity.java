@@ -42,6 +42,7 @@ public class ChatActivity extends Activity {
     private String pendingId = "";
     private String renderedHistory = "";
     private boolean runtimeReady;
+    private boolean runtimeConfigured;
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             refreshRuntimeStatus();
@@ -159,12 +160,14 @@ public class ChatActivity extends Activity {
         try {
             String token = CredentialStore.get(this, "telegram_token");
             if (token == null || token.trim().isEmpty()) {
+                runtimeConfigured = false;
                 runtimeReady = false;
                 composer.setEnabled(false);
                 sendButton.setEnabled(false);
                 statusView.setText("Сначала укажи Telegram Bot Token в настройках приложения. OpenRouter необязателен.");
                 return;
             }
+            runtimeConfigured = true;
             composer.setEnabled(false);
             sendButton.setEnabled(false);
             Intent service = new Intent(this, BotRuntimeService.class);
@@ -180,6 +183,7 @@ public class ChatActivity extends Activity {
     }
 
     private void refreshRuntimeStatus() {
+        if (!runtimeConfigured) return;
         File statusFile = new File(new File(getFilesDir(), "skaz"), "status.txt");
         if (!statusFile.isFile()) return;
         try {
@@ -192,7 +196,7 @@ public class ChatActivity extends Activity {
             }
             if (ready) {
                 if (pendingId.isEmpty()) statusView.setText("Сказ на связи. Можно говорить.");
-            } else if (value.contains("Ошибка") || value.contains("Не удалось") || value.contains("не задан")) {
+            } else if (value.contains("Ошибка") || value.contains("Не удалось") || value.toLowerCase().contains("не задан")) {
                 statusView.setText(value);
             } else if (pendingId.isEmpty()) {
                 statusView.setText("Подключаю Сказа… " + value);
