@@ -1,5 +1,14 @@
 # Изменения рабочего цикла — 2026-12-09
 
+## 2026-12-09 — подключение GitHub Secret к ручной оценке голоса
+
+- По подтверждению владельца, OpenRouter API key уже находится в GitHub Secrets. По ранее зафиксированной конфигурации используется имя `OPENROUTER_API_KEY2`.
+- Добавлен `.github/workflows/skaz-voice-evaluation.yml`: ручной `workflow_dispatch`, выбор одной/двух моделей, передача секрета только через environment variable `OPENROUTER_API_KEY`, отчёт загружается как artifact.
+- Workflow намеренно не запускается на push/PR, чтобы не расходовать API usage при каждом коммите. Секрет не читается и не выводится.
+- Workflow находится в PR #28; GitHub Actions позволяет ручной запуск после появления workflow в default branch. PR не сливался, live-run пока не выполнялся.
+
+---
+
 ## 2026-12-09 — стенд оценки живого голоса
 
 - Добавлен `tools/skaz_voice_eval.py`: отдельный opt-in инструмент для сравнения настоящих ответов OpenRouter по production system prompt Сказа. Только синтетические сценарии; никаких пользовательских архивов или реальных переписок.

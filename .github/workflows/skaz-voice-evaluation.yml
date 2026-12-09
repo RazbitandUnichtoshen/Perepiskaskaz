@@ -1,0 +1,62 @@
+name: Evaluate Skaz voice
+
+on:
+  workflow_dispatch:
+    inputs:
+      model_primary:
+        description: "Основная модель OpenRouter"
+        required: true
+        default: "openrouter/free"
+        type: string
+      model_secondary:
+        description: "Вторая модель для сравнения (необязательно)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  voice-evaluation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run synthetic voice evaluation
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY2 }}
+          MODEL_PRIMARY: ${{ inputs.model_primary }}
+          MODEL_SECONDARY: ${{ inputs.model_secondary }}
+        run: |
+          if [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "::error::Repository secret OPENROUTER_API_KEY2 is not configured."
+            exit 1
+          fi
+          mkdir -p artifacts
+          args=(--live --model "$MODEL_PRIMARY" --output artifacts/skaz-voice-report.json)
+          if [ -n "$MODEL_SECONDARY" ]; then
+            args+=(--model "$MODEL_SECONDARY")
+          fi
+          python tools/skaz_voice_eval.py "${args[@]}"
+
+      - name: Upload voice evaluation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: skaz-voice-evaluation
+          path: artifacts/skaz-voice-report.json
+          if-no-files-found: ignore
+          retention-days: 14
