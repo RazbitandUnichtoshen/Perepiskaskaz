@@ -524,6 +524,10 @@ def test_new_creative_companions_are_loadable_without_merging_same_named_npcs():
         "shared_cart_everyone",
         "rooftop_table",
         "letters_that_went_nowhere",
+        "boat_no_one_left",
+        "road_without_spare_wheel",
+        "path_not_on_signpost",
+        "hour_without_noise",
     }
     assert expected <= set(stories)
     for story_id in expected:
