@@ -50,16 +50,20 @@ def _compact_markdown_sections(text, preferred_titles, per_section_chars, fallba
 def build_local_model_system_prompt(system):
     """Build a compact Qwen prompt while preserving identity, canon, memory and voice rules."""
     source = str(system or "")
-    persona_marker = "ЛИЧНОСТЬ И ЛИЧНАЯ ЛЕТОПИСЬ СКАЗА:"
+    persona_markers = (
+        "ЛИЧНОСТЬ И ЛИЧНАЯ ЛЕТОПИСЬ СКАЗА:",
+        "ОТДЕЛЬНАЯ ПЕРСОНА И ЛИЧНАЯ ЛЕТОПИСЬ TELEGRAM-СКАЗА:",
+    )
+    persona_marker = next((marker for marker in persona_markers if marker in source), None)
     voice_marker = "РУКОВОДСТВО ПО ЖИВОЙ РЕЧИ И ПОСТРОЕНИЮ ФРАЗ:"
     lore_excerpt = ""
     persona_excerpt = ""
     voice_excerpt = ""
 
-    if persona_marker in source and voice_marker in source:
+    if persona_marker and voice_marker in source:
         lore_part, remainder = source.split(persona_marker, 1)
         persona_part, voice_part = remainder.split(voice_marker, 1)
-        lore_excerpt = lore_part[:300].strip()
+        lore_excerpt = lore_part[:220].strip()
         persona_excerpt = _compact_markdown_sections(
             persona_part,
             (
@@ -78,7 +82,7 @@ def build_local_model_system_prompt(system):
                 "Чего он хочет",
                 "Единая память о знакомых в разных беседах",
             ),
-            per_section_chars=175,
+            per_section_chars=140,
             fallback_chars=900,
         )
         voice_excerpt = _compact_markdown_sections(
@@ -98,7 +102,7 @@ def build_local_model_system_prompt(system):
                 "Защита от речевых повторов",
                 "Последняя проверка перед отправкой",
             ),
-            per_section_chars=145,
+            per_section_chars=125,
             fallback_chars=1900,
         )
     else:

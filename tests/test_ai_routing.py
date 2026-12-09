@@ -576,7 +576,7 @@ def test_local_model_system_prompt_supports_custom_system_text():
     compact = build_local_model_system_prompt("CUSTOM_VOICE_RULES")
 
     assert "CUSTOM_VOICE_RULES" in compact
-    assert "Ты — Telegram-Сказ" in compact
+    assert "Ты — Сказ" in compact
 
 
 def test_local_model_prompt_selects_late_persona_and_voice_sections():
