@@ -465,8 +465,8 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
         return result
 
     if re.search(
-        r"\\b(?:я не согласен|я не согласна|не согласен|не согласна|не согласны|"
-        r"я не разделяю|не разделяю эту мысль|я с этим не согласен|я с этим не согласна)\\b",
+        r"\b(?:я не согласен|я не согласна|не согласен|не согласна|не согласны|"
+        r"я не разделяю|не разделяю эту мысль|я с этим не согласен|я с этим не согласна)\b",
         lower,
     ):
         result.update(intent="disagreement", act="challenge", confidence=0.88,
