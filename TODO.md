@@ -1,3 +1,12 @@
+# Обновление статуса — 2026-12-09 (после PR #28)
+
+- [x] PR #28 слит в `main` через squash merge: `3371b8987e7f7ab4302d9b6d9e5aacbb40328d4f`.
+- [x] Последний HEAD PR прошёл оба GitHub Actions check-run; основной job завершился success (bundle audit, compileall, synthetic production dialogue replay, полный Python suite).
+- [x] Workflow `.github/workflows/skaz-voice-evaluation.yml` доступен в main и использует уже существующий GitHub Secret `OPENROUTER_API_KEY2`; секрет передаётся как env `OPENROUTER_API_KEY`. Не запрашивать ключ повторно и не раскрывать его.
+- [ ] Вручную запустить GitHub Actions → Evaluate Skaz voice с `openrouter/free`; при желании указать вторую модель. Изучить artifact `skaz-voice-evaluation` и сделать ручную качественную оценку.
+
+---
+
 # Актуальный рабочий список Сказа
 
 Текущая работа ведётся в ветке fix/local-chat-runtime-and-creative-retrieval. Последний подтверждённый CI: Validate #1928 (run 48340447510) — **508 passed, 4 subtests passed**; Android bundle audit, compileall, synthetic production dialogue replay и полный pytest прошли. APK/Gradle и Windows EXE сборки manual-only и не запускаются до прямого распоряжения владельца. FEATURE_REGISTRY.md — единственный реестр функционального статуса; CHANGELOG_WORK.md — история; HANDOFF.md — текущая передача контекста. Старые чек-листы и планы не являются вторым backlog.
