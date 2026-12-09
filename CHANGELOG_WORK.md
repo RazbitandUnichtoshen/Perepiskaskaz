@@ -941,3 +941,11 @@
 - Удалена эта заглушка: лаборатория теперь передаёт настоящий production system prompt, сохраняя подмену только внешнего AI-провайдера.
 - Добавлены тесты, что cloud prompt содержит обе авторские инструкции, а компактный local-model prompt сохраняет характер, необычность по ситуации, естественную краткость и защиту от повторов.
 - Validate #1922 и #1923 прошли: **504 passed, 4 subtests passed**. Это подтверждает подключение инструкций, но не подменяет живую оценку стиля ответов реальной LLM.
+
+
+## 2026-12-09 — Compound social greetings
+
+- Added offline intent/response handling for short compound greetings (e.g. greeting + “как дела?”, “как ты?”, “чем занимаешься?”).
+- Preserved grounded world-state behavior: known wellbeing/activity questions continue to use `life_state`; absent state is not fabricated.
+- Added seven regression checks for phrase variants, response variety, recent-repeat avoidance and question-boundary false positives.
+- PR #30 validation: 517 passed, 10 subtests passed; offline core and synthetic dialogue pipeline passed, as did Android Python bundle audit and Python compileall. No OpenRouter/provider calls and no app builds.

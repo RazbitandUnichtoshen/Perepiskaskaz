@@ -290,3 +290,8 @@ Validate #1279 (`48073719656`) passed on 2026-12-08, including Python compilatio
 - Тесты должны быть детерминированными, изолированными, воспроизводимыми, без сетевых вызовов и без реальных пользовательских архивов. Сложные или неоднозначные запросы ядро обязано осторожно передавать дальше, а не выдумывать факты.
 - Следующий технический вектор: расширять офлайн-распознавание с проверкой отрицаний, опечаток, разговорных вариантов, follow-up, длинных цепочек и ложных срабатываний; улучшать разнообразие и контекстные ответы; усиливать память и восстановление после рестарта; сохранять общий код для Android/Windows/Telegram.
 - API-ключи остаются в GitHub Secrets и не удаляются, но их наличие не означает, что нужно расходовать квоту. Значения секретов не читать и не выводить.
+
+
+## 2026-12-09 — checkpoint: compound social greetings
+
+Merged work candidate PR #30 adds deterministic offline handling for short compound greetings (greeting + wellbeing/activity/newsy check-in). The director labels them `greeting / greet_and_check_in`, offline, confidence 0.96. The response layer uses grounded `life_state` for wellbeing/activity when available; without state it returns a neutral in-character greeting and does not invent the character's current activity. Questions such as “Привет, почему ворота закрыты?” remain delegated. Seven regression tests cover variants, repeat avoidance, grounded state and false-positive boundaries. CI run `48356221496`: 517 passed, 10 subtests passed; offline core, synthetic production-pipeline scenarios, Android bundle audit, Python compileall and artifact upload succeeded. No live AI provider calls; no APK/EXE build.
