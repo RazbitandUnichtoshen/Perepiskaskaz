@@ -15,7 +15,8 @@
 
 Текущая no-AI база:
 - 67 тестовых функций в `tests/test_core_engine.py` — детерминированная классификация и автономные ответы.
-- 15 синтетических сценариев в `eval/runtime_dialogue_scenarios.json`; 10 ходов явно проверяют `must_not_call_ai`.
+- 16 синтетических production-сценариев в `eval/runtime_dialogue_scenarios.json`; `must_not_call_ai` проверяется на каждом отдельном ходе.
+- 100 одиночных core-evaluation кейсов и 71 многоходовая цепочка (355 ходов) в `eval/skaz_dialogue_cases.json` и `eval/skaz_dialogue_chains.json`; отдельный запуск `python skaz_eval.py` добавляется в CI через PR #37.
 - 100 кейсов в `eval/skaz_dialogue_cases.json`, из них 87 проверяют director/intent routing; это не 87 тестов свободной генерации.
 - Полный `pytest -q` запускается в GitHub Actions без OpenRouter; синтетический lab подменяет AI provider и не делает сетевых запросов.
 

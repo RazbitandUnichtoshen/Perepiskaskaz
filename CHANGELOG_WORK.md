@@ -993,3 +993,11 @@
 - Added production scenario ai_turn_then_offline_no_ai_followups: one canon question uses the fake AI adapter, then greeting and gratitude must stay offline. Scenario suite grows from 15 to 16; a regression test asserts exactly one AI call across three turns.
 - Validate run 48372410728 SUCCESS: core 83 passed, 61 subtests; full suite 535 passed, 61 subtests; Android Python bundle audit, compileall and synthetic production dialogue replay passed.
 - No live provider, network, Telegram, user archives, APK/Gradle or Windows EXE used. PR #36 is ready for merge.
+
+## 2026-12-09 — PR #36 merged; offline evaluation runner audit
+
+- PR #36 merged to main at `1bda1c134b35c103b9d7f48ad1488532cdfd0bb0`.
+- Post-merge Validate run 48372774792 SUCCESS: core 83 passed, 61 subtests; full suite 535 passed, 61 subtests; Android bundle audit, compileall and synthetic production pipeline passed.
+- Re-audited the offline evaluation corpus: `eval/skaz_dialogue_cases.json` contains 100 single cases (13 core response checks and 87 director/routing checks); `eval/skaz_dialogue_chains.json` contains 71 multi-turn chains / 354 turns.
+- Found that `skaz_eval.py` already evaluates both collections offline, but the normal GitHub Actions workflow did not invoke it. PR #37 adds an explicit CI step to run this evaluator without network or external model calls.
+- PR #37 Validate run 48373267519 SUCCESS: 100/100 single cases, 71/71 chains (354 turns), full suite 535 passed, 61 subtests; Android bundle audit, compileall and synthetic production dialogue replay passed. No application builds or live AI/provider calls.
