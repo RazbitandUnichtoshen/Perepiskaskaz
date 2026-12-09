@@ -25,6 +25,7 @@ GROUP_MEMORY_POLICY = (
 CATEGORIES = {
     "open_threads": {"open", "resolved", "tentative"},
     "commitments": {"open", "completed", "cancelled", "tentative"},
+    "advice": {"offered", "considering", "tried", "helpful", "not_helpful", "superseded", "tentative"},
     "unresolved_questions": {"open", "answered", "tentative"},
     "preferences": {"confirmed", "tentative", "superseded"},
     "corrections": {"confirmed", "tentative"},
@@ -104,6 +105,15 @@ def parse_continuity(value, valid_evidence_ids):
                 continue
             if category == "unresolved_questions" and source_kind not in {"direct_user", "legacy_unclassified"}:
                 continue
+            if category == "advice":
+                # Advice is recorded only when Skaz actually gave it; outcomes
+                # require the person's own later report, never a model inference.
+                if status == "offered" and source_kind != "skaz_reply":
+                    status = "tentative"
+                elif status not in {"offered", "tentative"} and source_kind not in {
+                    "direct_user", "explicit_correction"
+                }:
+                    status = "tentative"
             if source_kind in {"inference", "third_party_report", "legacy_unclassified"}:
                 status = "tentative"
             entry = {
@@ -206,6 +216,8 @@ def relevant_continuity(memory, query, limit=8):
                 continue
             if category in {"preferences", "important_context"} and status == "superseded":
                 continue
+            if category == "advice" and status == "superseded":
+                continue
             text = str(item.get("text", "")).strip()
             if not text:
                 continue
@@ -232,7 +244,7 @@ def relevant_continuity(memory, query, limit=8):
                 continue
             priority = 4 if category == "corrections" else (
                 3 if category == "important_context" else
-                (2 if category in {"commitments", "open_threads", "unresolved_questions"} else 1)
+                (2 if category in {"commitments", "open_threads", "unresolved_questions", "advice"} else 1)
             )
             if overlap or scope_overlap:
                 source_kind = item.get("source_kind", "legacy_unclassified")
@@ -252,7 +264,7 @@ def relevant_continuity(memory, query, limit=8):
     # visible instead of silently dropping continuity altogether.
     if not ranked:
         fallback = []
-        for category in ("open_threads", "commitments", "unresolved_questions"):
+        for category in ("open_threads", "commitments", "unresolved_questions", "advice"):
             items = memory.get(category, [])
             if not isinstance(items, list):
                 continue
