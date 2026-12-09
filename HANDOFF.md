@@ -1,12 +1,12 @@
-# Актуальный checkpoint — 2026-12-09, после PR #38
+# Актуальный checkpoint — 2026-12-09, после PR #39
 
-- Подтверждённый HEAD `main`: `3af652d8329a79a6cab8cd21ebc9e520b2fc5374` (PR #38 merged).
-- PR #35–#38 находятся в `main`. Последний main Validate run `48374280426` — SUCCESS: offline core, `skaz_eval.py`, Android Python bundle audit, compileall, synthetic production dialogue replay и полный pytest suite прошли.
-- Core evaluation: 150 single cases (63 response/boundary + 87 director/routing); 71 multi-turn chains / 354 turns. Это deterministic core evaluation, не production LLM benchmark.
-- Production dialogue harness: 16 scenarios в `main`; новая ветка `feature/skaz-reflective-dialogue-depth` расширяет их до 27 с философией, этикой, наукой, историей, искусством, языком, абсурдным юмором и многоходовым рассуждением. Fake provider; никакого live AI/Telegram.
-- Voice evaluation: 21 synthetic case в новой ветке; live OpenRouter evaluation не запускалась. Новые примеры проверяют философию, научную неопределённость, этику, историю, искусство, язык и чувство юмора.
-- Offline fallback получил ограниченные самостоятельные размышления на явно философские вопросы; фактические научные вопросы без источников не превращаются в выдуманные ответы.
-- Открытые PR #14 (Windows), #19 (living world) и #24 (local Qwen) существенно отстают от `main`; не вливать их целиком без переноса/аудита отдельных изменений.
+- Подтверждённый HEAD `main`: `c580b86ba7d3b68faf1a3a1e44f90144129bb8a5` (PR #39 merged).
+- Post-merge main Validate run `48380435360` — SUCCESS: offline core 84 passed +61 subtests; `skaz_eval.py` — 150/150 single cases и 71/71 chains (354 turns); Android Python bundle audit, compileall, synthetic production dialogue replay и полный pytest suite прошли.
+- Production dialogue harness в main: 27/27 synthetic scenarios, включая 11 новых тематических/многоходовых сценариев; fake provider, никакого live AI/Telegram.
+- Voice evaluation corpus: 21 synthetic case; live OpenRouter evaluation не запускалась. Ручная оценка сохранённых ответов и live mode остаются opt-in.
+- Сказ получил единые правила рассуждения о философии, науке, истории, этике, искусстве и других темах; compact local prompt сохраняет эти правила. Offline fallback отвечает на ограниченный круг явно философских вопросов и не подменяет фактологические ответы догадками.
+- Исправлено различение «Как ты думаешь…» и «Как ты?» в общем dialogue director и provider fallback; обычные варианты «Как у тебя дела?» сохранены тестами.
+- Открытые PR #14 (Windows), #19 (living world) и #24 (local Qwen) существенно отстают от `main`; не вливать их целиком без аудита/переноса отдельных изменений.
 - Ограничения владельца: не запускать OpenRouter/live Telegram, не собирать APK/EXE без прямого разрешения. Физические Windows/Android smoke tests остаются непроверенными.
 
 
