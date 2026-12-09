@@ -28,7 +28,6 @@ import java.util.UUID;
 
 /** Owner's local conversation with Skaz. Messages never pass through Telegram. */
 public class ChatActivity extends Activity {
-    private static final String OWNER_ID = "270083159";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private File chatRoot;
     private File inbox;
@@ -223,7 +222,6 @@ public class ChatActivity extends Activity {
             String id = UUID.randomUUID().toString();
             JSONObject request = new JSONObject();
             request.put("id", id);
-            request.put("owner_id", OWNER_ID);
             request.put("text", message);
             request.put("created_at", System.currentTimeMillis());
             File requestFile = new File(inbox, id + ".json");
