@@ -305,3 +305,8 @@ PR #31 extends the director's handling of short conversational turns. Agreement/
 ## 2026-12-09 — continuity memory trust-boundary review
 
 При аудите `merge_continuity()` найден риск: входящая запись со статусом `tentative` и `source_kind=inference` могла безусловно перезаписать статус и provenance ранее подтверждённой записи с тем же текстом. Это могло размывать прямые сведения, а также потенциально закрывать открытые темы/обязательства на основании предположения. В ветке `fix/continuity-trusted-state-merging` меняется правило: статусы меняют только доверенные источники (`direct_user`, `explicit_correction`, `skaz_reply`); tentative/inference не понижает уже доверенную запись и не меняет её происхождение. Добавлены тесты на сохранение confirmed, явное закрытие пользователем, запрет inferred completion и подтверждение собственного обещания Сказа. CI пока не запускался/не подтверждён. Тесты остаются офлайн и синтетическими.
+
+
+## 2026-12-09 — scoped continuity and correction priority (in progress)
+
+Continuity entries may carry an optional short `scope` label for an explicitly identified project/topic. The scope is a retrieval/deduplication aid, not a new factual claim: preserve it only when the conversation clearly identifies the project. Same wording under different scopes must remain separate. When the current turn clearly names a project, retrieve matching scoped entries and suppress records from other named scopes. Explicit corrections receive higher retrieval priority than ordinary threads/preferences so the corrected understanding is visible before a stale assumption. Keep all provenance/evidence rules intact. Tests use synthetic data only; no live provider calls or app builds.

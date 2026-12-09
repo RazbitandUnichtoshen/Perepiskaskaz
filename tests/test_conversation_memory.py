@@ -313,3 +313,69 @@ def test_skaz_reply_can_update_only_its_own_trusted_commitment():
 
     assert merged["commitments"][0]["status"] == "completed"
     assert merged["commitments"][0]["evidence_ids"] == ["reply:40", "reply:41"]
+
+
+def test_scoped_memories_keep_identical_text_separate_between_projects():
+    previous = empty_continuity()
+    previous["open_threads"] = [
+        {"text": "Подготовить экран управления", "scope": "проект Сказ",
+         "status": "open", "source_kind": "direct_user", "evidence_ids": ["db:301"]},
+        {"text": "Подготовить экран управления", "scope": "проект Маяк",
+         "status": "open", "source_kind": "direct_user", "evidence_ids": ["db:302"]},
+    ]
+
+    merged = merge_continuity({}, previous)
+
+    assert len(merged["open_threads"]) == 2
+    assert {item["scope"] for item in merged["open_threads"]} == {
+        "проект Сказ", "проект Маяк"
+    }
+
+
+def test_relevant_continuity_filters_other_project_when_scope_is_named():
+    memory = empty_continuity()
+    memory["open_threads"] = [
+        {"text": "Подготовить экран управления", "scope": "проект Сказ",
+         "status": "open", "source_kind": "direct_user", "evidence_ids": ["db:311"]},
+        {"text": "Подготовить экран управления", "scope": "проект Маяк",
+         "status": "open", "source_kind": "direct_user", "evidence_ids": ["db:312"]},
+    ]
+
+    rendered = format_continuity(memory, "Продолжим проект Сказ: экран управления")
+
+    assert "scope: проект Сказ" in rendered
+    assert "scope: проект Маяк" not in rendered
+
+
+def test_explicit_correction_is_prioritized_over_old_thread_in_same_project():
+    memory = empty_continuity()
+    memory["open_threads"] = [
+        {"text": "Продолжить разработку проекта Сказ", "scope": "проект Сказ",
+         "status": "open", "source_kind": "direct_user", "evidence_ids": ["db:321"]},
+    ]
+    memory["corrections"] = [
+        {"text": "Поправка: речь шла о проекте Сказ, а не о проекте Маяк",
+         "scope": "проект Сказ", "status": "confirmed",
+         "source_kind": "explicit_correction", "evidence_ids": ["db:322"]},
+    ]
+
+    rendered = format_continuity(memory, "Вернёмся к проекту Сказ")
+
+    assert rendered.index("corrections") < rendered.index("open_threads")
+    assert "проекте Сказ, а не о проекте Маяк" in rendered
+
+
+def test_parse_and_merge_preserve_optional_scope_without_changing_legacy_entries():
+    parsed = parse_continuity({
+        "open_threads": [
+            {"text": "Проверить сборку", "scope": "проект Сказ",
+             "status": "open", "source_kind": "direct_user", "evidence_ids": ["db:331"]},
+            {"text": "Проверить архив", "status": "open",
+             "source_kind": "direct_user", "evidence_ids": ["db:332"]},
+        ]
+    }, {"db:331", "db:332"})
+
+    merged = merge_continuity({}, parsed)
+
+    assert merged["open_threads"][0]["scope"] == "проект Сказ"
+    assert "scope" not in merged["open_threads"][1]

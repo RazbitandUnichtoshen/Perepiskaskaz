@@ -966,3 +966,13 @@
 - Tightened merge semantics so tentative/inferred repetitions cannot downgrade trusted entries or change their source; trusted direct user statements, explicit corrections and Skaz replies can still update lifecycle status.
 - Added regression coverage for confirmed preference preservation, explicit user resolution, inferred commitment completion rejection and Skaz-owned commitment completion.
 - CI validation pending. No live AI calls, no user archives, no app builds.
+
+
+## 2026-12-09 — Scoped continuity and correction priority (in progress)
+
+- Added optional project/topic scope to structured continuity entries and preserve it through parse/merge.
+- Scoped identical text separately so similar projects cannot collapse into one memory record.
+- Narrowed retrieval to the named project when the current query clearly identifies its scope.
+- Raised explicit corrections above ordinary continuity entries in retrieval ranking.
+- Updated the memory extraction prompt and added synthetic regressions for scope separation, project filtering, correction priority and legacy entries.
+- CI validation pending. No live AI calls, no user archives, no APK/EXE builds.
