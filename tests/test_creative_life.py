@@ -582,7 +582,7 @@ def test_each_new_story_companion_can_be_offered_and_persist_a_valid_choice(tmp_
         "boat_no_one_left": "лодка у настила",
         "road_without_spare_wheel": "запасное колесо",
         "path_not_on_signpost": "тропа на карте Ирены",
-        "hour_without_noise": "два часа тишины после полудня",
+        "hour_without_noise": "тишина после полудня",
     }
     stories = {item["story_id"]: item for item in creative_life.load_creative_life_stories()}
     for index, (story_id, query) in enumerate(queries.items(), start=1):
