@@ -887,3 +887,10 @@
 - Добавлены регрессии на owner gate, async provider и сохранение snapshot в state-файл.
 - Validate #1906 (`48318950368`) — success: **500 passed, 3 subtests passed**; Android bundle audit, compileall и synthetic production dialogue replay прошли.
 - APK/Gradle и физический Android smoke test не выполнялись.
+
+
+## 2026-12-09 — расширен синтетический диалоговый benchmark до 100 кейсов
+
+- `eval/skaz_dialogue_cases.json` расширен с 60 до 100 уникальных сценариев; новые 40 кейсов проверяют варианты формулировок и устойчивость маршрутизации.
+- Набор сейчас содержит 13 проверок offline-ответов и 87 director-routing проверок; это не следует путать со 100 полноценными диалогами или проверкой качества внешней LLM.
+- `tests/test_skaz_eval_suite.py` поднял минимальные пороги до 100 кейсов и 85 director checks; multi-turn suite остаётся 70 цепочек / 350 ходов.
