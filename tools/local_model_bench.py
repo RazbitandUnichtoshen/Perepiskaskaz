@@ -25,7 +25,9 @@ SCENARIOS = ROOT / "eval" / "local_model_scenarios.json"
 GENERIC = (
     "как искусственный интеллект", "я языковая модель",
     "чем могу помочь", "я всего лишь бот",
-    "я не имею личных ощущений",
+    "я не имею личных ощущений", "вот как можно ответить", "сказ придумывает",
+    "элементы сквозника", "я не занимаюсь отчётом", "что ты хочешь",
+    "сегодня я веду воспитание", "сказ: /think", "/сказ",
 )
 
 
@@ -57,6 +59,14 @@ def _judge(answer, rules):
             issues.append("forbidden:" + str(item))
     if len(answer) > int(rules.get("max_chars", 900)):
         issues.append("too_long")
+    max_sentences = rules.get("max_sentences")
+    if max_sentences is not None:
+        sentence_count = len([part for part in re.split(r"[.!?]+", str(answer or "")) if part.strip()])
+        if sentence_count > int(max_sentences):
+            issues.append("too_many_sentences")
+    for item in rules.get("expected_all", []):
+        if str(item).casefold() not in folded:
+            issues.append("missing_expected:" + str(item))
     return issues
 
 
@@ -107,13 +117,14 @@ def run_benchmark(model, base_url, scenarios_path=SCENARIOS):
             )
             elapsed_ms = int((time.monotonic() - started) * 1000)
             rules = dict(turn.get("quality", {}))
-            rules.update({k: turn[k] for k in ("expected_any", "forbidden") if k in turn})
+            rules.update({k: turn[k] for k in ("expected_any", "expected_all", "forbidden") if k in turn})
             issues = _judge(answer, rules)
             if turn.get("must_differ_from_previous") and answer.strip() == str(previous_answer or "").strip():
                 issues.append("identical_repeat")
             turn_rows.append({
                 "user": user_text, "skaz": answer, "elapsed_ms": elapsed_ms,
                 "passed": not issues, "issues": issues,
+                "must_differ_from_previous": bool(turn.get("must_differ_from_previous")),
             })
             history.extend(["Собеседник: " + user_text, "Сказ: " + answer])
             previous_answer = answer
