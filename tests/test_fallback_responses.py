@@ -182,6 +182,8 @@ def test_personal_offline_reflections_cover_trust_curiosity_and_memory():
         ("Любопытство — это хорошо или опасно?", "любопыт"),
         ("Что такое смелость?", "смел"),
         ("Что такое память?", "память"),
+        ("Справедливо ли всегда относиться ко всем одинаково?", "справедлив"),
+        ("Что делает картину красивой?", "красот"),
     )
     for message, expected in cases:
         answer = ordinary_fallback(78, message)
