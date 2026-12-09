@@ -11,9 +11,9 @@
 ## Рабочее состояние
 
 - Рабочая ветка: `fix/local-chat-runtime-and-creative-retrieval`.
-- Последний проверенный пакет до текущего обновления карты: `a0aabeb129a258cd29e1f115799e315826abcc5e`.
-- Последний CI: Validate #1890 (run `48315086590`) — SUCCESS, **497 passed, 3 subtests passed**.
-- Текущий коммит добавляет только визуальную Mermaid-карту к существующей архитектуре; runtime-код не менялся.
+- Последний проверенный runtime/architecture HEAD: `e7a1a70027cbba6acf55dcff81db1560a741e0a3`.
+- Последний CI: Validate #1892 (run `48315340329`) — SUCCESS, **497 passed, 3 subtests passed**.
+- После него менялась только эта передача контекста; runtime-код не менялся.
 - В CI успешно прошли Android Python bundle audit, compileall, synthetic production dialogue regression и полный Python suite.
 - В CI успешно прошли: Android Python bundle/local-chat wiring audit; компиляция всех runtime Python-файлов; synthetic dialogue regression через production response pipeline; полный Python test suite.
 - Изменения находятся в feature-ветке. Это не merge в `main` и не релиз.
