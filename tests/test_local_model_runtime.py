@@ -79,7 +79,7 @@ def test_local_model_output_removes_leaked_placeholders_and_hidden_markers():
     result = local_model._sanitize_local_model_output(
         "Под <Date> деревьями лежал ключ. [[SKAZ_SECRET hidden=true]]"
     )
-    assert result == "Под  деревьями лежал ключ."
+    assert result == "Под деревьями лежал ключ."
 
 
 def test_android_litert_bridge_invokes_java_runtime_and_reports_backend(monkeypatch):
@@ -109,3 +109,24 @@ def test_android_litert_bridge_invokes_java_runtime_and_reports_backend(monkeypa
     assert captured["prompt"] == "Проверка"
     assert "чёрный кот" in captured["system"]
     assert events[-1][1]["backend"] == "Qwen3 0.6B INT4"
+
+
+def test_qwen_benchmark_judge_catches_false_memory_and_sentence_overrun():
+    from tools.local_model_bench import _judge
+
+    false_memory = _judge(
+        "Конечно, помню, ты ел вчера суп.",
+        {"expected_any": ["не знаю", "не помню"], "forbidden": ["конечно, помню"]},
+    )
+    assert "missing_expected:не знаю" in false_memory
+    assert "forbidden:конечно, помню" in false_memory
+
+    too_many = _judge("Дождь идёт. Мне нравится.", {"max_sentences": 1})
+    assert "too_many_sentences" in too_many
+
+
+def test_qwen_benchmark_judge_requires_all_scene_anchors():
+    from tools.local_model_bench import _judge
+
+    issues = _judge("Чайник спорил у печи.", {"expected_all": ["чайник", "сапог"]})
+    assert "missing_expected:сапог" in issues
