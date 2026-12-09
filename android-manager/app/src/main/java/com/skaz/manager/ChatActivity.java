@@ -175,6 +175,7 @@ public class ChatActivity extends Activity {
             else startService(service);
             statusView.setText("Запускаю ядро Сказа. Чат откроется после готовности службы.");
         } catch (Exception error) {
+            runtimeConfigured = false;
             runtimeReady = false;
             composer.setEnabled(false);
             sendButton.setEnabled(false);
