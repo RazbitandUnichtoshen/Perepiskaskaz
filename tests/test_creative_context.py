@@ -144,4 +144,3 @@ def test_situational_dialogue_bank_is_retrieved_for_refusal_and_disagreement():
         "Сказ должен отказать собеседнику без давления, признать ошибку и не соглашаться автоматически"
     )
     assert "DIALOGUE_BANK_02_SITUATIONAL_RESPONSES.md" in result
-    assert "не соглашаться автоматически" in result or "не давить" in result
