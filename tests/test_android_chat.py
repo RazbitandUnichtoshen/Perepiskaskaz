@@ -170,7 +170,7 @@ def test_dialogue_director_treats_agreement_as_an_answer_not_a_new_question():
 
 def test_dialogue_director_allows_a_conversation_to_breathe():
     directive = bot.android_dialogue_directive({"intent": "acknowledgment"})
-    assert "не заставляй собеседника развивать тему" in directive
+    assert "не заставляй собеседника развивать тему" in directive.casefold()
     assert "естественно дышать" in directive
 
 

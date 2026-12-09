@@ -102,6 +102,18 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
                 "Понял. Тогда не буду снова гонять тебя по тому же вопросу — продолжим оттуда.",
                 "Хорошо, услышал. Не стану повторять вопрос; держу твой ответ в уме.",
             ))
+        if not recent_skaz:
+            previous_user_lines = [
+                line.split(":", 1)[1].strip()
+                for line in str(context_text).splitlines()
+                if ":" in line and not re.match(r"^\s*Сказ\b", line, re.IGNORECASE)
+            ]
+            if previous_user_lines:
+                previous = previous_user_lines[-1][:110]
+                return choose((
+                    f"Про «{previous}»? Продолжай, слушаю.",
+                    f"Угу. Ты говорил: «{previous}». Я нить держу.",
+                ))
         return choose(("Угу, услышал.", "Понял тебя. Держу эту мысль.", "Вот и ладно."))
     elif context_text and decision.get("intent") == "clarification":
         return choose((

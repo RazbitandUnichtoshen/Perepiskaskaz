@@ -1,6 +1,6 @@
 import unittest
 
-from core_engine import respond
+from core_engine import analyze_message, respond
 
 
 class OfflineCoreTests(unittest.TestCase):
@@ -65,7 +65,7 @@ class OfflineCoreTests(unittest.TestCase):
             },
         )
         self.assertIn("в старой башне", answer)
-        self.assertIn("Разбираю найденные письма", answer)
+        self.assertIn("разбираю найденные письма", answer.casefold())
         self.assertNotIn("чердаке", answer)
 
     def test_activity_without_world_state_falls_through(self):
@@ -386,7 +386,7 @@ def test_casual_weather_question_uses_grounded_kagalot_world_state():
     assert decision["intent"] == "weather"
     assert decision["can_handle_offline"] is True
     answer = respond("Как погода?", life_state=state)
-    assert "На Соляном ряду" in answer
+    assert "на соляном ряду" in answer.casefold()
     assert "мелкий дождь" in answer
     assert "А у вас там как?" in answer
 

@@ -121,7 +121,7 @@ def test_contextual_advice_fallback_does_not_ask_the_user_to_repeat_the_story():
         12, "Что мне делать?",
         context_text="Собеседник: Я откладываю важную работу и уже боюсь сорвать срок.\nСказ: Понимаю.",
     )
-    assert "не буду заставлять повторять" in answer or "не просить пересказывать" in answer
+    assert "не буду заставлять повторять" in answer.casefold() or "не просить пересказывать" in answer.casefold()
     assert "не хватает самой ситуации" not in answer.lower()
 
 

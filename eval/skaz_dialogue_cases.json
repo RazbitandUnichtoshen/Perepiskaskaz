@@ -375,10 +375,10 @@
     "message": "Нет, я не собираюсь причинять себе вред.",
     "director_only": true,
     "director_expected": {
-      "intent": "correction",
-      "act": "repair",
-      "strategy": "contextual_ai",
-      "can_handle_offline": false
+      "intent": "emotional_support",
+      "act": "reassure",
+      "strategy": "offline",
+      "can_handle_offline": true
     }
   },
   {

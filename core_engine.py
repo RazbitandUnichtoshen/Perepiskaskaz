@@ -179,8 +179,16 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
     if risk != "none":
         return _crisis_reply(risk)
     recent_context = str(context or "")[-1800:]
-    if _DISTRESS_HISTORY_RE.search(recent_context) and _DISTRESS_FOLLOWUP_RE.search(lower):
+    if _DISTRESS_HISTORY_RE.search(recent_context) and (
+        _DISTRESS_FOLLOWUP_RE.search(lower)
+        or re.search(r"\b(?:мне всё ещё тяжело|мне по-прежнему тяжело|до сих пор тяжело|не становится легче|не отпускает)\b", lower)
+    ):
         return _ongoing_distress_reply(text, recent_context)
+    if re.search(
+        r"\b(?:не собираюсь|не планирую|не намерен|не намерена|не хочу)\b.{0,55}\b(?:причинить себе вред|навредить себе|покончить с собой|умереть)\b",
+        lower,
+    ):
+        return "Спасибо, что уточнил. Не буду додумывать за тебя. Что сейчас происходит и какая поддержка была бы полезна?"
     if _DEPRESSION_SIGNAL_RE.search(lower):
         return (
             "Погоди. Я не стану отмахиваться. Скажи прямо: доходят ли эти мысли до желания не жить "
@@ -376,10 +384,21 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
                       reason="immediate_safety_support" if risk == "immediate" else "suicidal_ideation_support")
         return result
     recent_context = str(context or "")[-1800:]
-    if _DISTRESS_HISTORY_RE.search(recent_context) and _DISTRESS_FOLLOWUP_RE.search(lower):
+    if _DISTRESS_HISTORY_RE.search(recent_context) and (
+        _DISTRESS_FOLLOWUP_RE.search(lower)
+        or re.search(r"\b(?:мне всё ещё тяжело|мне по-прежнему тяжело|до сих пор тяжело|не становится легче|не отпускает)\b", lower)
+    ):
         result.update(intent="emotional_support", act="protect", confidence=0.96,
                       mood="serious", strategy="offline", can_handle_offline=True,
                       reason="ongoing_distress_safety_check")
+        return result
+    if re.search(
+        r"\b(?:не собираюсь|не планирую|не намерен|не намерена|не хочу)\b.{0,55}\b(?:причинить себе вред|навредить себе|покончить с собой|умереть)\b",
+        lower,
+    ):
+        result.update(intent="emotional_support", act="reassure", confidence=0.94,
+                      mood="serious", strategy="offline", can_handle_offline=True,
+                      reason="explicit_non_crisis_safety_clarification")
         return result
     if _DEPRESSION_SIGNAL_RE.search(lower):
         result.update(intent="emotional_support", act="support", confidence=0.95,
