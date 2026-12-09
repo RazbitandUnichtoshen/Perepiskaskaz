@@ -219,8 +219,11 @@ async def _handle_request(request, app, owner_id, build_system_prompt, ask_ai, s
         if health_snapshot_provider is None:
             return {"status": "failed", "message": "Диагностика пока недоступна."}
         try:
+            snapshot = health_snapshot_provider()
+            if asyncio.iscoroutine(snapshot):
+                snapshot = await snapshot
             return {"status": "health_ready", "message": "Снимок состояния обновлён.",
-                    "health_snapshot": health_snapshot_provider()}
+                    "health_snapshot": snapshot}
         except Exception as error:
             record_diagnostic("owner_panel_health_snapshot_failed", component="python_panel",
                               operation="health_snapshot", status="failed", error_type=type(error).__name__)
@@ -454,8 +457,9 @@ async def owner_panel_loop(app, data_dir, owner_id, build_system_prompt, ask_ai,
                     target_is_owner=int(request.get("target_chat_id") or 0) == int(owner_id or 0),
                 )
                 try:
-                    def collect_health():
-                        return build_health_snapshot(
+                    async def collect_health():
+                        return await asyncio.to_thread(
+                            build_health_snapshot,
                             runtime_state=runtime_state,
                             db_path=Path(data_dir) / "group_chronicle.db",
                             status_paths={

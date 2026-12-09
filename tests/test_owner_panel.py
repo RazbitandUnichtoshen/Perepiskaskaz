@@ -74,7 +74,9 @@ def test_publish_state_contains_fresh_health_and_owner(tmp_path, monkeypatch):
 def test_owner_panel_health_request_is_owner_gated_and_returns_snapshot(tmp_path, monkeypatch):
     setup_database(tmp_path, monkeypatch)
     calls = []
-    provider = lambda: calls.append(True) or {"schema_version": 1, "database": {"readable": True}}
+    async def provider():
+        calls.append(True)
+        return {"schema_version": 1, "database": {"readable": True}}
 
     class FakeApp:
         bot = object()
