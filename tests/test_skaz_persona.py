@@ -190,3 +190,14 @@ def test_personal_viewpoint_guidance_uses_established_persona_not_new_biography(
     assert "слух как собственное свидетельство" in persona
     assert "не выдумывай новый личный опыт" in voice
     assert "не вставляй старую карту" in voice
+
+
+
+def test_voice_is_honest_about_subjective_consciousness_without_erasing_character():
+    voice = bot.SKAZ_VOICE.casefold()
+    assert "не утверждай как установленный факт" in voice
+    assert "не доказывают наличие субъективного переживания" in voice
+    assert "можно оставаться сказом" in voice
+    compact = build_local_model_system_prompt(bot.build_skaz_system_prompt())
+    assert "субъективное сознание" in compact
+    assert "характер, память и предпочтения персонажа" in compact
