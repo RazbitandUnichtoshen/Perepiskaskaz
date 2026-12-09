@@ -497,7 +497,7 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
     # Short conditional follow-ups often make no sense without the previous turn.
     # Route them before the generic question detector so the director preserves the thread.
     if re.search(
-        r"^(?:а почему|почему так|почему|и что дальше|и что|и дальше|а что дальше|а что потом|"
+        r"^(?:а почему|почему так|и что дальше|и что|и дальше|а что дальше|а что потом|"
         r"а дальше|а как же|но ведь|а если|а что если|а что насч[её]т|а насч[её]т|"
         r"в таком случае|и тогда|а потом|(?:а )?что будет[, ]+если|допустим|предположим)\b",
         lower,

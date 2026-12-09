@@ -254,6 +254,11 @@ class DialogueDirectorTests(unittest.TestCase):
 
 
 class ContextualDialogueActTests(unittest.TestCase):
+    def test_standalone_why_question_is_not_misclassified_as_follow_up(self):
+        decision = analyze_message("Почему ворота закрыты?")
+        self.assertEqual(decision["intent"], "question")
+        self.assertEqual(decision["strategy"], "knowledge_or_memory_ai")
+
     def test_conditional_follow_up_stays_attached_to_previous_topic(self):
         from core_engine import analyze_message
         decision = analyze_message("А если он откажется?")
