@@ -868,3 +868,12 @@
 - Добавлены регрессионные тесты: экспорт переписки не вызывает сеть; диагностическая выгрузка в Public блокируется; приватный тестовый репозиторий сохраняет прежний разрешённый путь.
 - Обновлены архитектурная карта, реестр функций, TODO и HANDOFF.
 - Validate #1888 (run 48314844467) — success: **497 passed, 3 subtests passed**; Android bundle audit, compileall и synthetic dialogue regression прошли. APK/Gradle, Windows EXE и физические устройства не проверялись.
+
+
+## 2026-12-09 — единый read-only health snapshot
+
+- Добавлен `AIRuntimeState.health_snapshot()` с безопасными сведениями о блокировках и счётчике quota notices без идентификаторов чатов.
+- Добавлен `diagnostics.build_health_snapshot()`: read-only SQLite quick/integrity checks, метаданные runtime/owner-panel status-файлов без чтения их содержимого и сводка diagnostic event names/timestamps.
+- Регрессионные тесты доказывают, что тексты БД, bearer-секреты из status-файла и черновики панели не попадают в snapshot; отсутствующая/повреждённая БД не создаётся и не исправляется.
+- Validate #1898 (`48317490260`) — success: **499 passed, 3 subtests passed**; Android bundle audit, compileall и synthetic production dialogue replay прошли.
+- UI-интеграция snapshot в owner panel остаётся следующим шагом.

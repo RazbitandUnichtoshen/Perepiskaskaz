@@ -11,9 +11,9 @@
 ## Рабочее состояние
 
 - Рабочая ветка: `fix/local-chat-runtime-and-creative-retrieval`.
-- Последний проверенный runtime/architecture HEAD: `e7a1a70027cbba6acf55dcff81db1560a741e0a3`.
-- Последний CI: Validate #1892 (run `48315340329`) — SUCCESS, **497 passed, 3 subtests passed**.
-- После него менялась только эта передача контекста; runtime-код не менялся.
+- Последний проверенный кодовый HEAD: `2b7621d58349b2d1023f6e2ecd364c2f7525acc2`.
+- Последний CI: Validate #1898 (run `48317490260`) — SUCCESS, **499 passed, 3 subtests passed**.
+- Последний пакет добавил read-only health snapshot; Android bundle audit, Python compileall, synthetic production dialogue replay и полный pytest suite прошли.
 - В CI успешно прошли Android Python bundle audit, compileall, synthetic production dialogue regression и полный Python suite.
 - В CI успешно прошли: Android Python bundle/local-chat wiring audit; компиляция всех runtime Python-файлов; synthetic dialogue regression через production response pipeline; полный Python test suite.
 - Изменения находятся в feature-ветке. Это не merge в `main` и не релиз.
@@ -77,7 +77,7 @@
 
 ## Следующие задачи
 
-1. Следующий технический пакет: единый read-only health snapshot поверх существующих диагностических источников; сначала определить поля и тесты, не читая переписки или черновики владельца.
+1. Подключить готовый `diagnostics.build_health_snapshot()` к панели владельца через отдельное действие/обновление; отображать только безопасные статусы и возраст heartbeat, не читать содержимое status-файлов и не запускать integrity scan при каждом poll.
 2. Продолжить диалоговый benchmark: повторяемость, смена темы, уточнения, возражения, юмор, small talk, советы, эмоциональная поддержка, вопросы о каноне, слухи, возврат к теме после перезапуска.
 3. Проверить owner panel diagnostics и UI smoke paths, не собирая APK/EXE.
 4. Сверить Windows и Android интеграционные пути и убедиться, что ни один локальный экран не запускает Telegram API.

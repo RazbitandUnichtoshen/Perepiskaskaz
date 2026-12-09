@@ -254,3 +254,11 @@ Validate #1279 (`48073719656`) passed on 2026-12-08, including Python compilatio
 - В каждом рабочем цикле инвентаризировать репозиторий, читать методичку и все затронутые файлы, сверять устаревшие документы/конфигурации и обновлять их.
 - APK/Gradle и Windows EXE не собирать до отдельного прямого распоряжения владельца.
 - Решение владельца от 2026-12-09: архивы `conversations/` — только тестовые переписки; репозиторий временно Public из-за лимита GitHub Actions для Private-репозитория. После завершения разработки владелец сам закроет репозиторий. Не возвращаться к вопросу о приватизации и не обозначать архивы как реальные личные переписки. Автоматическая выгрузка реальных переписок в runtime отключена.
+
+
+## Единый read-only health snapshot — 2026-12-09
+- `ai_runtime_state.AIRuntimeState.health_snapshot()` возвращает только состояние lock-ов и число quota notices, без chat IDs.
+- `diagnostics.build_health_snapshot()` объединяет read-only SQLite integrity/quick checks, runtime metadata, только stat-метаданные runtime/owner-panel status-файлов и сводку diagnostic event names/timestamps.
+- Snapshot не читает содержимое status-файлов, owner-panel drafts, переписки или prompts; пути файлов не возвращаются. Он не запускает ремонт/создание БД.
+- Validate #1898 (run `48317490260`) — success: **499 passed, 3 subtests passed**; Android bundle audit, compileall и synthetic production dialogue replay также прошли.
+- Snapshot пока не подключён к UI панели владельца; интегрировать отдельным действием, не выполнять тяжёлый integrity scan на каждом heartbeat.

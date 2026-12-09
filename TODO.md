@@ -1,6 +1,6 @@
 # Актуальный рабочий список Сказа
 
-Текущая работа ведётся в ветке fix/local-chat-runtime-and-creative-retrieval. Последний подтверждённый CI: Validate #1888 (run 48314844467) — 497 passed, 3 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли. APK/Gradle и Windows EXE сборки manual-only и не запускаются до прямого распоряжения владельца. FEATURE_REGISTRY.md — единственный реестр функционального статуса; CHANGELOG_WORK.md — история; HANDOFF.md — текущая передача контекста. Старые чек-листы и планы не являются вторым backlog.
+Текущая работа ведётся в ветке fix/local-chat-runtime-and-creative-retrieval. Последний подтверждённый CI: Validate #1898 (run 48317490260) — 499 passed, 3 subtests; Android bundle audit, compileall и synthetic dialogue lab прошли. APK/Gradle и Windows EXE сборки manual-only и не запускаются до прямого распоряжения владельца. FEATURE_REGISTRY.md — единственный реестр функционального статуса; CHANGELOG_WORK.md — история; HANDOFF.md — текущая передача контекста. Старые чек-листы и планы не являются вторым backlog.
 
 [x] означает подтверждение кодом/тестами/CI. Успешный CI не доказывает работу на физическом Android или живом Telegram.
 
@@ -43,7 +43,8 @@
 - [ ] Сохранять разделение личного профиля, безопасной групповой памяти, памяти мира, летописи Сказа и точного архива сообщений.
 
 ## P1 — панель владельца и Android runtime
-- [ ] Спроектировать единый read-only health snapshot поверх `diagnostics.py`, `ai_runtime_state.py`, SQLite и локальных status-файлов; не читать тексты переписок, промпты, черновики владельца или секреты.
+- [x] Реализовать `diagnostics.build_health_snapshot()` поверх `diagnostics.py`, `ai_runtime_state.py`, SQLite, status-файлов и allowlisted diagnostic log; snapshot не читает переписки, prompts, owner drafts или status-file contents. Validate #1898: 499 passed, 3 subtests.
+- [ ] Подключить snapshot к панели владельца по отдельному запросу/обновлению; не запускать полный SQLite integrity scan на каждом heartbeat и не выводить черновики/секреты.
 - [ ] На физическом Android проверить экран владельца и полный цикл: адресат → черновик → предпросмотр → подтверждение/отмена → журнал; проверить календарь и отложенную отправку.
 - [ ] Проверить запуск/остановку Android-службы, force-stop/relaunch и сохранность локальной SQLite-памяти.
 - [ ] Проверить реальный inference Qwen3/LiteRT-LM на устройстве: backend, скорость, удержание контекста и возврат к офлайн-ядру. Не делать вывод по одной компиляции.
