@@ -945,9 +945,9 @@ def test_person_continuity_and_revision_history_survive_process_restart(tmp_path
             {"text": "Проверить восстановление истории изменений",
              "status": "open", "evidence_ids": ["db:104"]}
         ],
-        "advice": first["advice"] + [
+        "advice": [
             {"text": "Попробовать короткую прогулку вечером", "status": "tried",
-             "source_kind": "direct_user", "evidence_ids": ["db:105"]}
+             "source_kind": "direct_user", "evidence_ids": ["reply:202", "db:105"]}
         ],
     }
     storage.save_person_profile(
