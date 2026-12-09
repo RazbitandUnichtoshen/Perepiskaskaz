@@ -183,6 +183,18 @@ def merge_continuity(previous, incoming, per_category_limit=80):
                 trusted_sources = {"direct_user", "explicit_correction", "skaz_reply"}
                 trusted_incoming = source_kind in trusted_sources
                 trusted_existing = target["source_kind"] in trusted_sources
+                if category == "advice":
+                    trusted_incoming = (
+                        (status == "offered" and source_kind == "skaz_reply")
+                        or (
+                            status in {"considering", "tried", "helpful", "not_helpful", "superseded"}
+                            and source_kind in {"direct_user", "explicit_correction"}
+                        )
+                    )
+                    # Re-reading an old assistant reply must not erase a later
+                    # user-reported outcome for the same advice.
+                    if status == "offered" and target["status"] not in {"tentative", "offered"}:
+                        trusted_incoming = False
                 if status in statuses and status != "tentative":
                     if trusted_incoming or not trusted_existing:
                         target["status"] = status
