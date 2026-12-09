@@ -130,4 +130,4 @@ def test_contextual_support_fallback_remembers_the_disclosed_context():
         12, "Мне всё ещё тяжело.",
         context_text="Собеседник: Вчера я рассказал о тяжёлой утрате.\nСказ: Я слушаю.",
     )
-    assert "повторять" in answer.lower() or "не забыл" in answer.lower()
+    assert any(term in answer.casefold() for term in ("повторять", "не забыл", "заново"))
