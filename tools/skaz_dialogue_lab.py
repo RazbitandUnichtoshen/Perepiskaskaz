@@ -331,6 +331,10 @@ def run_suite(path=SCENARIOS_PATH):
                     prompt = harness.prompts[-1]["prompt"] if harness.prompts else ""
                     if str(token).casefold() not in prompt.casefold():
                         failures.append({"turn": index, "reason": "ai_prompt_missing_context:" + str(token)})
+                system_prompt = harness.prompts[-1]["system"] if harness.prompts else ""
+                for token in turn.get("system_contains", []):
+                    if str(token).casefold() not in system_prompt.casefold():
+                        failures.append({"turn": index, "reason": "system_prompt_missing_voice_guidance:" + str(token)})
                 if turn.get("must_not_call_ai") and ai_calls_during_turn:
                     failures.append({
                         "turn": index,
