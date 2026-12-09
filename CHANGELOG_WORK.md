@@ -998,6 +998,6 @@
 
 - PR #36 merged to main at `1bda1c134b35c103b9d7f48ad1488532cdfd0bb0`.
 - Post-merge Validate run 48372774792 SUCCESS: core 83 passed, 61 subtests; full suite 535 passed, 61 subtests; Android bundle audit, compileall and synthetic production pipeline passed.
-- Re-audited the offline evaluation corpus: `eval/skaz_dialogue_cases.json` contains 100 single cases (13 core response checks and 87 director/routing checks); `eval/skaz_dialogue_chains.json` contains 71 multi-turn chains / 355 turns.
+- Re-audited the offline evaluation corpus: `eval/skaz_dialogue_cases.json` contains 100 single cases (13 core response checks and 87 director/routing checks); `eval/skaz_dialogue_chains.json` contains 71 multi-turn chains / 354 turns.
 - Found that `skaz_eval.py` already evaluates both collections offline, but the normal GitHub Actions workflow did not invoke it. PR #37 adds an explicit CI step to run this evaluator without network or external model calls.
-- PR #37 workflow/docs CI pending; no application builds or live AI/provider calls.
+- PR #37 Validate run 48373267519 SUCCESS: 100/100 single cases, 71/71 chains (354 turns), full suite 535 passed, 61 subtests; Android bundle audit, compileall and synthetic production dialogue replay passed. No application builds or live AI/provider calls.
