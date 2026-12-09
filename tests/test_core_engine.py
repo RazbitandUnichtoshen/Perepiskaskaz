@@ -558,3 +558,65 @@ def test_leading_no_i_meant_something_else_is_classified_as_correction():
     assert decision["intent"] == "correction"
     assert decision["act"] == "repair"
     assert decision["strategy"] == "contextual_ai"
+
+
+class CompoundGreetingTests(unittest.TestCase):
+    def test_compound_greetings_are_handled_offline(self):
+        examples = (
+            "Привет, как дела?",
+            "Доброе утро! Как ты?",
+            "Здравствуй, как поживаешь?",
+            "Привет, Сказ, чем занимаешься?",
+            "Хай, что нового?",
+            "Здорово — что делаешь?",
+        )
+        for message in examples:
+            with self.subTest(message=message):
+                decision = analyze_message(message)
+                self.assertEqual(decision["intent"], "greeting")
+                self.assertEqual(decision["reason"], "compound_social_greeting")
+                self.assertTrue(decision["can_handle_offline"])
+                self.assertEqual(decision["strategy"], "offline")
+                self.assertTrue(respond(message))
+
+    def test_compound_greeting_without_world_state_does_not_invent_skaz_activity(self):
+        answer = respond("Привет, чем занимаешься?")
+        self.assertIn("Привет", answer)
+        self.assertNotIn("я сейчас", answer.casefold())
+        self.assertNotIn("в Кагалоте", answer)
+
+    def test_compound_wellbeing_uses_grounded_world_state_when_available(self):
+        state = {
+            "location": "Соляной ряд",
+            "weather": "мелкий дождь",
+            "adventure": "Проверяю следы старого посыльного.",
+        }
+        answer = respond("Привет, как дела?", life_state=state)
+        self.assertIn("следы старого посыльного", answer)
+        self.assertIn("мелкий дождь", answer)
+
+    def test_compound_activity_uses_grounded_world_state_when_available(self):
+        state = {"location": "Соляной ряд", "adventure": "Проверяю следы старого посыльного."}
+        answer = respond("Привет, чем занимаешься?", life_state=state)
+        self.assertIn("Соляном ряду", answer)
+        self.assertIn("следы старого посыльного", answer)
+
+    def test_question_after_greeting_is_not_swallowed_as_small_talk(self):
+        message = "Привет, почему ворота закрыты?"
+        decision = analyze_message(message)
+        self.assertEqual(decision["intent"], "question")
+        self.assertFalse(decision["can_handle_offline"])
+        self.assertIsNone(respond(message))
+
+    def test_compound_greeting_variants_are_not_identical(self):
+        answers = {
+            respond("Привет, как дела?", variant_seed=f"compound-{index}")
+            for index in range(32)
+        }
+        self.assertGreaterEqual(len(answers), 3)
+
+    def test_compound_greeting_avoids_recent_reply(self):
+        first = respond("Привет, как дела?", variant_seed="same-chat")
+        context = f"Собеседник: Привет, как дела?\nСказ: {first}"
+        second = respond("Привет, как дела?", context=context, variant_seed="same-chat")
+        self.assertNotEqual(first, second)
