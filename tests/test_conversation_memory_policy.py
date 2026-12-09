@@ -64,3 +64,6 @@ def test_runtime_memory_prompt_tracks_advice_only_with_provenance_and_outcome_ev
     assert "not_helpful" in source
     assert "никогда не угадывай" in source
     assert "никогда не переносятся в group_context" in source
+    assert "РАНЕЕ ДАННЫЕ СОВЕТЫ" in source
+    assert "helpful/not_helpful" in source
+    assert "не требуй отчёта" in source
