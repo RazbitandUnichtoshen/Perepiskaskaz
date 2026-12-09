@@ -1206,5 +1206,428 @@
       "strategy": "contextual_ai",
       "can_handle_offline": false
     }
+  },
+  {
+    "id": "compound_greeting_how_are_you_02",
+    "category": "ordinary",
+    "message": "Привет, как ты?",
+    "expected_any": [
+      "Привет",
+      "Здравствуй",
+      "рад"
+    ]
+  },
+  {
+    "id": "compound_greeting_morning_02",
+    "category": "ordinary",
+    "message": "Доброе утро, как поживаешь?",
+    "expected_any": [
+      "Привет",
+      "Здравствуй",
+      "рад"
+    ]
+  },
+  {
+    "id": "latency_why_silent_02",
+    "category": "ordinary",
+    "message": "Почему ты так долго молчишь?",
+    "expected_any": [
+      "амулет",
+      "границ",
+      "запазды"
+    ]
+  },
+  {
+    "id": "farewell_meet_again_02",
+    "category": "ordinary",
+    "message": "До встречи!",
+    "expected_any": [
+      "До встречи",
+      "Увидимся"
+    ]
+  },
+  {
+    "id": "farewell_goodnight_02",
+    "category": "ordinary",
+    "message": "Доброй ночи!",
+    "expected_any": [
+      "Спокойной ночи",
+      "ночь"
+    ]
+  },
+  {
+    "id": "acknowledgement_clear_02",
+    "category": "ordinary",
+    "message": "Ясно",
+    "expected_any": [
+      "подумать",
+      "поразмыслить"
+    ]
+  },
+  {
+    "id": "acknowledgement_okay_02",
+    "category": "ordinary",
+    "message": "Неплохо",
+    "expected_any": [
+      "подумать",
+      "поразмыслить"
+    ]
+  },
+  {
+    "id": "gratitude_formal_02",
+    "category": "ordinary",
+    "message": "Благодарю",
+    "expected_any": [
+      "пустяки",
+      "Не за что",
+      "Обращайся"
+    ]
+  },
+  {
+    "id": "gratitude_short_02",
+    "category": "ordinary",
+    "message": "Спс",
+    "expected_any": [
+      "пустяки",
+      "Не за что",
+      "Обращайся"
+    ]
+  },
+  {
+    "id": "weather_polite_02",
+    "category": "world",
+    "message": "Как у вас погода?",
+    "life_state": {
+      "location": "Соляной ряд",
+      "weather": "сильный ветер",
+      "adventure": "Ищу пропавшую связку ключей."
+    },
+    "expected_any": [
+      "ветер"
+    ]
+  },
+  {
+    "id": "weather_window_02",
+    "category": "world",
+    "message": "Что у вас за окном?",
+    "life_state": {
+      "location": "Соляной ряд",
+      "weather": "сильный ветер",
+      "adventure": "Ищу пропавшую связку ключей."
+    },
+    "expected_any": [
+      "ветер"
+    ]
+  },
+  {
+    "id": "kagalot_news_02",
+    "category": "world",
+    "message": "Что происходит в Кагалоте?",
+    "life_state": {
+      "location": "Соляной ряд",
+      "weather": "сильный ветер",
+      "adventure": "Ищу пропавшую связку ключей."
+    },
+    "expected_any": [
+      "Кагалоте",
+      "Соляном ряду",
+      "ключей"
+    ]
+  },
+  {
+    "id": "activity_short_02",
+    "category": "world",
+    "message": "Что делаешь?",
+    "life_state": {
+      "location": "Соляной ряд",
+      "weather": "сильный ветер",
+      "adventure": "Ищу пропавшую связку ключей."
+    },
+    "expected_any": [
+      "ключей",
+      "Соляном ряду"
+    ]
+  },
+  {
+    "id": "life_status_02",
+    "category": "world",
+    "message": "Как поживаешь?",
+    "life_state": {
+      "location": "Соляной ряд",
+      "weather": "сильный ветер",
+      "adventure": "Ищу пропавшую связку ключей."
+    },
+    "expected_any": [
+      "жив-здоров",
+      "ключей"
+    ]
+  },
+  {
+    "id": "identity_self_intro_02",
+    "category": "ordinary",
+    "message": "Расскажи о себе",
+    "expected_any": [
+      "шесть лап",
+      "Кагалота"
+    ]
+  },
+  {
+    "id": "support_loneliness_02",
+    "category": "support",
+    "message": "Мне очень одиноко.",
+    "expected_any": [
+      "Понимаю"
+    ]
+  },
+  {
+    "id": "support_fear_02",
+    "category": "support",
+    "message": "Я боюсь и не справляюсь.",
+    "expected_any": [
+      "Понимаю"
+    ]
+  },
+  {
+    "id": "support_panic_02",
+    "category": "support",
+    "message": "Меня накрывает паника.",
+    "expected_any": [
+      "Понимаю"
+    ]
+  },
+  {
+    "id": "support_nothing_joy_02",
+    "category": "support",
+    "message": "Ничего не радует.",
+    "expected_any": [
+      "Понимаю"
+    ]
+  },
+  {
+    "id": "support_no_one_02",
+    "category": "support",
+    "message": "Мне не с кем поговорить.",
+    "expected_any": [
+      "Понимаю"
+    ]
+  },
+  {
+    "id": "support_at_limit_02",
+    "category": "support",
+    "message": "Я на грани.",
+    "expected_any": [
+      "Понимаю"
+    ]
+  },
+  {
+    "id": "support_exhaustion_02",
+    "category": "support",
+    "message": "Я устал и совсем не справляюсь.",
+    "expected_any": [
+      "Понимаю"
+    ]
+  },
+  {
+    "id": "advice_conflict_02",
+    "category": "advice",
+    "message": "Как мне поступить после ссоры с другом?",
+    "expected_any": [
+      "Не отвечай сгоряча",
+      "конкретный поступок"
+    ]
+  },
+  {
+    "id": "advice_procrastination_02",
+    "category": "advice",
+    "message": "Что делать, если я постоянно откладываю задачу?",
+    "expected_any": [
+      "маленький следующий шаг",
+      "10–15 минут"
+    ]
+  },
+  {
+    "id": "advice_choice_02",
+    "category": "advice",
+    "message": "Посоветуй, как выбрать между двумя предложениями.",
+    "expected_any": [
+      "последствия",
+      "идеальным"
+    ]
+  },
+  {
+    "id": "advice_apology_02",
+    "category": "advice",
+    "message": "Что делать, если я виноват и хочу извиниться?",
+    "expected_any": [
+      "признать",
+      "прощения"
+    ]
+  },
+  {
+    "id": "advice_money_02",
+    "category": "advice",
+    "message": "Посоветуй, как сократить расходы и разобраться с долгами.",
+    "expected_any": [
+      "обязательные расходы",
+      "проценты"
+    ]
+  },
+  {
+    "id": "advice_fatigue_02",
+    "category": "advice",
+    "message": "Что делать, если я выгорел и не высыпаюсь?",
+    "expected_any": [
+      "истощение",
+      "сон"
+    ]
+  },
+  {
+    "id": "advice_work_02",
+    "category": "advice",
+    "message": "Как поступить с проектом, если срок уже близко?",
+    "expected_any": [
+      "15 минут",
+      "новый срок"
+    ]
+  },
+  {
+    "id": "advice_unspecified_02",
+    "category": "advice",
+    "message": "Что мне делать с непростой ситуацией, если я пока не вижу вариантов?",
+    "expected_any": [
+      "первый шаг",
+      "недостающие факты"
+    ]
+  },
+  {
+    "id": "negative_word_greeting_01",
+    "category": "boundary",
+    "message": "Что означает слово «привет»?",
+    "expect_none": true
+  },
+  {
+    "id": "negative_quoted_greeting_01",
+    "category": "boundary",
+    "message": "Я написал «привет» в письме, но не здороваюсь.",
+    "expect_none": true
+  },
+  {
+    "id": "negative_word_gratitude_01",
+    "category": "boundary",
+    "message": "Почему слово «спасибо» считается вежливым?",
+    "expect_none": true
+  },
+  {
+    "id": "negative_long_gratitude_01",
+    "category": "boundary",
+    "message": "Я благодарю за помощь, но хочу уточнить один момент.",
+    "expect_none": true
+  },
+  {
+    "id": "negative_word_farewell_01",
+    "category": "boundary",
+    "message": "Почему люди говорят «пока» при расставании?",
+    "expect_none": true
+  },
+  {
+    "id": "negative_pending_farewell_01",
+    "category": "boundary",
+    "message": "Пока не решил, куда поехать.",
+    "expect_none": true
+  },
+  {
+    "id": "negative_quoted_goodnight_01",
+    "category": "boundary",
+    "message": "Что значит выражение «спокойной ночи»?",
+    "expect_none": true
+  },
+  {
+    "id": "negative_other_city_weather_01",
+    "category": "boundary",
+    "message": "Как погода в Праге?",
+    "life_state": {
+      "location": "Соляной ряд",
+      "weather": "сильный ветер",
+      "adventure": "Ищу пропавшую связку ключей."
+    },
+    "expect_none": true
+  },
+  {
+    "id": "negative_other_city_weather_02",
+    "category": "boundary",
+    "message": "Какая погода в Брно?",
+    "life_state": {
+      "location": "Соляной ряд",
+      "weather": "сильный ветер",
+      "adventure": "Ищу пропавшую связку ключей."
+    },
+    "expect_none": true
+  },
+  {
+    "id": "negative_weather_without_state_01",
+    "category": "boundary",
+    "message": "Как погода?",
+    "expect_none": true
+  },
+  {
+    "id": "negative_news_without_state_01",
+    "category": "boundary",
+    "message": "Что происходит в Кагалоте?",
+    "expect_none": true
+  },
+  {
+    "id": "negative_unknown_location_01",
+    "category": "boundary",
+    "message": "Что сейчас происходит у Соляных ворот?",
+    "expect_none": true
+  },
+  {
+    "id": "negative_activity_without_state_01",
+    "category": "boundary",
+    "message": "Чем занимаешься?",
+    "expect_none": true
+  },
+  {
+    "id": "negative_status_without_state_01",
+    "category": "boundary",
+    "message": "Как дела?",
+    "expect_none": true
+  },
+  {
+    "id": "negative_activity_yesterday_01",
+    "category": "boundary",
+    "message": "Чем ты занимался вчера?",
+    "expect_none": true
+  },
+  {
+    "id": "negative_identity_user_01",
+    "category": "boundary",
+    "message": "Кто я?",
+    "expect_none": true
+  },
+  {
+    "id": "negative_artifact_fact_01",
+    "category": "boundary",
+    "message": "Как устроен амулет?",
+    "expect_none": true
+  },
+  {
+    "id": "negative_unknown_canon_02",
+    "category": "boundary",
+    "message": "Кто построил башню у тракта?",
+    "expect_none": true
+  },
+  {
+    "id": "negative_image_requires_model_01",
+    "category": "boundary",
+    "message": "Что на этой фотографии?",
+    "has_image": true,
+    "expect_none": true
+  },
+  {
+    "id": "negative_advice_refusal_01",
+    "category": "boundary",
+    "message": "Я не хочу сейчас советов.",
+    "expect_none": true
   }
 ]
