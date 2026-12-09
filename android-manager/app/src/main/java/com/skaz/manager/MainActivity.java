@@ -143,6 +143,10 @@ public class MainActivity extends Activity {
         addButton(root, "СОХРАНИТЬ ТОКЕНЫ И НАСТРОЙКИ", v -> saveCredentials());
         addButton(root, "УДАЛИТЬ СОХРАНЁННЫЕ ТОКЕНЫ", v -> clearCredentials());
 
+        section(root, "ЛИЧНЫЙ ЧАТ");
+        addButton(root, "ОТКРЫТЬ ЧАТ СО СКАЗОМ", v ->
+                startActivity(new Intent(this, ChatActivity.class)));
+
         section(root, "УПРАВЛЕНИЕ СКАЗОМ");
         addButton(root, "ОТКРЫТЬ ПАНЕЛЬ ВЛАДЕЛЬЦА", v ->
                 startActivity(new Intent(this, OwnerPanelActivity.class)));
