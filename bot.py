@@ -1274,7 +1274,7 @@ async def respond(update,context):
         # story exists. Explicit story questions still go to the model with the
         # offered scene context, while generic status/weather/news questions do not.
         generic_smalltalk = bool(re.search(
-            r"(?iu)\\b(?:как дела|как у тебя дела|чем занимаешься|что делаешь|как погода|что нового в Кагалоте)\\b",
+            r"(?iu)\b(?:как дела|как у тебя дела|чем занимаешься|что делаешь|как погода|что нового в Кагалоте)\b",
             content,
         ))
         creative_life_needs_model = (
