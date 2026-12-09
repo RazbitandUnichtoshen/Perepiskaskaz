@@ -159,6 +159,9 @@ def _ollama_generate(system, prompt):
             {"role": "user", "content": str(prompt or "")[-6000:]},
         ],
         "stream": False,
+        # Qwen3 emits internal /think-style prefixes by default; disable its
+        # reasoning channel for the user-facing conversational runtime.
+        "think": False,
         "options": {"temperature": 0.72, "num_predict": 320},
     }
     request = urllib.request.Request(
