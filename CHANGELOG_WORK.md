@@ -949,3 +949,12 @@
 - Preserved grounded world-state behavior: known wellbeing/activity questions continue to use `life_state`; absent state is not fabricated.
 - Added seven regression checks for phrase variants, response variety, recent-repeat avoidance and question-boundary false positives.
 - PR #30 validation: 517 passed, 10 subtests passed; offline core and synthetic dialogue pipeline passed, as did Android Python bundle audit and Python compileall. No OpenRouter/provider calls and no app builds.
+
+
+## 2026-12-09 — Context-aware short replies
+
+- Expanded short agreement/acceptance and disagreement phrase variants.
+- Routed corrections, clarification requests and short follow-up connectors through the conversation-aware director.
+- Kept bare yes/no responses out of the deterministic reply layer when the previous turn is needed.
+- Added seven regression tests for phrase variants and boundary distinctions.
+- Preserved the existing golden contract for short “Не совсем” (act=acknowledge) after the first full CI run caught a mismatch; rerun passed: 83 offline-core tests, 61 subtests; full suite 524 passed, 61 subtests. Android bundle audit, compileall and synthetic production dialogue pipeline passed. No live AI calls or app builds.

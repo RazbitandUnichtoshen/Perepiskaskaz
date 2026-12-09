@@ -620,3 +620,86 @@ class CompoundGreetingTests(unittest.TestCase):
         context = f"Собеседник: Привет, как дела?\nСказ: {first}"
         second = respond("Привет, как дела?", context=context, variant_seed="same-chat")
         self.assertNotEqual(first, second)
+
+
+class ContextualShortTurnTests(unittest.TestCase):
+    def test_agreement_variants_keep_conversation_context(self):
+        examples = (
+            "Да", "Ага!", "Угу", "Верно.", "Точно", "Именно",
+            "Вот именно!", "Ну да", "Конечно", "Разумеется",
+            "Да, именно", "Ага, точно", "Ладно, да", "Давай", "Поехали!",
+        )
+        for message in examples:
+            with self.subTest(message=message):
+                decision = analyze_message(message, context="Сказ: Предлагаю начать с малого.")
+                self.assertEqual(decision["intent"], "agreement")
+                self.assertEqual(decision["strategy"], "contextual_ai")
+                self.assertFalse(decision["can_handle_offline"])
+                self.assertIsNone(respond(message, context="Сказ: Предлагаю начать с малого."))
+
+    def test_disagreement_variants_are_not_treated_as_corrections(self):
+        examples = ("Нет", "Неа", "Не совсем", "Вряд ли", "Не думаю", "Сомневаюсь", "Не уверен", "Не уверена")
+        for message in examples:
+            with self.subTest(message=message):
+                decision = analyze_message(message, context="Сказ: Это наверняка так.")
+                self.assertEqual(decision["intent"], "disagreement")
+                self.assertEqual(decision["act"], "acknowledge")
+                self.assertEqual(decision["strategy"], "contextual_ai")
+                self.assertFalse(decision["can_handle_offline"])
+                self.assertIsNone(respond(message, context="Сказ: Это наверняка так."))
+
+    def test_corrections_are_routed_for_contextual_repair(self):
+        examples = (
+            "Нет, я имел в виду старый мост.",
+            "Я хотела сказать другое.",
+            "Точнее, речь о соседнем доме.",
+            "Вернее, это случилось раньше.",
+            "Поправлюсь, я был там вчера.",
+            "Ты меня неправильно понял.",
+            "Поправка: встреча завтра.",
+        )
+        for message in examples:
+            with self.subTest(message=message):
+                decision = analyze_message(message, context="Собеседник: Мы говорим о башне.")
+                self.assertEqual(decision["intent"], "correction")
+                self.assertEqual(decision["act"], "repair")
+                self.assertEqual(decision["strategy"], "contextual_ai")
+                self.assertFalse(decision["can_handle_offline"])
+                self.assertIsNone(respond(message, context="Собеседник: Мы говорим о башне."))
+
+    def test_clarification_requests_preserve_the_previous_explanation(self):
+        examples = (
+            "Не понял.", "Не уловила мысль.", "Повтори, пожалуйста.",
+            "Можешь повторить?", "Что ты имеешь в виду?",
+            "Объясни проще.", "Переформулируй.",
+        )
+        for message in examples:
+            with self.subTest(message=message):
+                decision = analyze_message(message, context="Сказ: Это зависит от обратимости решения.")
+                self.assertEqual(decision["intent"], "clarification")
+                self.assertEqual(decision["strategy"], "contextual_ai")
+                self.assertFalse(decision["can_handle_offline"])
+
+    def test_followup_connectors_are_not_misclassified_as_standalone_questions(self):
+        examples = (
+            "А конкретнее?", "А именно?", "То есть?", "Значит?", "Иными словами?",
+            "Почему именно?", "А что потом?", "В таком случае?",
+        )
+        for message in examples:
+            with self.subTest(message=message):
+                decision = analyze_message(message, context="Сказ: Можно выбрать один из двух путей.")
+                self.assertEqual(decision["intent"], "follow_up")
+                self.assertEqual(decision["strategy"], "contextual_ai")
+                self.assertFalse(decision["can_handle_offline"])
+
+    def test_correction_and_disagreement_boundary_stays_distinct(self):
+        correction = analyze_message("Нет, я имел в виду старый мост.")
+        disagreement = analyze_message("Нет, я не согласен с этим выводом.")
+        self.assertEqual(correction["intent"], "correction")
+        self.assertEqual(disagreement["intent"], "disagreement")
+
+    def test_short_agreement_without_context_is_not_fabricated_into_a_reply(self):
+        for message in ("Да", "Ага", "Угу", "Нет", "Неа", "Давай"):
+            with self.subTest(message=message):
+                self.assertIsNone(respond(message))
+                self.assertFalse(analyze_message(message)["can_handle_offline"])
