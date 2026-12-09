@@ -155,6 +155,13 @@ def merge_continuity(previous, incoming, per_category_limit=80):
                 source_kind = item.get("source_kind", "legacy_unclassified")
                 if not isinstance(source_kind, str) or source_kind not in SOURCE_KINDS:
                     source_kind = "legacy_unclassified"
+                if category == "advice":
+                    if status == "offered" and source_kind != "skaz_reply":
+                        status = "tentative"
+                    elif status not in {"offered", "tentative"} and source_kind not in {
+                        "direct_user", "explicit_correction"
+                    }:
+                        status = "tentative"
                 if source_kind in {"inference", "third_party_report", "legacy_unclassified"}:
                     status = "tentative"
                 evidence = item.get("evidence_ids", [])
