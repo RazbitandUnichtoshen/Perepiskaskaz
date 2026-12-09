@@ -1,14 +1,14 @@
-# Текущий статус — 2026-12-09, после PR #38
+# Текущий статус — 2026-12-09, после PR #39
 
-- [x] PR #38 слит в `main`: `3af652d8329a79a6cab8cd21ebc9e520b2fc5374`.
-- [x] Main Validate run `48374280426` завершился SUCCESS: 150/150 core single cases, 71/71 chains (354 turns), full suite 535 passed +61 subtests, Android bundle audit, compileall и synthetic production dialogue replay.
-- [x] Текущая core-оценка — 150 single cases (63 response/boundary +87 director/routing) и 71 chains /354 turns; не считать их полноценными свободными ответами модели.
-- [ ] Расширить production-pipeline scenarios с 16 до 150–200, оценивая естественность и разнообразие; текущая ветка добавляет 11 сценариев и доводит набор до 27, включая философию, этику, науку, историю, искусство, язык, юмор и multi-turn identity.
+- [x] PR #38 и PR #39 слиты в `main`; текущий HEAD: `c580b86ba7d3b68faf1a3a1e44f90144129bb8a5`.
+- [x] Post-merge Validate run `48380435360` — SUCCESS: 84 core tests +61 subtests; 150/150 single core cases; 71/71 chains /354 turns; 27/27 production dialogue scenarios; full suite 543 passed +61 subtests; Android bundle audit и compileall.
+- [x] Reflective voice guidance и bounded offline fallback для явно философских вопросов добавлены в main; compact local prompt сохраняет ключевые правила.
+- [x] Voice evaluation corpus расширен до 21 synthetic case; live OpenRouter evaluation не запускалась.
+- [ ] Расширить production-pipeline scenarios с 27 до 150–200, но не ради количества: покрыть реальные разговорные области, multi-turn continuity, follow-up, смену темы, несогласие, корректировку мнения, фактическую неопределённость и разнообразие ответов.
 - [ ] Продолжить длинные memory/SQLite restart replay, advice-memory, последствия обещаний и решений, cross-platform parity и аудит `bot.py`/`core_engine.py`/fallback.
-- [ ] Открытые PR #14/#19/#24 аудировать отдельно: все ветки существенно отстают от main; переносить только актуальные изолированные изменения.
+- [ ] Открытые PR #14/#19/#24 аудировать отдельно: ветки существенно отстают от main; переносить только актуальные изолированные изменения.
 - [ ] Live OpenRouter voice evaluation отложена; не запускать без конкретной необходимости. APK/EXE не собирать без прямого распоряжения владельца.
 
----
 
 ## Историческая запись до PR #35–#38
 
