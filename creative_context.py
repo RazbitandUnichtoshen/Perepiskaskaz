@@ -63,7 +63,7 @@ def _chunks(docs):
     for name, content in docs:
         # Structured life metadata belongs to creative_life.py, not literary retrieval.
         content = re.sub(
-            r"<!--\\s*SKAZ_LIFE_STORY\\b.*?SKAZ_LIFE_STORY\\s*-->",
+            r"<!--\s*SKAZ_LIFE_STORY\b.*?SKAZ_LIFE_STORY\s*-->",
             "",
             content,
             flags=re.IGNORECASE | re.DOTALL,
