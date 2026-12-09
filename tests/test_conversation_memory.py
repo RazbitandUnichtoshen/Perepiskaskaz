@@ -499,3 +499,36 @@ def test_advice_memory_is_relevant_to_followups_and_hides_superseded_items():
 
     vague_followup = format_continuity(memory, "И помогло?")
     assert "Попробовать короткую прогулку вечером" in vague_followup
+
+
+
+def test_replayed_advice_offer_cannot_overwrite_a_user_reported_outcome():
+    previous = empty_continuity()
+    previous["advice"] = [{
+        "text": "Попробовать короткую прогулку вечером",
+        "status": "helpful",
+        "source_kind": "direct_user",
+        "evidence_ids": ["reply:40", "db:41"],
+    }]
+    replayed_offer = parse_continuity({
+        "advice": [{
+            "text": "Попробовать короткую прогулку вечером",
+            "status": "offered",
+            "source_kind": "skaz_reply",
+            "evidence_ids": ["reply:40"],
+        }]
+    }, {"reply:40"})
+    merged = merge_continuity(previous, replayed_offer)
+    assert merged["advice"][0]["status"] == "helpful"
+    assert merged["advice"][0]["source_kind"] == "direct_user"
+
+    invalid_offer = parse_continuity({
+        "advice": [{
+            "text": "Попробовать короткую прогулку вечером",
+            "status": "offered",
+            "source_kind": "direct_user",
+            "evidence_ids": ["db:42"],
+        }]
+    }, {"db:42"})
+    merged_again = merge_continuity(merged, invalid_offer)
+    assert merged_again["advice"][0]["status"] == "helpful"
