@@ -502,3 +502,12 @@ def test_active_story_allows_skaz_to_request_advice_without_committing_a_choice(
     )
     assert event is None
     assert "Как бы ты поступил?" in answer
+
+
+def test_offscreen_daily_tick_is_safe_before_any_story_has_been_played(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    assert creative_life.advance_creative_life_offscreen(
+        1, "2026-12-09T08:00:00+00:00"
+    ) == []
+    assert storage.get_skaz_creative_story_states() == []
+    assert storage.get_skaz_creative_story_events(limit=10) == []
