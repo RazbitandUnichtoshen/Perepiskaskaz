@@ -511,3 +511,26 @@ def test_offscreen_daily_tick_is_safe_before_any_story_has_been_played(tmp_path,
     ) == []
     assert storage.get_skaz_creative_story_states() == []
     assert storage.get_skaz_creative_story_events(limit=10) == []
+
+
+def test_new_creative_companions_are_loadable_without_merging_same_named_npcs():
+    stories = {item["story_id"]: item for item in creative_life.load_creative_life_stories()}
+    expected = {
+        "signs_remember_color",
+        "step_always_late",
+        "game_without_rules",
+        "shared_cart_everyone",
+        "rooftop_table",
+        "letters_that_went_nowhere",
+    }
+    assert expected <= set(stories)
+    for story_id in expected:
+        story = stories[story_id]
+        assert story["scenes"]
+        participant_ids = [item["id"] for item in story["participants"]]
+        assert len(participant_ids) == len(set(participant_ids)), story_id
+        scene_ids = {scene["scene_id"] for scene in story["scenes"]}
+        assert all(
+            not choice.get("next_scene_id") or choice["next_scene_id"] in scene_ids
+            for scene in story["scenes"] for choice in scene["choices"]
+        ), story_id
