@@ -98,7 +98,7 @@ object LocalModelRuntime {
     @JvmStatic
     fun generate(systemPrompt: String, userPrompt: String): String = onEngineThread {
         synchronized(this) {
-            val active = engine ?: return@synchronized ""
+            val active = engine ?: throw IllegalStateException("Local model engine is not initialized")
             val config = ConversationConfig(
                 systemInstruction = Contents.of(systemPrompt),
                 thinkingConfig = ThinkingConfig(enableThinking = false, thinkingTokenBudget = 0),
@@ -216,8 +216,6 @@ object LocalModelRuntime {
                     activeBackend = "none"
                 }
             }
-        } finally {
-            engineExecutor.shutdown()
         }
     }
 
