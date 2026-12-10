@@ -8,10 +8,6 @@ from dotenv import load_dotenv
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, ApplicationHandlerStop, CommandHandler, MessageHandler, CallbackQueryHandler, ContextTypes, filters
 from storage import *
-from telegram_game.router import (
-    start_game, pause_game, resume_game, inventory_report, quest_report, status_report,
-    handle_active_game_message, handle_game_callback, is_game_active,
-)
 from world import format_world_context, world_snapshot
 from adventures import format_adventure_context
 from living_world import advance_living_world, format_life_report
@@ -48,6 +44,50 @@ from conversation_memory import (
 
 load_dotenv()
 TOKEN=os.getenv("TELEGRAM_BOT_TOKEN","").strip()
+
+# The Telegram game is server-only. Android local chat imports bot.py with an
+# empty Telegram token and must not pull the Telegram game package into its APK.
+async def _game_unavailable(*args, **kwargs):
+    update = args[0] if args else None
+    message = getattr(update, "effective_message", None)
+    if message:
+        await message.reply_text("Игровой режим доступен только в Telegram-боте.")
+    return None
+
+
+async def _game_message_unavailable(*args, **kwargs):
+    return False
+
+
+async def _game_callback_unavailable(*args, **kwargs):
+    return None
+
+
+def _game_inactive_unavailable(*args, **kwargs):
+    return False
+
+
+if TOKEN:
+    _game_router = __import__("telegram_game.router", fromlist=[
+        "start_game", "pause_game", "resume_game", "inventory_report",
+        "quest_report", "status_report", "handle_active_game_message",
+        "handle_game_callback", "is_game_active",
+    ])
+    start_game = _game_router.start_game
+    pause_game = _game_router.pause_game
+    resume_game = _game_router.resume_game
+    inventory_report = _game_router.inventory_report
+    quest_report = _game_router.quest_report
+    status_report = _game_router.status_report
+    handle_active_game_message = _game_router.handle_active_game_message
+    handle_game_callback = _game_router.handle_game_callback
+    is_game_active = _game_router.is_game_active
+else:
+    start_game = pause_game = resume_game = inventory_report = _game_unavailable
+    quest_report = status_report = _game_unavailable
+    handle_active_game_message = _game_message_unavailable
+    handle_game_callback = _game_callback_unavailable
+    is_game_active = _game_inactive_unavailable
 API_KEY=os.getenv("OPENROUTER_API_KEY","").strip()
 MODEL=os.getenv("OPENROUTER_MODEL","openrouter/free").strip()
 # Explicit device setting: when false, no OpenRouter request is ever attempted.
