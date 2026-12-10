@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from local_model import build_local_model_system_prompt, local_model_response
+from local_model import _ollama_timeout_seconds, build_local_model_system_prompt, local_model_response
 
 SCENARIOS = ROOT / "eval" / "local_model_scenarios.json"
 GENERIC = (
@@ -152,7 +152,7 @@ def run_benchmark(model, base_url, scenarios_path=SCENARIOS):
         "model": model, "base_url": base_url, "installed_models": models,
         "system_prompt_source": system_source,
         "system_prompt_chars": len(system),
-        "timeout_seconds": int(os.getenv("SKAZ_OLLAMA_TIMEOUT_SECONDS", "120")),
+        "timeout_seconds": _ollama_timeout_seconds(),
         "scenario_count": len(rows),
         "turn_count": sum(len(row["turns"]) for row in rows),
         "passed_scenarios": sum(1 for row in rows if row["passed"]),
