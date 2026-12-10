@@ -225,3 +225,16 @@ def test_short_unknown_fallback_refers_to_the_actual_words():
     answer = ordinary_fallback(502, "Синхронизация?")
     assert "синхронизация" in answer.casefold()
     assert "Я слушаю. Продолжай" not in answer
+
+
+def test_reflective_fallback_recognizes_natural_question_forms():
+    cases = (
+        ("Свобода — это иллюзия?", "свобод"),
+        ("Может ли человек измениться?", "человек"),
+        ("Разве время лечит?", "время"),
+        ("Что значит быть смелым?", "смел"),
+    )
+    for message, expected in cases:
+        answer = ordinary_fallback(79, message, seed="natural-question")
+        assert expected in answer.casefold(), (message, answer)
+        assert "не хочу гадать" not in answer.casefold()
