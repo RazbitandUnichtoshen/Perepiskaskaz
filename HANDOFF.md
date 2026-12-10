@@ -18,7 +18,7 @@
 
 - Главное направление — развивать собственное офлайн-ядро и автономный runtime Сказа. Не тратить OpenRouter/free квоту на регулярные тесты; live voice evaluation отложена и остаётся опциональной, не блокирует разработку.
 - Основные тесты проводить самостоятельно без внешнего ИИ и сети: pytest, core_engine.py, synthetic dialogue harness, memory/SQLite/restart tests, fallback, world-state, creative-state, routing и Android/Windows shared-pipeline audit.
-- На момент этой исторической записи база составляла 67 тестовых функций, 15 production scenarios и 100 director/routing cases. Актуальные числа см. в верхнем checkpoint: 84 core tests +61 subtests, 27 production scenarios, 150 single cases и 71 chain /354 turns. Не путать тесты маршрутизации с генерацией свободного текста.
+- На момент этой исторической записи база составляла 67 тестовых функций, 15 production scenarios и 100 director/routing cases. Эти числа исторические; актуальные метрики и SHA всегда брать из верхнего checkpoint, а не из старых записей. Не путать тесты маршрутизации с генерацией свободного текста.
 - Следующий шаг: расширять offline regression cases и цепочки; отдельно проверять precision/false positives, negation, typos, short follow-ups, long conversation context, response variety, safe uncertainty and memory recovery.
 - OpenRouter Secret OPENROUTER_API_KEY2 уже настроен и используется только manual-only workflow. Не запрашивать его повторно и не запускать live workflow без необходимости.
 - PR #28 слит в main; после последних doc updates CI должен подтвердить изменения. APK/EXE не собирать до прямого указания владельца.
