@@ -292,7 +292,7 @@ def local_model_response(system, prompt, *, available, call_lock, diagnostic, ha
         # A failed Ollama HTTP call is usually transient (server starting,
         # model loading, or a temporary local transport error). Keep it
         # available so the next turn can retry. The Android Java bridge closes
-        # its Engine on generation errors and needs process restart.
+        # its Engine on generation errors; the adapter reinitializes it for the next turn.
         retryable = os.getenv("SKAZ_LOCAL_PROVIDER", "").strip().lower() == "ollama"
         if not retryable:
             # LiteRT closes a failed Engine but keeps its process worker alive.
@@ -336,7 +336,7 @@ async def local_model_response_async(system, prompt, *, response_fn, diagnostic)
     except asyncio.TimeoutError:
         # wait_for cancels the coroutine, not the worker/native inference.
         # The worker keeps the inference lock until it exits, preventing overlap.
-        # Ollama may recover on the next turn; the Android bridge needs restart.
+        # Ollama and LiteRT may recover on the next turn after the active worker releases its lock.
         if not is_ollama and os.getenv("SKAZ_LOCAL_PROVIDER", "").strip().lower() != "litert":
             # Native inference may still be running in its worker thread; leave it
             # enabled and let the next turn recover after the lock is released.
