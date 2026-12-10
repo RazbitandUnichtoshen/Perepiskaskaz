@@ -67,7 +67,7 @@ def test_ollama_timeout_is_recoverable_and_uses_configured_timeout(monkeypatch):
 
 def test_ollama_timeout_setting_is_bounded_and_invalid_value_falls_back(monkeypatch):
     monkeypatch.setenv("SKAZ_OLLAMA_TIMEOUT_SECONDS", "not-a-number")
-    assert local_model._ollama_timeout_seconds() == 120
+    assert local_model._ollama_timeout_seconds() == 45
     monkeypatch.setenv("SKAZ_OLLAMA_TIMEOUT_SECONDS", "1")
     assert local_model._ollama_timeout_seconds() == 10
     monkeypatch.setenv("SKAZ_OLLAMA_TIMEOUT_SECONDS", "9999")

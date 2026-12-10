@@ -81,7 +81,7 @@ def run_benchmark(model, base_url, scenarios_path=SCENARIOS):
     os.environ["SKAZ_LOCAL_LLM_AVAILABLE"] = "1"
     os.environ["SKAZ_OLLAMA_URL"] = base_url
     os.environ["SKAZ_OLLAMA_MODEL"] = model
-    os.environ.setdefault("SKAZ_OLLAMA_TIMEOUT_SECONDS", "120")
+    os.environ.setdefault("SKAZ_OLLAMA_TIMEOUT_SECONDS", "45")
 
     models = _ollama_ready(base_url)
     if not _model_is_installed(model, models):

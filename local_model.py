@@ -15,9 +15,9 @@ import urllib.request
 def _ollama_timeout_seconds():
     """One bounded timeout shared by the async guard and the HTTP request."""
     try:
-        value = int(os.getenv("SKAZ_OLLAMA_TIMEOUT_SECONDS", "120"))
+        value = int(os.getenv("SKAZ_OLLAMA_TIMEOUT_SECONDS", "45"))
     except (TypeError, ValueError):
-        value = 120
+        value = 45
     return max(10, min(value, 600))
 
 
