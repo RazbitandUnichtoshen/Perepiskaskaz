@@ -9,12 +9,21 @@
 | AI provider | `ai_gateway.py`, `ai_orchestrator.py`, `openrouter_policy.py`, `provider_resilience.py` | Только дополнительная интерпретация свободного текста и необязательная вариативность |
 | Persona/voice | `bot/SKAZ_PERSONA.md`, `bot/SKAZ_VOICE.md` | Единый характер и речь Сказа |
 | Canon retrieval | `lore/`, текущие lore retrieval modules | Справка по книжному миру; не менять книжные рукописи |
-| Creative retrieval | `creative_context.py`, `creative_life.py`, `creative/` | Поиск сценариев, runtime blocks и creative context |
-| Persistent story memory | `storage.py`, creative story tables, `canon_history.py` | Изучить существующую схему; не создавать дубль до оценки |
+| Creative retrieval | `creative_context.py`, `creative_life.py`, `creative/` | `creative_context.py` рекурсивно индексирует Markdown и обновляет список файлов при появлении новых; `creative_life.py` загружает только валидные `SKAZ_LIFE_STORY` blocks. Это личная линия одного Сказа, не player-scoped game engine. |
+| Persistent story memory | `storage.py`, `skaz_creative_story_*`, `canon_history.py` | Текущие `skaz_creative_story_state/events/npc_effects/world_events` keyed по `story_id`, не по Telegram player; нельзя применять для независимых игровых сохранений напрямую. `canon_history.py` также изучить до решения о границах. |
 | World simulation | `world.py`, `living_world.py`, `npc_life.py`, `npc_goals.py` | Погода/состояние мира/самостоятельная жизнь NPC, если это применимо к игре |
 | Existing adventure | `adventures.py` | Изучить механику и пригодность, не путать ежедневную биографию с отдельным прохождением игрока |
 | Inventory/economy | `shop.py` + таблицы `skaz_shop_*` | Переиспользовать только после проверки, так как текущая лавка — личная система Сказа, не инвентарь игрока |
 | Tests | `tests/`, `eval/` | Создать отдельные deterministic tests и сценарии игры; не вызывать live APIs в CI |
+
+## Текущие выводы аудита
+
+- `creative/README.md` прямо говорит: папка — библиотека личной линии Сказа; наличие файла не доказывает, что событие произошло или персонаж знаком Сказу.
+- `creative/runtime/README.md` перечисляет 12 исполняемых компаньонов. Они представляют authored personal-life scenes, но не полноценные campaign definitions для нескольких Telegram players.
+- `creative_context.py` динамически переиндексирует Markdown при появлении новых файлов; это не заменяет проверку смысловых изменений и не означает, что новые файлы автоматически попадают в установленный Android/Windows bundle.
+- Текущий `creative_life.py` и таблицы `skaz_creative_story_*` ведут прогресс одной личной линии Сказа. Нужен отдельный player-scoped слой кампаний; не расширять эти глобальные таблицы до проверки всех зависимостей.
+- `bot/SKAZ_PERSONA.md` устанавливает амулет, украденный у Сквозника, окно/комнату связи, особый контекст владельца и строгую границу книжного канона. Игровые сообщения должны звучать как реальные сообщения через амулет, а не как интерфейсный narrатор.
+- В мастер-сводке действует запрет на новые географические единицы. Начальную арку строить в существующем Кагалоте/уже описанных местах.
 
 ## Запрещённые короткие пути
 
