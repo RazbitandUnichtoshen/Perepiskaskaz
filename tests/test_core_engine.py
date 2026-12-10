@@ -739,3 +739,20 @@ def test_how_do_you_think_is_not_misclassified_as_wellbeing():
     ordinary_variant = analyze_message("Ха-ха, всё хорошо, как у тебя дела?", life_state=world)
     assert ordinary_variant["intent"] == "wellbeing"
     assert respond("Ха-ха, всё хорошо, как у тебя дела?", life_state=world) is not None
+
+
+
+def test_common_one_character_typos_keep_basic_dialogue_offline():
+    import core_engine
+
+    assert core_engine.analyze_message("привте")["intent"] == "greeting"
+    assert core_engine.respond("привте") is not None
+    assert core_engine.analyze_message("спосибо")["intent"] == "gratitude"
+    assert core_engine.respond("спосибо") is not None
+
+
+def test_typo_repair_does_not_rewrite_unknown_names_or_safety_text():
+    import core_engine
+
+    assert core_engine._correct_common_typos("Китна пришёл") == "Китна пришёл"
+    assert core_engine._support_risk_level("не хочу жить") == "ideation"
