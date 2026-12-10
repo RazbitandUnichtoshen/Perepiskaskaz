@@ -33,8 +33,8 @@ _CRISIS_IDEATION_RE = re.compile(
     re.IGNORECASE,
 )
 _ETHICAL_TRADEOFF_RE = re.compile(
-    r"(?=.*\\b(?:обещ\\w*|секрет\\w*|тайн\\w*)\\b)"
-    r"(?=.*\\b(?:вред\\w*|навред\\w*|безопасн\\w*)\\b)",
+    r"(?=.*\b(?:обещ\w*|секрет\w*|тайн\w*)\b)"
+    r"(?=.*\b(?:вред\w*|навред\w*|безопасн\w*)\b)",
     re.IGNORECASE,
 )
 
@@ -381,7 +381,7 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
         lower,
     ))
     if asks_advice:
-        conflict = bool(re.search(r"\\b(?:поссор\\w*|руг\\w*|конфликт\\w*|обидел\\w*)\\b", lower))
+        conflict = bool(re.search(r"\b(?:поссор\w*|руг\w*|конфликт\w*|обидел\w*)\b", lower))
         procrastination = any(word in lower for word in ("откладыв", "прокраст", "не могу начать", "нет сил начать"))
         choice = any(word in lower for word in ("выбрать", "выбор", "между", "решиться"))
         apology = any(word in lower for word in ("извин", "виноват", "ошиб"))
