@@ -135,3 +135,11 @@ def test_boot_receiver_autostart_does_not_require_optional_openrouter_key():
     assert 'CredentialStore.get(context, "telegram_token")' in source
     assert "telegramToken == null || telegramToken.trim().isEmpty()" in source
     assert 'CredentialStore.get(context, "openrouter_key")' not in source
+
+
+def test_android_local_chat_uses_the_same_core_bootstrap_as_windows():
+    source = read_source("android_entry.py")
+    local = source[source.index("def run_local_chat("):]
+    assert "initialize_local_chat_runtime(" in local
+    assert 'os.environ["TELEGRAM_BOT_TOKEN"] = ""' in local
+    assert "run_bot(" not in local

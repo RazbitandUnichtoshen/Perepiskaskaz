@@ -56,7 +56,7 @@ def run_runtime():
     os.environ.update({"TELEGRAM_BOT_TOKEN":cfg["telegram_token"],"OPENROUTER_API_KEY":cfg.get("openrouter_key",""),
         "OPENROUTER_MODEL":cfg.get("model") or "openrouter/free","SKAZ_OPENROUTER_ENABLED":"1" if cfg["openrouter_enabled"] else "0",
         "SKAZ_SUPERADMIN_TELEGRAM_ID":str(cfg.get("owner_id") or OWNER_DEFAULT),"SKAZ_DATA_DIR":str(DATA),
-        "SKAZ_LORE_DIR":str(BASE/"lore"),"SKAZ_STATUS_FILE":str(DATA/"status.txt")})
+        "SKAZ_LORE_DIR":str(BASE/"lore"),"SKAZ_CREATIVE_DIR":str(BASE/"creative"),"SKAZ_STATUS_FILE":str(DATA/"status.txt")})
     if cfg.get("github_sync_enabled") and cfg.get("github_token"): os.environ["SKAZ_GITHUB_TOKEN"]=cfg["github_token"]
     else: os.environ.pop("SKAZ_GITHUB_TOKEN",None)
     if cfg.get("ollama_enabled"):
@@ -264,7 +264,7 @@ class App(tk.Tk):
         asyncio.set_event_loop(self.chat_loop)
         try:
             cfg=read_config()
-            os.environ.update({"TELEGRAM_BOT_TOKEN":cfg.get("telegram_token",""),"OPENROUTER_API_KEY":cfg.get("openrouter_key",""),
+            os.environ.update({"TELEGRAM_BOT_TOKEN":"","OPENROUTER_API_KEY":cfg.get("openrouter_key",""),
                 "OPENROUTER_MODEL":cfg.get("model") or "openrouter/free","SKAZ_OPENROUTER_ENABLED":"1" if cfg.get("openrouter_enabled",True) else "0",
                 "SKAZ_SUPERADMIN_TELEGRAM_ID":str(cfg.get("owner_id") or OWNER_DEFAULT),"SKAZ_DATA_DIR":str(DATA),
                 "SKAZ_LORE_DIR":str(BASE/"lore"),"SKAZ_STATUS_FILE":str(DATA/"status.txt")})
@@ -285,8 +285,11 @@ class App(tk.Tk):
             # Same statically discoverable module graph as Telegram runtime.
             import bot as runtime_bot
             self.chat_bot=runtime_bot
-            from storage import init_db
-            init_db()
+            from local_chat_runtime import initialize_local_chat_runtime
+            initialize_local_chat_runtime(
+                runtime_bot, DATA,
+                ready_message="Локальный чат Сказа готов. Telegram не используется.",
+            )
             # If Telegram is not running as a child process, keep the same
             # autonomous world and memory-recovery loops alive for desktop chat.
             telegram_active = self.process is not None and self.process.poll() is None
