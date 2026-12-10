@@ -6,6 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import creative_context
 import creative_life
+import local_model
 import storage
 
 
@@ -84,6 +85,20 @@ def test_active_story_waits_for_a_later_world_day(tmp_path, monkeypatch):
     assert same_day_offered == set()
     assert "second_meeting" in next_day
     assert next_day_offered == {("neighbor_in_the_rain", "second_meeting")}
+
+
+def test_local_output_sanitizer_preserves_life_event_for_validation():
+    marker = (
+        '[[SKAZ_LIFE_EVENT {"story_id":"neighbor_in_the_rain",'
+        '"scene_id":"first_meeting","choice_id":"joke_about_stool"}]]'
+    )
+    raw = "Сказ: /think\\nПошутил о <Date> табурете. [[SKAZ_SECRET hidden=true]] " + marker
+    sanitized = local_model._sanitize_local_model_output(raw)
+    answer, event = creative_life.extract_creative_life_event(
+        sanitized, {("neighbor_in_the_rain", "first_meeting")}
+    )
+    assert answer == "Пошутил о табурете."
+    assert event["choice"]["choice_id"] == "joke_about_stool"
 
 
 def test_event_marker_is_removed_and_only_offered_valid_choice_is_accepted():
