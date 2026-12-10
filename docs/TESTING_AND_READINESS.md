@@ -1,14 +1,14 @@
 # Тестирование и готовность Сказа к внешним испытаниям
 
-## Актуальный статус — 2026-12-10, PR #49 code validated; merge pending
+## Актуальный статус — 2026-12-10, PR #49 merged
 
-Validated PR #49 branch SHA `d10e1b61408a12dc9a45939cedcd6bc4c3b4261d`; Validate run `48462011606` — SUCCESS: core 86 passed +61 subtests; `skaz_eval.py` 150/150 single cases and 71/71 chains /354 turns; production dialogue lab 100/100 scenarios /139 turns; full pytest 571 passed +61 subtests; Android Python bundle audit, compileall and synthetic production replay passed. PR #49 is open and mergeable; main has not yet received this package. Voice-review corpus has 72 synthetic cases, but live model evaluation has not run. APK/EXE, physical Android/Windows and live Telegram were not tested.
+Main HEAD `e32952fcc15a91aa98140c4fa1cabf8e32456eb6`; post-merge Validate run `48462637364` — SUCCESS: core 86 passed +61 subtests; `skaz_eval.py` 150/150 single cases and 71/71 chains /354 turns; production dialogue lab 100/100 scenarios /139 turns; full pytest 571 passed +61 subtests; Android Python bundle audit, compileall and synthetic production replay passed. Voice-review corpus has 72 synthetic cases, but live model evaluation has not run. APK/EXE, physical Android/Windows and live Telegram were not tested.
 
 ## Решение владельца: offline-first — 2026-12-09
 
 Ограниченные API-квоты не расходуем на рутинные проверки. Основное направление — развитие собственного автономного ядра и его тестов. Live OpenRouter evaluation необязательна и отложена; она не блокирует работу.
 
-Подтверждённая no-AI база в validated PR #49 branch (после merge станет текущим main):
+Подтверждённая no-AI база в main после PR #49:
 - 86 тестов в `tests/test_core_engine.py` +61 subtests — детерминированные intent/response, контекст, поддержка, советы, вариативность, похожие слова и безопасная передача сложных запросов.
 - 100 синтетических production-pipeline сценариев /139 ходов в `eval/runtime_dialogue_scenarios.json`; `must_not_call_ai` проверяется на каждом отдельном ходе.
 - 150 single cases в `eval/skaz_dialogue_cases.json` и 71 многоходовая цепочка /354 хода в `eval/skaz_dialogue_chains.json`; это проверка автономного ядра и маршрутизации, а не свободной генерации.
@@ -30,12 +30,12 @@ Validated PR #49 branch SHA `d10e1b61408a12dc9a45939cedcd6bc4c3b4261d`; Validate
 - **Языковая модель** — отдельный файл весов. Сейчас в плане Android используется Qwen3 0.6B INT4 примерно 328 MiB; в документации LiteRT-LM отмечался пик памяти около 1.9 GiB на одном тестовом устройстве. Это размер модели/нагрузка runtime, не «готовые ответы». Реальное потребление зависит от телефона и контекста.
 
 Рекомендуемая стартовая база:
-- 100–200 золотых одиночных сценариев для критических случаев — текущий набор содержит 13;
+- 150 одиночных core-evaluation cases и 100 production-pipeline scenarios /139 turns; следующий целевой уровень — 300–500 качественных сценариев с отрицательными границами;
 - затем 300–500 сценариев, охватывающих обычный разговор, память, советы, эмоциональную поддержку, книжный канон, слухи, инициативу, приключения, обещания, отказ/ошибку ИИ и восстановление после перезапуска;
 - 50–100 сложных многоходовых цепочек — сейчас добавлены 70 цепочек/350 ходов. Они проверяют детерминированное ядро и маршрутизацию fallback, но пока не доказывают долговременную память по реальным чатам;
 - примеры должны быть синтетическими или обезличенными; реальные диалоги можно читать через контролируемый доступ к приватному GitHub-архиву, но в eval переносить только обезличенные примеры.
 
-Текущий регрессионный набор: 43 золотых одиночных/директорских сценария и 70 цепочек/350 ходов. 13 кейсов проверяют готовые офлайн-ответы, 30 — решения диспетчера `analyze_message()`. `skaz_eval.py` проверяет детерминированное ядро с контекстом предыдущих реплик. Validate #48056931308 — success: 291 passed, 3 subtests; внешняя модель и живая Telegram-переписка этим тестом не покрываются.
+Текущий регрессионный набор после PR #49: 150 single cases, 71 multi-turn chains /354 turns, 100 production-pipeline scenarios /139 turns и 72 voice-review cases. `skaz_eval.py` проверяет детерминированное ядро с контекстом предыдущих реплик; production lab использует fake AI adapter. Post-merge Validate run `48462637364` — SUCCESS: 571 passed +61 subtests. Внешняя модель и живая Telegram-переписка этими тестами не покрываются.
 
 Это может занимать единицы мегабайт в текстовом виде. Объём сырой переписки будет расти отдельно и не должен превращаться в ручной каталог ответов.
 
