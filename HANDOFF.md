@@ -1,3 +1,12 @@
+## 2026-12-10 — First-contact voice and text-only channel
+
+- Updated /start for ordinary users: the first message checks whether the text link works and asks who the recipient is/how they found the window. It does not disclose Skaz's name, Kagalot, the amulet theft, or personal details.
+- Added shared prompt rules for cautious first contact and gradual trust; preserved the owner-specific greeting.
+- Corrected the persona/voice contract: Skaz reads incoming text only; he cannot see or hear the person or their surroundings. Ordinary chat contains only Skaz's spoken lines, without narrator stage directions or roleplay action descriptions.
+- Added regression coverage for the public /start message and prompt constraints. No live Telegram/OpenRouter calls and no APK/EXE builds were run.
+
+---
+
 # Checkpoint — 2026-12-10: Telegram router tests passed
 
 - Добавлен tests/test_telegram_game_router.py: проверка длины callback_data и запрет игровых действий вне личного чата.
