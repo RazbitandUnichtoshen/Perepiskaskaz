@@ -1,7 +1,10 @@
 name: Build Skaz Manager APK
 
 on:
-  # APK/Gradle builds are manual only; ordinary pushes and PRs run Python validation.
+  # Temporary one-off trigger for the Qwen 1.4.2 test APK; this branch is not merged.
+  push:
+    branches:
+      - build/android-test-20261210-qwen
   workflow_dispatch:
 
 concurrency:
