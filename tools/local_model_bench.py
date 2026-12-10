@@ -83,7 +83,6 @@ def run_benchmark(model, base_url, scenarios_path=SCENARIOS):
     os.environ["SKAZ_OLLAMA_MODEL"] = model
     os.environ["SKAZ_OLLAMA_TIMEOUT_SECONDS"] = "120"
 
-    from urllib.request import urlopen
     models = _ollama_ready(base_url)
     if not _model_is_installed(model, models):
         raise RuntimeError(f"Модель {model} не найдена в Ollama. Установлены: {models}")
@@ -96,7 +95,7 @@ def run_benchmark(model, base_url, scenarios_path=SCENARIOS):
         # Keep the benchmark useful even in a minimal environment, but make the
         # reduced prompt explicit in the report rather than silently pretending.
         full_system = (
-            "Ты — Telegram-Сказ. " + "ОТДЕЛЬНАЯ ПЕРСОНА И ЛИЧНАЯ ЛЕТОПИСЬ TELEGRAM-СКАЗА:\n"
+            "Ты — Сказ. " + "ЛИЧНОСТЬ И ЛИЧНАЯ ЛЕТОПИСЬ СКАЗА:\n"
             "## Кто такой Сказ\nСамостоятельный житель мира.\n"
             "РУКОВОДСТВО ПО ЖИВОЙ РЕЧИ И ПОСТРОЕНИЮ ФРАЗ:\n"
             "## Главный принцип\nЕстественная, разнообразная речь."
