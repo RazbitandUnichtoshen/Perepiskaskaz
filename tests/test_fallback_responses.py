@@ -143,7 +143,8 @@ def test_explicit_philosophical_questions_get_personal_offline_reflections():
     )
     for message, expected in cases:
         answer = ordinary_fallback(77, message)
-        assert expected in answer.casefold(), (message, answer)
+        expected_terms = expected if isinstance(expected, tuple) else (expected,)
+        assert any(term in answer.casefold() for term in expected_terms), (message, answer)
         assert "как искусственный интеллект" not in answer.casefold()
         assert "чем могу помочь" not in answer.casefold()
 
@@ -182,10 +183,13 @@ def test_personal_offline_reflections_cover_trust_curiosity_and_memory():
         ("Любопытство — это хорошо или опасно?", "любопыт"),
         ("Что такое смелость?", "смел"),
         ("Что такое память?", "память"),
+        ("Справедливо ли всегда относиться ко всем одинаково?", "справедлив"),
+        ("Что делает картину красивой?", ("красот", "искусств")),
     )
     for message, expected in cases:
         answer = ordinary_fallback(78, message)
-        assert expected in answer.casefold(), (message, answer)
+        expected_terms = expected if isinstance(expected, tuple) else (expected,)
+        assert any(term in answer.casefold() for term in expected_terms), (message, answer)
         assert "как искусственный интеллект" not in answer.casefold()
 
 

@@ -16,7 +16,7 @@ def test_voice_cases_have_unique_ids_and_cover_core_behaviours():
     assert {"ordinary", "personality", "disagreement", "support", "advice",
             "continuity", "canon", "naturalness", "philosophy", "science",
             "ethics", "history", "art", "curiosity", "character_depth",
-            "relationships", "technology"} <= categories
+            "relationships", "technology", "consciousness", "culture"} <= categories
 
 
 def test_assessor_flags_generic_assistant_voice_and_forbidden_phrases():
@@ -72,3 +72,23 @@ def test_voice_eval_has_character_grounded_cases_and_manual_review_notes():
     }]
     assert len(grounded) >= 10
     assert all(case.get("review_note") for case in grounded)
+
+
+
+def test_voice_eval_has_honest_consciousness_and_ethics_cases():
+    cases = load_cases()
+    categories = {case["category"] for case in cases}
+    assert "consciousness" in categories
+    assert "ethics" in categories
+    assert "culture" in categories
+    consciousness = next(case for case in cases if case["id"] == "honest_about_own_consciousness")
+    assert "субъективн" in consciousness["review_note"]
+
+
+
+def test_voice_eval_corpus_reaches_52_cases():
+    cases = load_cases()
+    assert len(cases) == 52
+    assert {"science", "ethics", "culture", "consciousness"} <= {
+        case["category"] for case in cases
+    }

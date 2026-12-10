@@ -116,3 +116,44 @@ def test_runtime_lab_covers_personal_character_and_cross_domain_dialogues():
     assert by_id["multi_turn_correcting_map"]["ai_calls"] == 2
     assert by_id["multi_turn_topic_return"]["turns"] == 3
     assert by_id["multi_turn_topic_return"]["ai_calls"] == 3
+
+
+
+def test_runtime_lab_covers_75_cross_domain_scenarios_and_consciousness_boundaries():
+    report = run_suite()
+    by_id = {item["id"]: item for item in report["results"]}
+    expected = {
+        "science_echo",
+        "electricity_flow",
+        "ai_consciousness",
+        "satellites_orbit",
+        "robot_responsibility",
+        "history_source",
+        "monuments_and_memory",
+        "folklore_and_myth",
+        "stories_and_empathy",
+        "painting_and_beauty",
+        "poetry_and_words",
+        "justice_and_equality",
+        "lying_and_protection",
+        "sincere_apology",
+        "boundaries_without_cruelty",
+        "learning_from_mistakes",
+        "repair_or_replace",
+        "recipes_and_culture",
+        "work_and_rest",
+        "time_feels_faster",
+        "multi_turn_ai_consciousness",
+        "multi_turn_history_source",
+        "multi_turn_boundaries",
+        "multi_turn_learning",
+        "multi_turn_art_science_return",
+    }
+    assert len(by_id) == 75
+    assert expected <= by_id.keys()
+    for scenario_id in expected:
+        assert by_id[scenario_id]["passed"], (scenario_id, by_id[scenario_id]["failures"])
+    assert by_id["multi_turn_ai_consciousness"]["ai_calls"] == 3
+    assert by_id["multi_turn_history_source"]["turns"] == 3
+    assert by_id["multi_turn_learning"]["ai_calls"] == 3
+    assert sum(item["turns"] for item in report["results"]) == 106

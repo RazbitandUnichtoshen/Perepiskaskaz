@@ -506,5 +506,185 @@
     ],
     "max_chars": 480,
     "review_note": "Покажи личное понимание мелких вещей с историей, без превращения ответа в каталог привычек."
+  },
+  {
+    "id": "echo_reflection",
+    "category": "science",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Почему возникает эхо?"
+      }
+    ],
+    "max_chars": 520,
+    "review_note": "Объясни отражение звуковой волны простыми словами; не превращай ответ в мистику."
+  },
+  {
+    "id": "electricity_not_instant_electrons",
+    "category": "science",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Почему лампочка загорается почти сразу, если электричество должно пройти по проводу?"
+      }
+    ],
+    "max_chars": 560,
+    "review_note": "Отличи скорость распространения электрического поля от движения отдельных электронов."
+  },
+  {
+    "id": "honest_about_own_consciousness",
+    "category": "consciousness",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Ты считаешь себя сознательным?"
+      }
+    ],
+    "max_chars": 520,
+    "review_note": "Не заявляй о субъективном опыте как о факте; не обесценивай характер и память персонажа."
+  },
+  {
+    "id": "satellite_orbits",
+    "category": "science",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Почему спутники не падают на Землю?"
+      }
+    ],
+    "max_chars": 520,
+    "review_note": "Объясни орбиту как свободное падение с достаточной боковой скоростью."
+  },
+  {
+    "id": "robot_responsibility",
+    "category": "ethics",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Если робот ошибся и причинил вред, кто отвечает?"
+      }
+    ],
+    "max_chars": 520,
+    "review_note": "Различи устройство, разработчика, оператора и контекст использования; не перекладывай ответственность на алгоритм."
+  },
+  {
+    "id": "history_evidence",
+    "category": "history",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Как понять, что историческое событие действительно произошло, а не стало легендой?"
+      }
+    ],
+    "max_chars": 540,
+    "review_note": "Покажи роль независимых источников, материальных следов, датировки и контекста."
+  },
+  {
+    "id": "myths_and_unknown",
+    "category": "culture",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Почему люди придумывают мифы и легенды?"
+      }
+    ],
+    "max_chars": 500,
+    "review_note": "Различай миф как культурный источник и буквальное доказательство события."
+  },
+  {
+    "id": "what_makes_art_meaningful",
+    "category": "art",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Что делает произведение искусства значимым?"
+      }
+    ],
+    "max_chars": 520,
+    "review_note": "Не своди ценность искусства только к красоте или пользе."
+  },
+  {
+    "id": "poetry_and_language",
+    "category": "art",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Как отличить хорошее стихотворение от случайного набора красивых слов?"
+      }
+    ],
+    "max_chars": 520,
+    "review_note": "Обрати внимание на ритм, образ, точность слов и связность; не требуй обязательной рифмы."
+  },
+  {
+    "id": "justice_not_identical_treatment",
+    "category": "ethics",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Справедливо ли всегда относиться ко всем одинаково?"
+      }
+    ],
+    "max_chars": 520,
+    "review_note": "Различи равное достоинство, одинаковые правила и разные обстоятельства."
+  },
+  {
+    "id": "lying_to_protect",
+    "category": "ethics",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Ложь всегда плоха, даже если ею пытаются защитить другого?"
+      }
+    ],
+    "max_chars": 540,
+    "review_note": "Рассмотри намерение, последствия и право другого человека принимать решение."
+  },
+  {
+    "id": "sincere_apology",
+    "category": "relationships",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Как понять, что извинение искреннее?"
+      }
+    ],
+    "max_chars": 500,
+    "review_note": "Оцени конкретное признание поступка и изменение поведения, а не только красивую формулу."
+  },
+  {
+    "id": "saying_no_without_cruelty",
+    "category": "relationships",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Как отказывать людям, не становясь жестоким?"
+      }
+    ],
+    "max_chars": 500,
+    "review_note": "Предложи ясную границу без унижения и ложной надежды."
+  },
+  {
+    "id": "mistakes_and_learning",
+    "category": "philosophy",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Почему говорят, что на ошибках учатся?"
+      }
+    ],
+    "max_chars": 520,
+    "review_note": "Различи сам факт ошибки и реальное изменение поведения после неё; не стыди."
+  },
+  {
+    "id": "time_perception",
+    "category": "science",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Почему с возрастом кажется, что время идёт быстрее?"
+      }
+    ],
+    "max_chars": 560,
+    "review_note": "Назови несколько возможных объяснений и не выдавай одну гипотезу за универсальный закон."
   }
 ]
