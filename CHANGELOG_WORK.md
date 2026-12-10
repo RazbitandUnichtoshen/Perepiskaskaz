@@ -1,5 +1,20 @@
 # Изменения рабочего цикла — 2026-12-09
 
+## 2026-12-10 — PR #50 merged: local output sanitation with creative event preservation
+
+- PR #50 merged to main at `415112bee8a8fa1bfe940e6b075467faf7601d58`.
+- Local output cleanup removes leaked role/think/placeholder tags and unknown internal markers; `[[SKAZ_LIFE_EVENT ...]]` is preserved until the creative-life parser validates the offered scene/choice and removes the marker before delivery.
+- Added unit, local adapter-path and creative-life integration tests.
+- Post-merge Validate run `48463556757` — SUCCESS: core 86 +61 subtests; 150/150 single; 71/71 chains /354 turns; production 100/100 /139 turns; full pytest 574 +61 subtests; Android bundle audit, compileall and synthetic replay passed.
+- No live Ollama/LiteRT inference was used.
+
+## 2026-12-10 — production continuity replay gap identified
+
+- Existing tests already cover SQLite reopen, fresh Python interpreter recovery, WAL commit/rollback after abrupt process exit, memory provenance, advice lifecycle, idempotent receipts and cross-user isolation.
+- The production dialogue harness currently stubs personal continuity as empty. PR #51 adds an integration test that reopens SQLite and then runs the real `bot.respond()` path, checking that the current user's promise enters the prompt and another user's private memory does not.
+- PR #51 CI pending; do not mark the integration test as validated until the workflow passes.
+
+
 ## 2026-12-10 — PR #49 merged: 100 production dialogue scenarios
 
 - PR #49 merged to main at `e32952fcc15a91aa98140c4fa1cabf8e32456eb6`.
