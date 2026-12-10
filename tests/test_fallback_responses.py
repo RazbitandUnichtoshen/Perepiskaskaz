@@ -200,3 +200,21 @@ def test_curiosity_reflection_varies_without_losing_its_topic():
     }
     assert len(answers) >= 2
     assert all("любопыт" in answer.casefold() for answer in answers)
+
+
+
+def test_unknown_offline_fallback_refers_to_the_actual_message_instead_of_random_banter():
+    answer = ordinary_fallback(501, "Расскажи, как ты относишься к старым механизмам и памяти.")
+    assert "старым механизмам" in answer
+    assert "не хочу отвечать наугад" in answer.casefold()
+    assert "Я слушаю. Продолжай" not in answer
+
+
+def test_unknown_followup_fallback_keeps_the_previous_thread_visible():
+    answer = ordinary_fallback(
+        501,
+        "А если механизм сломается?",
+        context_text="Собеседник: Мы говорили о старых часах.\\nСказ: Я проверяю их пружину.",
+    )
+    assert "пружину" in answer
+    assert "механизм сломается" in answer
