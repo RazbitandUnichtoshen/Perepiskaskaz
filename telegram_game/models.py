@@ -11,6 +11,8 @@ class Choice:
     next_scene_id: str | None = None
     terminal: bool = False
     aliases: tuple[str, ...] = ()
+    skaz_reply: str = ""
+    advice_resolution: str = "considered"
     effects: tuple[dict[str, Any], ...] = ()
 
 
@@ -46,6 +48,8 @@ class Campaign:
                 if not choice.choice_id or choice.choice_id in seen:
                     raise ValueError("Choice IDs must be unique within a scene")
                 seen.add(choice.choice_id)
+                if choice.advice_resolution not in {"accepted", "modified", "declined", "deferred", "considered"}:
+                    raise ValueError("Invalid advice_resolution")
                 if choice.next_scene_id is not None and choice.next_scene_id not in self.scenes:
                     raise ValueError("Choice points to an unknown scene")
                 if choice.next_scene_id is None and not (choice.terminal or scene.terminal):
