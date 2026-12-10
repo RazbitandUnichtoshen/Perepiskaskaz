@@ -1,4 +1,9 @@
-import json\n\nimport pytest\n\nimport tools.local_model_bench as benchmark\nfrom tools.local_model_bench import _judge, _model_is_installed
+import json
+
+import pytest
+
+import tools.local_model_bench as benchmark
+from tools.local_model_bench import _judge, _model_is_installed
 
 
 def test_benchmark_judge_accepts_any_alternative_and_requires_all_anchors():
