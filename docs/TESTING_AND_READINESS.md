@@ -1,3 +1,15 @@
+# Актуальный статус — 2026-12-10, PR #61
+
+- Shared local-chat creative retrieval root guard merged: `448f45922c7fc7aaafa7e1d34f012e582dc95578`.
+- PR #61 Validate CI: SUCCESS, полный Python test suite завершён успешно; Android Python bundle audit, compileall и synthetic production dialogue replay также успешны.
+- Общий runtime теперь сверяет resolved `SKAZ_CREATIVE_DIR` с import-time `CREATIVE_DIR`, передаёт проверенный путь в refresh и завершает запуск с диагностикой при несовпадении.
+- Не является подтверждением физической работы на Windows/Android: device smoke tests, APK/Gradle и EXE не запускались.
+- Live Qwen/OpenRouter и Telegram не запускались.
+- Диалоговый корпус: 100 production scenarios /139 turns; 150 offline single cases; 71 multi-turn chains /354 turns; 72 voice-review cases. Synthetic fake-provider проверки не оценивают реальное художественное качество LLM.
+- Следующий технический приоритет — точечный аудит вариативности и личности на production response path, с регрессиями для выявленных дефектов.
+
+---
+
 # Тестирование и готовность Сказа к внешним испытаниям
 
 ## Актуальный статус — 2026-12-10, PR #51 merged
