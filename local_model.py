@@ -179,7 +179,7 @@ def local_model_response(system, prompt, *, available, call_lock, diagnostic, ha
     if not available():
         return ""
     # asyncio.to_thread cannot stop native inference after its awaiter times out.
-    # Keep the lock in the worker until Java returns, so later requests never pile up.
+    # Keep the lock in the worker until the active provider returns, so requests never pile up.
     if not call_lock.acquire(blocking=False):
         diagnostic("local_model_busy", stage="previous_inference_still_running")
         return ""
