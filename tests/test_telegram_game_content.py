@@ -51,3 +51,15 @@ def test_rumor_keeps_source_and_unverified_status():
     assert result.session.scene_id == "tirsa_rumor"
     assert rumor["status"] == "rumor"
     assert rumor["source"] == "Тирса"
+
+
+def test_entering_terminal_scene_completes_the_campaign():
+    campaign = replace(get_campaign("unaddressed_letter", include_disabled=True), enabled=True)
+    session = GameSession.new(12345, campaign)
+    first = apply_choice(campaign, session, "ask_keeper")
+    result = apply_choice(campaign, first.session, "leave_after_permission")
+
+    assert result.session.status == "completed"
+    assert result.scene.scene_id == "ending_left_alone"
+    assert result.scene.terminal is True
+    assert result.session.state["quests"]["letter_without_address"]["status"] == "abandoned"
