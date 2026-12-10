@@ -49,6 +49,19 @@ class OfflineCoreTests(unittest.TestCase):
         answer = respond("Посоветуй, что делать: мы поссорились, и меня сильно обидели.")
         self.assertIn("сгоряча", answer)
 
+    def test_other_person_is_not_mistaken_for_a_conflict(self):
+        answer = respond("Что делать, если другому человеку нужна помощь с выбором работы?")
+        self.assertIn("обратим", answer)
+        self.assertNotIn("сгоряча", answer)
+
+    def test_promise_versus_harm_dilemma_is_delegated_for_reasoning(self):
+        message = "Если обещал хранить секрет, но он может навредить другому человеку, что делать?"
+        self.assertIsNone(respond(message))
+        decision = analyze_message(message)
+        self.assertEqual(decision["intent"], "question")
+        self.assertEqual(decision["strategy"], "knowledge_or_memory_ai")
+        self.assertEqual(decision["reason"], "ethical_tradeoff_requires_reasoning")
+
     def test_emotional_support_is_kind_and_practical(self):
         answer = respond("Мне тревожно и страшно, не могу успокоиться.")
         self.assertTrue(any(word in answer for word in ("Понимаю", "Поддержка")))
