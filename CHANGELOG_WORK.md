@@ -17,7 +17,7 @@
 
 ## 2026-12-10 — 100 production dialogue scenarios and ethical routing regression
 
-- PR #49 branch `feature/skaz-cross-domain-depth-100` adds 20 single-turn cross-domain scenarios and 5 multi-turn reasoning chains; production lab grows from 75/106 to **100/139**.
+- PR #49 merged to main adds 20 single-turn cross-domain scenarios and 5 multi-turn reasoning chains; production lab grew from 75/106 to **100/139**.
 - Voice-review corpus grows from 52 to **72** synthetic cases. The 20 additions include reference answers and review notes for human assessment; no live model evaluation ran.
 - Added reasoning coverage for belief revision, disagreement repair, science/history transfer, ethical trade-offs and art/physics transitions.
 - CI exposed a genuine offline-core false positive: substring `руг` inside «другому» was treated as a quarrel. The matcher now uses word-bounded quarrel forms; apology advice has priority when the user explicitly says they were at fault.
