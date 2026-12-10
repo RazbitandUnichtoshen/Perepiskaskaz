@@ -12,6 +12,15 @@ import time
 import urllib.request
 
 
+def _ollama_timeout_seconds():
+    """One bounded timeout shared by the async guard and the HTTP request."""
+    try:
+        value = int(os.getenv("SKAZ_OLLAMA_TIMEOUT_SECONDS", "120"))
+    except (TypeError, ValueError):
+        value = 120
+    return max(10, min(value, 600))
+
+
 def _compact_markdown_sections(text, preferred_titles, per_section_chars, fallback_chars):
     """Keep selected high-value Markdown sections instead of blindly slicing the file."""
     source = str(text or "")
@@ -160,13 +169,13 @@ def _ollama_generate(system, prompt):
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=75) as response:
+    with urllib.request.urlopen(request, timeout=_ollama_timeout_seconds()) as response:
         data = json.loads(response.read().decode("utf-8"))
     return str(data.get("message", {}).get("content", "") or "").strip()
 
 
 def local_model_response(system, prompt, *, available, call_lock, diagnostic, has_unexpected_script):
-    """Call the optional Android LiteRT-LM bridge without queueing overlapping inference."""
+    """Call one local provider without queueing overlapping inference."""
     if not available():
         return ""
     # asyncio.to_thread cannot stop native inference after its awaiter times out.
@@ -202,25 +211,43 @@ def local_model_response(system, prompt, *, available, call_lock, diagnostic, ha
         )
         return value[:7000]
     except Exception as error:
-        # The Kotlin bridge closes its Engine on generation errors and cannot
-        # recover without reinitialization. Disable it until the next app start.
-        os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
-        diagnostic("local_model_generation_failed", exception_type=type(error).__name__, disabled_until_restart=True)
+        # A failed Ollama HTTP call is usually transient (server starting,
+        # model loading, or a temporary local transport error). Keep it
+        # available so the next turn can retry. The Android Java bridge closes
+        # its Engine on generation errors and needs process restart.
+        retryable = os.getenv("SKAZ_LOCAL_PROVIDER", "").strip().lower() == "ollama"
+        if not retryable:
+            os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
+        diagnostic(
+            "local_model_generation_failed",
+            exception_type=type(error).__name__,
+            retryable=retryable,
+            disabled_until_restart=not retryable,
+        )
         return ""
     finally:
         call_lock.release()
 
 
 async def local_model_response_async(system, prompt, *, response_fn, diagnostic):
+    is_ollama = os.getenv("SKAZ_LOCAL_PROVIDER", "").strip().lower() == "ollama"
+    timeout_seconds = _ollama_timeout_seconds() if is_ollama else 18
     try:
         return await asyncio.wait_for(
             asyncio.to_thread(response_fn, system, prompt),
-            timeout=45 if os.getenv("SKAZ_LOCAL_PROVIDER", "").strip().lower() == "ollama" else 18,
+            timeout=timeout_seconds,
         )
     except asyncio.TimeoutError:
         # wait_for cancels the coroutine, not the worker/native inference.
-        # Disable new calls for this process; the worker's lock remains held until it exits.
-        os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
-        diagnostic("local_model_timeout", timeout_seconds=18, disabled_until_restart=True)
+        # The worker keeps the inference lock until it exits, preventing overlap.
+        # Ollama may recover on the next turn; the Android bridge needs restart.
+        if not is_ollama:
+            os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
+        diagnostic(
+            "local_model_timeout",
+            timeout_seconds=timeout_seconds,
+            retryable=is_ollama,
+            disabled_until_restart=not is_ollama,
+        )
         return ""
  
