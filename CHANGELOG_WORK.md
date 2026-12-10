@@ -31,11 +31,11 @@
 - The 72-case voice-review corpus contains 20 new reference answers for human review; no live LLM evaluation ran.
 - Corrected the offline false positive on «другому» and routed promise/secret/possible-harm ethical dilemmas to reasoning.
 
-## 2026-12-10 — local output sanitation candidate (PR #50 work branch)
+## Историческая запись до merge PR #50 — local output sanitation candidate
 
 - Added cleanup of leaked `Сказ:`, `/think`, `/analysis` and placeholder tags before local model text enters the shared pipeline.
 - Preserve `[[SKAZ_LIFE_EVENT ...]]` for `creative_life.extract_creative_life_event()`; remove other internal markers. This boundary is required so authored choices can still be validated and written to the SQLite life ledger.
-- Added unit, adapter-path and creative-life integration regression tests. Validate run `48463167342` on code SHA `c4912ea87d45ff13720290b3652f634382b64cf0` — SUCCESS: 574 passed +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production 100/100 /139 turns; Android bundle audit, compileall and synthetic replay passed. PR merge pending final documentation sync.
+- Added unit, adapter-path and creative-life integration regression tests. Validate run `48463167342` on code SHA `c4912ea87d45ff13720290b3652f634382b64cf0` — SUCCESS: 574 passed +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production 100/100 /139 turns; Android bundle audit, compileall and synthetic replay passed. PR #50 was subsequently merged; see the merged entry above.
 - No live Ollama/LiteRT inference was used.
 
 
