@@ -1,4 +1,5 @@
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -20,7 +21,7 @@ def test_first_campaign_is_valid_but_not_published():
 
 
 def test_first_campaign_starts_with_observed_letter_and_open_thread():
-    campaign = get_campaign("unaddressed_letter", include_disabled=True)
+    campaign = replace(get_campaign("unaddressed_letter", include_disabled=True), enabled=True)
     session = GameSession.new(12345, campaign)
 
     assert session.state["flags"]["letter_found"] is True
@@ -30,7 +31,7 @@ def test_first_campaign_starts_with_observed_letter_and_open_thread():
 
 
 def test_player_advice_is_recorded_separately_from_skaz_response():
-    campaign = get_campaign("unaddressed_letter", include_disabled=True)
+    campaign = replace(get_campaign("unaddressed_letter", include_disabled=True), enabled=True)
     session = GameSession.new(12345, campaign)
 
     result = apply_choice(campaign, session, "ask_permission_to_inspect")
@@ -41,12 +42,12 @@ def test_player_advice_is_recorded_separately_from_skaz_response():
 
 
 def test_rumor_keeps_source_and_unverified_status():
-    campaign = get_campaign("unaddressed_letter", include_disabled=True)
+    campaign = replace(get_campaign("unaddressed_letter", include_disabled=True), enabled=True)
     session = GameSession.new(12345, campaign)
+    first = apply_choice(campaign, session, "ask_keeper")
+    result = apply_choice(campaign, first.session, "ask_tirsa")
 
-    session.scene_id = "custodian_permission"
-    result = apply_choice(campaign, session, "ask_tirsa")
-
+    rumor = next(item for item in result.session.state["knowledge"] if item["knowledge_id"] == "tirsa_rumor")
     assert result.session.scene_id == "tirsa_rumor"
-    assert result.session.state["knowledge"][0]["status"] == "rumor"
-    assert result.session.state["knowledge"][0]["source"] == "Тирса"
+    assert rumor["status"] == "rumor"
+    assert rumor["source"] == "Тирса"
