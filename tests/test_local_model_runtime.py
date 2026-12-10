@@ -105,3 +105,43 @@ def test_litert_timeout_still_disables_broken_bridge_until_restart(monkeypatch):
     assert events[-1][0] == "local_model_timeout"
     assert events[-1][1]["retryable"] is False
     assert events[-1][1]["disabled_until_restart"] is True
+
+
+
+def test_local_model_output_sanitizer_removes_placeholders_but_keeps_life_event_marker():
+    marker = '[[SKAZ_LIFE_EVENT {"story_id":"s","scene_id":"c","choice_id":"a"}]]'
+    raw = (
+        "Сказ: /think\nПод <Date> деревьями лежал ключ. "
+        "[[SKAZ_SECRET hidden=true]] " + marker
+    )
+    result = local_model._sanitize_local_model_output(raw)
+    assert result == "Под деревьями лежал ключ. " + marker
+    assert "<Date>" not in result
+    assert "SKAZ_SECRET" not in result
+
+
+def test_local_model_response_applies_sanitizer_before_returning(monkeypatch):
+    monkeypatch.delenv("SKAZ_LOCAL_PROVIDER", raising=False)
+    monkeypatch.setenv("SKAZ_LOCAL_LLM_AVAILABLE", "1")
+    marker = '[[SKAZ_LIFE_EVENT {"story_id":"s","scene_id":"c","choice_id":"a"}]]'
+    captured = {}
+
+    class FakeRuntime:
+        def generate(self, system, prompt):
+            return "Сказ: /think\nПод <Date> деревьями лежал ключ. " + marker
+
+        def activeBackendName(self):
+            return "fake-local"
+
+    java_module = types.ModuleType("java")
+    java_module.jclass = lambda name: (captured.update(class_name=name) or FakeRuntime())
+    monkeypatch.setitem(sys.modules, "java", java_module)
+
+    result = local_model.local_model_response(
+        "system", "hello", available=lambda: True, call_lock=threading.Lock(),
+        diagnostic=lambda *args, **kwargs: None,
+        has_unexpected_script=lambda value: False,
+    )
+
+    assert result == "Под деревьями лежал ключ. " + marker
+    assert captured["class_name"] == "com.skaz.manager.LocalModelRuntime"

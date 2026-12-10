@@ -1,8 +1,23 @@
 # Изменения рабочего цикла — 2026-12-09
 
+## 2026-12-10 — PR #49 merged: 100 production dialogue scenarios
+
+- PR #49 merged to main at `e32952fcc15a91aa98140c4fa1cabf8e32456eb6`.
+- Post-merge Validate run `48462637364` — SUCCESS: core 86 +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production 100/100 /139 turns; full pytest 571 +61 subtests; Android bundle audit, compileall and synthetic replay passed.
+- The 72-case voice-review corpus contains 20 new reference answers for human review; no live LLM evaluation ran.
+- Corrected the offline false positive on «другому» and routed promise/secret/possible-harm ethical dilemmas to reasoning.
+
+## 2026-12-10 — local output sanitation candidate (PR #50 work branch)
+
+- Added cleanup of leaked `Сказ:`, `/think`, `/analysis` and placeholder tags before local model text enters the shared pipeline.
+- Preserve `[[SKAZ_LIFE_EVENT ...]]` for `creative_life.extract_creative_life_event()`; remove other internal markers. This boundary is required so authored choices can still be validated and written to the SQLite life ledger.
+- Added unit, adapter-path and creative-life integration regression tests. Validate run `48463167342` on code SHA `c4912ea87d45ff13720290b3652f634382b64cf0` — SUCCESS: 574 passed +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production 100/100 /139 turns; Android bundle audit, compileall and synthetic replay passed. PR merge pending final documentation sync.
+- No live Ollama/LiteRT inference was used.
+
+
 ## 2026-12-10 — 100 production dialogue scenarios and ethical routing regression
 
-- PR #49 branch `feature/skaz-cross-domain-depth-100` adds 20 single-turn cross-domain scenarios and 5 multi-turn reasoning chains; production lab grows from 75/106 to **100/139**.
+- PR #49 merged to main adds 20 single-turn cross-domain scenarios and 5 multi-turn reasoning chains; production lab grew from 75/106 to **100/139**.
 - Voice-review corpus grows from 52 to **72** synthetic cases. The 20 additions include reference answers and review notes for human assessment; no live model evaluation ran.
 - Added reasoning coverage for belief revision, disagreement repair, science/history transfer, ethical trade-offs and art/physics transitions.
 - CI exposed a genuine offline-core false positive: substring `руг` inside «другому» was treated as a quarrel. The matcher now uses word-bounded quarrel forms; apology advice has priority when the user explicitly says they were at fault.

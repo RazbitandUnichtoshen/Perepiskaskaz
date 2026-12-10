@@ -1,15 +1,14 @@
-# Текущий статус — 2026-12-10, PR #49 проверен; слияние ожидает документационной синхронизации
+# Текущий статус — 2026-12-10, PR #49 merged; PR #50 local output cleanup in progress
 
-- [x] PR #39–#48 уже в main; PR #49 подготовлен в `feature/skaz-cross-domain-depth-100`, кодовый SHA `d10e1b61408a12dc9a45939cedcd6bc4c3b4261d`; Validate run `48462011606` — SUCCESS. PR #49 ещё открыт.
-- [x] PR #49: production dialogue lab расширен с 75/106 до **100/139**; добавлены 20 одиночных тем и 5 многоходовых цепочек.
-- [x] Voice-review corpus расширен с 52 до **72** синтетических случаев; reference answers добавлены для ручной оценки, live evaluation не запускалась.
-- [x] Исправлены два класса ложной маршрутизации: «другому» больше не считается ссорой; обещание/секрет/возможный вред передаются на reasoning-маршрут. Добавлены regression tests.
-- [x] CI PR #49: core 86 +61 subtests; 150/150 single; 71/71 chains /354 turns; production 100/100 /139 turns; full pytest 571 +61; Android bundle audit, compileall и synthetic replay успешны.
-- [ ] Объединить PR #49 после CI документационной синхронизации.
-- [ ] Следующий отдельный пакет: безопасная очистка локальных ответов от утёкших служебных маркеров/placeholder-тегов, используя идею из PR #24; добавить tests для LiteRT/Ollama shared path.
-- [ ] Длинные memory/SQLite restart replay и advice-outcome chains: проверить несколько диалогов, восстановление после перезапуска, provenance, отсутствие дублей и выдуманных исходов.
-- [ ] Cross-platform parity: проверить общий набор сценариев на Windows/Android; физические smoke tests пока не подтверждены.
-- [ ] Не запускать live OpenRouter/Telegram, локальный Qwen benchmark, APK/Gradle или Windows EXE без прямого разрешения владельца.
+- [x] PR #49 merged to main: `e32952fcc15a91aa98140c4fa1cabf8e32456eb6`; post-merge Validate run `48462637364` — SUCCESS.
+- [x] Main regression: core 86 +61 subtests; 150/150 single; 71/71 chains /354 turns; production 100/100 /139 turns; full pytest 571 +61 subtests; Android bundle audit, compileall and synthetic replay passed.
+- [x] PR #49: +20 single-turn cross-domain cases, +5 multi-turn reasoning chains, voice review corpus 72 synthetic cases.
+- [x] False conflict on «другому» fixed; quarrel stems and apology priority covered. Promise/secret/harm ethical tradeoffs routed to reasoning.
+- [x] PR #50 code validated at SHA `c4912ea87d45ff13720290b3652f634382b64cf0`; Validate run `48463167342` SUCCESS: full pytest 574 +61 subtests, 150/150 single, 71/71 chains, production 100/100 /139 turns, Android bundle audit and compileall passed. Sanitizer preserves `[[SKAZ_LIFE_EVENT ...]]` until creative_life validates and consumes it.
+- [ ] Merge PR #50 after final documentation-sync HEAD passes CI.
+- [ ] Long continuity/SQLite restart replay: multi-session context, provenance, no duplicate events, advice outcomes only from direct evidence.
+- [ ] Cross-platform parity: shared synthetic scenarios on Windows/Android; physical smoke tests remain unverified.
+- [ ] Do not run live OpenRouter/Telegram, local Qwen benchmark, APK/Gradle or Windows EXE without explicit owner approval.
 
 
 ## Историческая запись до PR #35–#38

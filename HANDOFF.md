@@ -1,16 +1,18 @@
-# Текущий статус — 2026-12-10, PR #49 проверен; слияние ожидает синхронизации документации
+# Текущий статус — 2026-12-10, PR #49 слит и проверен; следующий пакет — local output cleanup
 
-- Проверенный кодовый HEAD PR #49: `d10e1b61408a12dc9a45939cedcd6bc4c3b4261d`; Validate run `48462011606` — SUCCESS. PR #49 открыт, mergeable/clean; main пока не изменён этим PR.
-- CI: offline core **86 tests +61 subtests**; `skaz_eval.py` **150/150 single cases** и **71/71 chains /354 turns**; production dialogue lab **100/100 scenarios /139 turns**; полный pytest **571 passed +61 subtests**; Android Python bundle audit, compileall, synthetic production replay и artifact upload успешны.
-- PR #49: +20 одиночных междисциплинарных сценариев и +5 многоходовых цепочек; voice-review corpus вырос с 52 до 72 синтетических кейсов, у 20 новых есть reference answers для ручной оценки. Это не live evaluation и не оценка качества настоящей генерации.
-- Исправлен ложный конфликт из-за подстроки `руг` в слове «другому»; формы «поссорились/ссора/поругались» распознаются явно. Сложные дилеммы «обещание против возможного вреда» передаются на reasoning-маршрут, а не получают шаблонный offline совет.
-- PR #14 не вливаем: текущий main уже использует PyInstaller onedir и отдельный консольный frozen smoke-test; старый PR предлагает более ранний вариант проверки.
-- PR #19 не вливаем целиком: живой мир и жизненный цикл creative уже реализованы в `creative_life.py`, SQLite-летописи и runtime companions. Документ PR #19 — историческая спецификация, не описание текущего кода.
-- PR #24 не вливаем целиком: Ollama recovery и benchmark перенесены в PR #47. Агрессивную prompt-компрессию не переносить. Очистка локальных ответов от служебных маркеров остаётся отдельной полезной задачей для следующего пакета.
-- Подтверждено в дереве: 105 Markdown-файлов creative; литературные черновики отделены от исполняемых runtime companions и от прожитой летописи.
-- Не запускались: live OpenRouter/Qwen inference, Telegram, чтение `conversations/`, APK/Gradle, Windows EXE, физические Android/Windows smoke tests.
+- Main HEAD после PR #49: `e32952fcc15a91aa98140c4fa1cabf8e32456eb6`; post-merge Validate run `48462637364` — SUCCESS.
+- CI main: offline core **86 tests +61 subtests**; `skaz_eval.py` **150/150 single cases** и **71/71 chains /354 turns**; production dialogue lab **100/100 scenarios /139 turns**; полный pytest **571 passed +61 subtests**; Android Python bundle audit, compileall, synthetic production replay и artifact upload успешны.
+- PR #49 merged: +20 одиночных междисциплинарных сценариев и +5 многоходовых цепочек; voice-review corpus — 72 синтетических кейса, 20 новых reference answers для ручной оценки. Это не live evaluation.
+- Исправлен false positive «другому» → конфликт; явные формы «поссорились/ссора/поругались» распознаются отдельно. Этические дилеммы об обещании/секрете/возможном вреде передаются на reasoning-маршрут.
+- PR #14 не вливаем: current main уже использует PyInstaller onedir и отдельный консольный frozen smoke-test.
+- PR #19 не вливаем целиком: живой мир и creative life реализованы в `creative_life.py`, SQLite-летописи и runtime companions.
+- PR #24 не вливаем целиком: Ollama recovery и benchmark перенесены в PR #47; агрессивную prompt-компрессию не переносить. Из старой ветки взята идея очистки локального вывода, но адаптирована: маркер `[[SKAZ_LIFE_EVENT ...]]` сохраняется до проверки и записи через `creative_life.extract_creative_life_event()`.
+- PR #50 work branch: `feature/local-model-output-sanitization`; validated code SHA `c4912ea87d45ff13720290b3652f634382b64cf0`, Validate run `48463167342` — SUCCESS: core 86 +61 subtests, 150/150 single, 71/71 chains /354 turns, production 100/100 /139 turns, full pytest 574 +61 subtests, Android bundle audit, compileall and synthetic replay passed. Merge pending documentation-only sync. Sanitizer removes leaked `Сказ:`, `/think`, placeholder tags and unknown internal markers, preserving the approved life-event hand-off.
+- В creative/ подтверждено 105 Markdown-файлов; библиотека сценариев, исполняемые companions и прожитая летопись остаются разными слоями.
+- Не запускались: live OpenRouter/Qwen inference, Telegram, чтение `conversations/`, локальный Qwen benchmark, APK/Gradle, Windows EXE, физические Android/Windows smoke tests.
 
-Следующий шаг: закончить документационную синхронизацию PR #49, дождаться CI на doc-sync HEAD и объединить PR. Затем отдельным небольшим пакетом перенести безопасную очистку локальных ответов из старой ветки PR #24 с regression tests.
+Следующий шаг: завершить PR #50, проверить, что очистка не ломает фиксацию creative events, затем CI и merge. После этого — длинные SQLite continuity/restart replay и cross-platform parity.
+
 ---
 
 # Историческая запись до PR #35–#39 — не использовать как текущий статус
