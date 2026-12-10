@@ -395,4 +395,4 @@ def is_game_active(player_id: int) -> bool:
             return load_active_session(connection, int(player_id)) is not None
     except Exception:
         log.exception("Could not inspect active game session")
-        return False
+        return True
