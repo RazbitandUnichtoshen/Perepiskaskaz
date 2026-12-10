@@ -1,8 +1,10 @@
 name: Build Skaz Manager APK
 
 on:
-  # APK/Gradle builds are manual only; ordinary pushes and PRs run Python validation.
   workflow_dispatch:
+  push:
+    branches:
+      - build/android-test-20261210
 
 concurrency:
   group: skaz-android-${{ github.ref }}
