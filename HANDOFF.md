@@ -7,7 +7,7 @@
 - PR #14 не вливаем: current main уже использует PyInstaller onedir и отдельный консольный frozen smoke-test.
 - PR #19 не вливаем целиком: живой мир и creative life реализованы в `creative_life.py`, SQLite-летописи и runtime companions.
 - PR #24 не вливаем целиком: Ollama recovery и benchmark перенесены в PR #47; агрессивную prompt-компрессию не переносить. Из старой ветки взята идея очистки локального вывода, но адаптирована: маркер `[[SKAZ_LIFE_EVENT ...]]` сохраняется до проверки и записи через `creative_life.extract_creative_life_event()`.
-- PR #50 work branch: `feature/local-model-output-sanitization`; кодовая часть подготовлена, CI ещё не запускался. Она убирает утёкшие `Сказ:`, `/think`, placeholder-теги и неизвестные внутренние маркеры, сохраняя разрешённый life-event hand-off.
+- PR #50 work branch: `feature/local-model-output-sanitization`; validated code SHA `c4912ea87d45ff13720290b3652f634382b64cf0`, Validate run `48463167342` — SUCCESS: core 86 +61 subtests, 150/150 single, 71/71 chains /354 turns, production 100/100 /139 turns, full pytest 574 +61 subtests, Android bundle audit, compileall and synthetic replay passed. Merge pending documentation-only sync. Sanitizer removes leaked `Сказ:`, `/think`, placeholder tags and unknown internal markers, preserving the approved life-event hand-off.
 - В creative/ подтверждено 105 Markdown-файлов; библиотека сценариев, исполняемые companions и прожитая летопись остаются разными слоями.
 - Не запускались: live OpenRouter/Qwen inference, Telegram, чтение `conversations/`, локальный Qwen benchmark, APK/Gradle, Windows EXE, физические Android/Windows smoke tests.
 
