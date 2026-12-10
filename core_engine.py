@@ -381,10 +381,10 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
         lower,
     ))
     if asks_advice:
-        conflict = bool(re.search(r"\b(?:ссор\w*|руг\w*|конфликт\w*|обидел\w*)\b", lower))
+        apology = any(word in lower for word in ("извин", "виноват", "ошиб"))
+        conflict = bool(re.search(r"\b(?:ссор\w*|поруг\w*|руг\w*|конфликт\w*|обидел\w*)\b", lower)) and not apology
         procrastination = any(word in lower for word in ("откладыв", "прокраст", "не могу начать", "нет сил начать"))
         choice = any(word in lower for word in ("выбрать", "выбор", "между", "решиться"))
-        apology = any(word in lower for word in ("извин", "виноват", "ошиб"))
         money = any(word in lower for word in ("деньг", "долг", "кредит", "зарплат", "бюджет", "траты", "расход", "сбереж"))
         fatigue = any(word in lower for word in ("устал", "усталост", "выгор", "перегруз", "не высыпа", "изнур"))
         work = any(word in lower for word in ("работ", "задач", "учёб", "учеб", "проект", "срок"))
