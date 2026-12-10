@@ -92,7 +92,7 @@ def test_local_output_sanitizer_preserves_life_event_for_validation():
         '[[SKAZ_LIFE_EVENT {"story_id":"neighbor_in_the_rain",'
         '"scene_id":"first_meeting","choice_id":"joke_about_stool"}]]'
     )
-    raw = "Сказ: /think\\nПошутил о <Date> табурете. [[SKAZ_SECRET hidden=true]] " + marker
+    raw = "Сказ: /think\nПошутил о <Date> табурете. [[SKAZ_SECRET hidden=true]] " + marker
     sanitized = local_model._sanitize_local_model_output(raw)
     answer, event = creative_life.extract_creative_life_event(
         sanitized, {("neighbor_in_the_rain", "first_meeting")}
