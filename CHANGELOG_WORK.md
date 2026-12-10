@@ -1,5 +1,20 @@
 # Изменения рабочего цикла — 2026-12-09
 
+## 2026-12-10 — PR #49 merged: 100 production dialogue scenarios
+
+- PR #49 merged to main at `e32952fcc15a91aa98140c4fa1cabf8e32456eb6`.
+- Post-merge Validate run `48462637364` — SUCCESS: core 86 +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production 100/100 /139 turns; full pytest 571 +61 subtests; Android bundle audit, compileall and synthetic replay passed.
+- The 72-case voice-review corpus contains 20 new reference answers for human review; no live LLM evaluation ran.
+- Corrected the offline false positive on «другому» and routed promise/secret/possible-harm ethical dilemmas to reasoning.
+
+## 2026-12-10 — local output sanitation candidate (PR #50 work branch)
+
+- Added cleanup of leaked `Сказ:`, `/think`, `/analysis` and placeholder tags before local model text enters the shared pipeline.
+- Preserve `[[SKAZ_LIFE_EVENT ...]]` for `creative_life.extract_creative_life_event()`; remove other internal markers. This boundary is required so authored choices can still be validated and written to the SQLite life ledger.
+- Added unit and adapter-path regression tests. PR #50 CI has not yet run; do not mark this candidate as validated until the pull-request workflow passes.
+- No live Ollama/LiteRT inference was used.
+
+
 ## 2026-12-10 — 100 production dialogue scenarios and ethical routing regression
 
 - PR #49 branch `feature/skaz-cross-domain-depth-100` adds 20 single-turn cross-domain scenarios and 5 multi-turn reasoning chains; production lab grows from 75/106 to **100/139**.
