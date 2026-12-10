@@ -1,3 +1,14 @@
+# Актуальный статус — 2026-12-10, PR #62
+
+- PR #62 merged: `646b6d29e5c754bed41528ca7182595f35d7e30d`.
+- Validate run `48497579167`: SUCCESS; полный Python test suite, offline core, dialogue corpus, Android Python bundle audit, compileall и synthetic production replay прошли.
+- Offline reflective fallback расширен для естественных философских вопросов и формулировок; добавлены четыре регрессии.
+- PR #61 creative retrieval root guard также merged: `448f45922c7fc7aaafa7e1d34f012e582dc95578`.
+- Не выполнялись live AI, Telegram polling, APK/Gradle, Windows EXE и физические smoke tests.
+- Synthetic fake-provider тесты не измеряют качество живого Qwen/OpenRouter и не заменяют ручную оценку диалога.
+
+---
+
 # Актуальный статус — 2026-12-10, PR #61
 
 - Shared local-chat creative retrieval root guard merged: `448f45922c7fc7aaafa7e1d34f012e582dc95578`.
