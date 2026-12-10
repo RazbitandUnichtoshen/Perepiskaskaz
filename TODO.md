@@ -1,13 +1,13 @@
-# Текущий статус — 2026-12-09, после PR #43
+# Текущий статус — 2026-12-10, после PR #44
 
-- [x] PR #39–#43 слиты в `main`; HEAD `b0ee8d1fe7b6cdc76f92dbe03522221ab33a5d8a`.
-- [x] Post-merge Validate run `48387088564` — SUCCESS: 84 core tests +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production dialogue 50/50 /71 turns; full suite 553 passed +61 subtests; Android bundle audit и compileall.
-- [x] Voice evaluation — 37 cases; advice memory lifecycle с provenance и SQLite restart tests merged.
-- [x] PR #44 расширяет production dialogue с 50 до 75 сценариев /106 turns, voice evaluation с 37 до 52; добавляет честные границы для вопросов о сознании, а также физику, историю, искусство, этику, культуру и multi-turn continuity. CI run 48455144382 — SUCCESS: 557 passed +61 subtests.
-- [ ] Продолжать расширение к 100–150/200 осмысленным production scenarios, включая память после restart, смену темы, несогласие, коррекцию, юмор и фактическую неопределённость.
-- [ ] Продолжить длинные memory/SQLite restart replay, advice-memory outcome chains, cross-platform parity и аудит `bot.py`/`core_engine.py`/fallback.
-- [ ] Открытые PR #14/#19/#24 аудировать отдельно: ветки существенно отстают от main; переносить только актуальные изолированные изменения.
-- [ ] Live OpenRouter voice evaluation отложена; не запускать без конкретной необходимости. APK/EXE не собирать без прямого распоряжения владельца.
+- [x] PR #39–#44 слиты в main; HEAD 5eb26588aba84020a59227304aee22e69422a104.
+- [x] Post-merge Validate run 48455523134 — SUCCESS: 84 core tests +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production dialogue 75/75 /106 turns; voice evaluation 52 cases; full pytest 557 passed +61 subtests; Android bundle audit, compileall и synthetic production replay.
+- [x] PR #44 добавил междисциплинарные и философские сценарии, честные границы для вопросов о сознании и протокол анти-зависания в DEVELOPMENT_RULES.md.
+- [ ] Расширять production-pipeline corpus к 100–150/200 качественным сценариям: длинная память, SQLite restart, разнообразие ответов, смена темы, несогласие, поправки, юмор и фактическая неопределённость.
+- [ ] Продолжить длинные memory/SQLite restart replay и advice-memory outcome chains; проверять, что исходы не додумываются и не дублируются.
+- [ ] Аудировать PR #14/#19/#24 по частям: ветки отстают от main и mergeable=false; не вливать целиком.
+- [ ] Продолжить cross-platform parity и owner-panel проверки. Физические Android/Windows smoke tests не подтверждены.
+- [ ] Live OpenRouter/Telegram не запускать без необходимости; APK/EXE не собирать без прямого разрешения владельца.
 
 
 ## Историческая запись до PR #35–#38

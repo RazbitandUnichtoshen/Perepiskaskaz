@@ -1,19 +1,19 @@
-# Актуальный checkpoint — 2026-12-09, после PR #43
+# Актуальный checkpoint — 2026-12-10, после PR #44
 
-- Подтверждённый HEAD `main`: `b0ee8d1fe7b6cdc76f92dbe03522221ab33a5d8a` (PR #39–#43 merged).
-- Post-merge main Validate run `48387088564` — SUCCESS: core 84 passed +61 subtests; `skaz_eval.py` — 150/150 single cases и 71/71 chains (354 turns); production dialogue 50/50 scenarios /71 turns; full pytest 553 passed +61 subtests; Android Python bundle audit и compileall.
-- Production dialogue corpus в main: 50 сценариев /71 turns; PR #44 branch добавляет 25 и targets 75 /106 turns. Новые темы: физика, электричество, спутники, сознание ИИ, история и мифы, искусство, справедливость, ложь, извинения, границы, обучение и multi-turn chains.
-- PR #44 CI run 48455144382 — SUCCESS: 75/75 production dialogue scenarios /106 turns; voice evaluation — 52 cases; full pytest 557 passed +61 subtests. Последние изменения — test-only correction of flexible fallback wording and inflected consciousness review note; next step is merge after final PR-state check.
-- Voice evaluation в main: 37 synthetic cases; PR #44 branch adds 15 and targets 52 cases with manual review notes. Live OpenRouter evaluation не запускалась.
-- Сказ должен оставаться персонажем с характером, памятью и устойчивыми предпочтениями, но не заявлять как установленный факт субъективное сознание или человеческий внутренний опыт. Вопросы о сознании требуют честного различения поведения персонажа и доказанного субъективного переживания.
+- Подтверждённый HEAD main: 5eb26588aba84020a59227304aee22e69422a104 (PR #39–#44 merged).
+- Post-merge Validate run 48455523134 — SUCCESS: 84 core tests +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production dialogue 75/75 scenarios /106 turns; voice evaluation 52 cases; full pytest 557 passed +61 subtests; Android Python bundle audit, compileall и synthetic production replay.
+- PR #44 расширил production dialogue с 50 до 75 сценариев /106 ходов и voice-review corpus с 37 до 52 случаев. Добавлены физика, электричество, орбиты, история, мифы, искусство, поэзия, справедливость, ответственность, границы, извинения, обучение, восприятие времени и многоходовые цепочки с возражениями/возвратом к теме.
+- Голос Сказа сохраняет характер, память и предпочтения, но не заявляет как факт субъективное сознание или человеческий внутренний опыт. Вопросы о сознании требуют честного различения поведения персонажа и доказанного субъективного переживания.
+- В DEVELOPMENT_RULES.md закреплён протокол выхода из зависания: после двух одинаковых безрезультатных попыток остановить повтор, сохранить SHA/CI checkpoint, сменить способ проверки, ограничить попытки и не обещать фоновую работу.
 - PR #43 добавил private advice lifecycle: offered только по reply: evidence Сказа; исходы только по прямому db: сообщению человека; личная память, не group_context.
-- Открытые PR #14 (Windows), #19 (living world) и #24 (local Qwen) существенно отстают от `main`; не вливать их целиком без аудита/переноса отдельных изменений.
-- Ограничения владельца: не запускать OpenRouter/live Telegram, не собирать APK/EXE без прямого разрешения. Физические Windows/Android smoke tests остаются непроверенными.
+- Открытые PR #14 (Windows), #19 (living world) и #24 (local Qwen) существенно отстают от main и имеют mergeable=false; не вливать их целиком. Переносить только актуальные изолированные изменения после отдельного аудита.
+- Не запускать OpenRouter/live Telegram, не собирать APK/EXE без прямого разрешения. Физические Windows/Android smoke tests остаются непроверенными.
 
+Следующий шаг: расширять production-pipeline corpus к 100–150/200 качественным сценариям с длинной памятью, разнообразием ответов, сменой темы, несогласием, поправками и восстановлением после SQLite restart. Параллельно — точечный аудит полезных частей PR #19/#24.
 
 ---
 
-# Архивная запись до PR #35–#39 — не использовать как текущий статус
+# Историческая запись до PR #35–#39 — не использовать как текущий статус
 
 - Главное направление — развивать собственное офлайн-ядро и автономный runtime Сказа. Не тратить OpenRouter/free квоту на регулярные тесты; live voice evaluation отложена и остаётся опциональной, не блокирует разработку.
 - Основные тесты проводить самостоятельно без внешнего ИИ и сети: pytest, core_engine.py, synthetic dialogue harness, memory/SQLite/restart tests, fallback, world-state, creative-state, routing и Android/Windows shared-pipeline audit.
@@ -24,7 +24,7 @@
 
 ---
 
-# Актуальное состояние после слияния PR #28 — 2026-12-09
+# Историческое состояние после слияния PR #28 — 2026-12-09
 
 - Основная ветка `main` содержит PR #28 (Squash Merge), commit `3371b8987e7f7ab4302d9b6d9e5aacbb40328d4f`. PR: https://github.com/RazbitandUnichtoshen/Perepiskaskaz/pull/28
 - Последний HEAD PR `2e9bf2c5c08a896e3a7ce5b99fbd2eacbf7d92ff`: оба GitHub Actions check-run success; основной job полностью завершён успешно. Полный suite на предыдущей контрольной точке: 508 passed, 4 subtests. Слияние завершено; старые указания «PR открыт/merge не выполнялся» ниже считать историческими.
@@ -34,9 +34,9 @@
 
 ---
 
-# HANDOFF — текущая передача работы над «Сказом»
+# Архивная передача до PR #35–#44 — справочный контекст, не текущий статус
 
-Последняя актуализация: 2026-12-09. Перед началом работы прочитать `DEVELOPMENT_RULES.md` и `AGENT_PLAYBOOK.md`.
+Историческая запись. Актуальный статус, SHA, CI и следующий шаг находятся только в верхнем checkpoint.
 
 ## Проект
 
