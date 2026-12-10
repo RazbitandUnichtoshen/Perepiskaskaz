@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 
 log = logging.getLogger("chronicle.local_chat_runtime")
@@ -14,13 +15,26 @@ def initialize_local_chat_runtime(bot_module, data_dir, *, ready_message):
     model runtime first. This function owns the shared Python-core startup checks.
     It never creates a Telegram client or starts polling.
     """
-    from creative_context import refresh_creative_docs
+    from creative_context import CREATIVE_DIR, refresh_creative_docs
 
     data = Path(data_dir).resolve()
-    creative_dir = Path(__import__("os").environ.get(
+    creative_dir = Path(os.environ.get(
         "SKAZ_CREATIVE_DIR", str(data / "creative")
     )).resolve()
-    documents = refresh_creative_docs()
+
+    # creative_context captures its default directory at import time. Both
+    # platform entrypoints must configure the environment before importing bot;
+    # fail clearly if that ordering is ever broken, rather than reporting one
+    # directory while retrieval silently reads another.
+    configured_creative_dir = Path(CREATIVE_DIR).resolve()
+    if configured_creative_dir != creative_dir:
+        raise RuntimeError(
+            "Путь творческой мастерской изменился после загрузки ядра: "
+            f"ожидался {creative_dir}, загружен {configured_creative_dir}. "
+            "Настрой SKAZ_CREATIVE_DIR до импорта bot."
+        )
+
+    documents = refresh_creative_docs(creative_dir)
     if not documents:
         raise RuntimeError(
             "Не удалось загрузить творческую мастерскую Сказа: " + str(creative_dir)
