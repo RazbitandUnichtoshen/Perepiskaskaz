@@ -98,3 +98,14 @@ def test_windows_and_android_local_chats_delegate_to_one_python_handler():
     assert "bot_module.process_local_chat_message" in android
     assert "self.chat_bot.on_message(update,context)" not in desktop
     assert "bot_module.reply_to_android_chat" not in android
+
+
+def test_windows_local_chat_clears_telegram_token_and_uses_shared_bootstrap():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    desktop = (root / "desktop" / "skaz_desktop.py").read_text(encoding="utf-8")
+    worker = desktop[desktop.index("def _chat_engine_worker"):desktop.index("def _ensure_chat_engine")]
+    assert '"TELEGRAM_BOT_TOKEN":""' in worker
+    assert '"SKAZ_CREATIVE_DIR":str(BASE/"creative")' in worker
+    assert "initialize_local_chat_runtime(" in worker
+    assert "process_local_chat_message(content)" in desktop

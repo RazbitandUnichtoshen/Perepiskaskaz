@@ -180,25 +180,16 @@ def run_local_chat(openrouter_key, model, data_dir, lore_dir, github_token='', l
                 )
 
         import bot
-        from creative_context import refresh_creative_docs, creative_doc_status
-        docs = refresh_creative_docs()
-        status = creative_doc_status()
-        logging.getLogger("chronicle").info(
-            "Local chat startup: creative_docs=%s creative_dir_exists=%s lore_docs=%s",
-            len(docs), status["directory_exists"], len(bot.LORE_DOCS),
+        from local_chat_runtime import initialize_local_chat_runtime
+        bootstrap = initialize_local_chat_runtime(
+            bot, data,
+            ready_message="Локальный чат Сказа готов. Telegram не используется.",
         )
-        if not docs:
-            raise RuntimeError(
-                "Не удалось найти Markdown-файлы творческой мастерской в " + str(creative_dir)
-            )
-        bot.init_db()
-        database_health = bot.record_sqlite_health()
-        if (not database_health.get("readable") or database_health.get("quick_check") != ["ok"]
-                or database_health.get("integrity_check") != ["ok"]):
-            logging.getLogger("chronicle").error(
-                "Local chat database health check failed; details recorded without conversation data"
-            )
-        bot.write_runtime_status("Локальный чат Сказа готов. Telegram не используется.")
+        logging.getLogger("chronicle").info(
+            "Local chat startup: creative_docs=%s creative_dir_exists=%s lore_docs=%s sqlite_readable=%s",
+            bootstrap["creative_documents"], creative_dir.is_dir(), len(bot.LORE_DOCS),
+            bool(bootstrap["database_health"].get("readable")),
+        )
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
         loop.run_until_complete(serve_local_chat(bot, data))
