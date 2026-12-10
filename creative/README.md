@@ -28,7 +28,7 @@
 - `LONG_RUNNING_ARC_*.md`, `LONG_RUNNING_STORY_ARCS.md` — продолжительные сюжетные линии.
 - `BACKGROUND_LIFE_*.md`, `BACKGROUND_LIFE_AND_OFFSCREEN_EVENTS*.md`, `OFFSCREEN_STORY_*.md` — фоновая жизнь и события вне поля зрения Сказа.
 - `RECURRING_LOCATION_*.md`, `CITY_RHYTHMS_AND_RETURNING_PLACES.md` — места и изменения города.
-- `WORLD_REFERENCE_*.md` — устройство отдельных слоёв мира, местные обычаи, необычные явления, древности и народы дальних земель. В частности: мировые Несходы, Подслой, странствующий исследователь Ирвен Таль, `WORLD_REFERENCE_04_PEOPLES_OF_DISTANT_LANDS.md` — первые новые разумные народы (кереты, саарны, ордены), `WORLD_REFERENCE_05_ANTIQUITIES_AND_UNCOMMON_THINGS.md` — древние сооружения, странные природные явления, необычные существа и предметы.
+- `WORLD_REFERENCE_*.md` — устройство отдельных слоёв мира, местные обычаи, необычные явления, древности, народы и формы жизни дальних земель. В частности: `WORLD_REFERENCE_04_PEOPLES_OF_DISTANT_LANDS.md` — кереты, саарны и ордены; `WORLD_REFERENCE_05_ANTIQUITIES_AND_UNCOMMON_THINGS.md` — древности, природные странности и необычные существа; `WORLD_REFERENCE_06_NONHUMANOID_LIFE.md` — негуманоидные формы жизни (таллики, вейры, орумы и другие).
 - `STORY_SEEDS.md` — короткие завязки, которые ещё предстоит развить.
 
 Полный актуальный перечень файлов находится в содержимом папки [creative](./).
