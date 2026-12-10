@@ -1,3 +1,17 @@
+# Актуальный checkpoint — 2026-12-10, PR #61 слит
+
+- Main merge commit: `448f45922c7fc7aaafa7e1d34f012e582dc95578`; PR #61: Guard shared local-chat creative retrieval path.
+- PR #60 перенесён на актуальную основу в PR #61 из-за конфликта со свежим main; PR #61 прошёл полный Validate CI (все шаги успешны, включая synthetic production dialogue replay и полный pytest), затем слит через squash.
+- Исправление в `local_chat_runtime.py`: общий bootstrap явно передаёт resolved creative root в `refresh_creative_docs(creative_dir)` и fail-closed завершает запуск, если `SKAZ_CREATIVE_DIR` расходится с путём, захваченным `creative_context` при импорте. Добавлены тесты корректного пути и несовпадения.
+- Это устраняет скрытую рассинхронизацию диагностики и фактического creative retrieval. Настройка `SKAZ_CREATIVE_DIR` по-прежнему должна происходить до импорта bot/creative_context.
+- Не запускались: APK/Gradle, Windows EXE, физические устройства, Telegram polling, live OpenRouter/Qwen. CI проверяет Python bundle/wiring, но не заменяет device smoke test.
+- Диалоговая лаборатория на main содержит 100 production scenarios /139 turns, 150 offline single cases, 71 multi-turn chain /354 turns и 72 voice-review cases. Это проверки маршрутизации, контекста и регрессий, не объективная оценка художественного качества реальной модели.
+- Creative charter и `creative/WORLD_BUILDING_MASTER_SUMMARY_AND_ROADMAP.md` прочитаны. Все материалы creative по умолчанию остаются черновиками; не переносить их в биографию Сказа/летопись или книжный канон без реального отыгрыша и подтверждения.
+- Следующий приоритет: аудит характера и вариативности на реальном production-коде, не простое увеличение числа однотипных сценариев. Проверять повторяемость одинаковых ответов, голос/темп, юмор и мягкую иронию, собственные позиции и аргументацию, признание ошибки, любопытство, уместность вопросов и переходы между темами. Любые изменения — с golden/regression тестами.
+- Не запускать live AI, Telegram или сборки без отдельного разрешения владельца.
+
+---
+
 # Текущий статус — 2026-12-10, PR #49–#51 merged
 
 - [x] PR #49: 100 production scenarios /139 turns; 72 voice-review cases; cross-domain reasoning chains; false conflict and ethical routing regressions fixed.
