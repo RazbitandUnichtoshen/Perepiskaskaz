@@ -1,14 +1,12 @@
-# Текущий статус — 2026-12-10, PR #49 merged; PR #50 local output cleanup in progress
+# Текущий статус — 2026-12-10, PR #50 merged; PR #51 continuity pipeline replay
 
-- [x] PR #49 merged to main: `e32952fcc15a91aa98140c4fa1cabf8e32456eb6`; post-merge Validate run `48462637364` — SUCCESS.
-- [x] Main regression: core 86 +61 subtests; 150/150 single; 71/71 chains /354 turns; production 100/100 /139 turns; full pytest 571 +61 subtests; Android bundle audit, compileall and synthetic replay passed.
-- [x] PR #49: +20 single-turn cross-domain cases, +5 multi-turn reasoning chains, voice review corpus 72 synthetic cases.
-- [x] False conflict on «другому» fixed; quarrel stems and apology priority covered. Promise/secret/harm ethical tradeoffs routed to reasoning.
-- [x] PR #50 code validated at SHA `c4912ea87d45ff13720290b3652f634382b64cf0`; Validate run `48463167342` SUCCESS: full pytest 574 +61 subtests, 150/150 single, 71/71 chains, production 100/100 /139 turns, Android bundle audit and compileall passed. Sanitizer preserves `[[SKAZ_LIFE_EVENT ...]]` until creative_life validates and consumes it.
-- [ ] Merge PR #50 after final documentation-sync HEAD passes CI.
-- [ ] Long continuity/SQLite restart replay: multi-session context, provenance, no duplicate events, advice outcomes only from direct evidence.
-- [ ] Cross-platform parity: shared synthetic scenarios on Windows/Android; physical smoke tests remain unverified.
-- [ ] Do not run live OpenRouter/Telegram, local Qwen benchmark, APK/Gradle or Windows EXE without explicit owner approval.
+- [x] PR #49 merged: production lab 100 scenarios /139 turns; 72 voice-review cases; core routing false positives and ethical trade-off handoff fixed.
+- [x] PR #50 merged: local output sanitation preserves SKAZ_LIFE_EVENT until creative-life validation. Main HEAD `415112bee8a8fa1bfe940e6b075467faf7601d58`; post-merge Validate `48463556757` — SUCCESS.
+- [x] Main regression: core 86 +61 subtests; 150/150 single; 71/71 chains /354 turns; production 100/100 /139 turns; full pytest 574 +61; Android bundle audit, compileall and synthetic replay passed.
+- [x] Existing storage tests already cover DB reopen, fresh-process continuity recovery, WAL crash/rollback, idempotent receipts, provenance, advice lifecycle and cross-user isolation. Do not duplicate these.
+- [ ] PR #51 adds the missing integration boundary: after SQLite reopen, the real production `bot.respond()` prompt must receive the current user's continuity and exclude another user's private memory. CI pending.
+- [ ] After PR #51: run shared synthetic scenario parity on Windows/Android when owner authorizes device/build tests; no APK/EXE yet.
+- [ ] Do not run live OpenRouter/Telegram or local Qwen benchmark without explicit owner approval.
 
 
 ## Историческая запись до PR #35–#38

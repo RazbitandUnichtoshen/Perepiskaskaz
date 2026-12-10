@@ -170,3 +170,75 @@ def test_runtime_lab_covers_new_unfamiliar_domains_and_long_reasoning_chains():
     assert by_id["multi_turn_belief_revision"]["turns"] == 3
     assert by_id["multi_turn_disagreement_then_repair"]["ai_calls"] == 2
     assert by_id["multi_turn_ethics_tradeoff"]["turns"] == 3
+
+
+def test_production_response_pipeline_uses_private_continuity_after_sqlite_reopen(tmp_path, monkeypatch):
+    import asyncio
+
+    import bot
+    import storage
+    from conversation_memory import empty_continuity, format_continuity
+    from tools.skaz_dialogue_lab import DialogueHarness
+
+    database = tmp_path / "pipeline_continuity_restart.db"
+    monkeypatch.setattr(storage, "DB", database)
+    storage.init_db()
+
+    user_id = 910000001  # DialogueHarness synthetic private user.
+    other_user_id = 910000002
+    stamp = "2026-12-10T03:30:00+00:00"
+    storage.ensure_memory_default(user_id, user_id, True, stamp)
+    storage.ensure_memory_default(other_user_id, other_user_id, True, stamp)
+
+    storage.save_message(
+        user_id, user_id, "Тестовый собеседник",
+        "Я обещал проверить старую карту после работы", 9001, stamp,
+    )
+    storage.save_message(
+        other_user_id, other_user_id, "Другой собеседник",
+        "Чужая тайна: не раскрывать содержание письма", 9002, stamp,
+    )
+
+    continuity = empty_continuity()
+    continuity["commitments"] = [{
+        "text": "Проверить старую карту после работы",
+        "status": "open",
+        "source_kind": "direct_user",
+        "evidence_ids": ["db:9001"],
+    }]
+    storage.save_person_profile(
+        user_id, "Тестовый собеседник", "Синтетический личный профиль",
+        stamp, continuity=continuity,
+    )
+
+    other_continuity = empty_continuity()
+    other_continuity["important_context"] = [{
+        "text": "Чужая тайна: содержание личного письма",
+        "status": "confirmed",
+        "source_kind": "direct_user",
+        "evidence_ids": ["db:9002"],
+    }]
+    storage.save_person_profile(
+        other_user_id, "Другой собеседник", "Другой синтетический профиль",
+        stamp, continuity=other_continuity,
+    )
+
+    # Re-open the durable database as startup would before a new chat session.
+    with storage.connect() as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    storage.init_db()
+
+    with DialogueHarness(["Ты обещал проверить старую карту после работы."]) as harness:
+        monkeypatch.setattr(bot, "get_person_profile", storage.get_person_profile)
+        monkeypatch.setattr(bot, "get_person_continuity", storage.get_person_continuity)
+        monkeypatch.setattr(bot, "format_continuity", format_continuity)
+
+        answer = asyncio.run(
+            harness.turn("Вернёмся к старой карте: что я обещал проверить после работы?")
+        )
+
+        assert harness.prompts, "personal-memory follow-up should use contextual AI"
+        prompt = harness.prompts[-1]["prompt"]
+        assert "Проверить старую карту после работы" in prompt
+        assert "Чужая тайна" not in prompt
+        assert "проверить старую карту после работы" in answer.casefold()

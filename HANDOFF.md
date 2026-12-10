@@ -1,17 +1,16 @@
-# Текущий статус — 2026-12-10, PR #49 слит и проверен; следующий пакет — local output cleanup
+# Текущий статус — 2026-12-10, PR #50 слит и проверен; следующий пакет — continuity pipeline replay
 
-- Main HEAD после PR #49: `e32952fcc15a91aa98140c4fa1cabf8e32456eb6`; post-merge Validate run `48462637364` — SUCCESS.
-- CI main: offline core **86 tests +61 subtests**; `skaz_eval.py` **150/150 single cases** и **71/71 chains /354 turns**; production dialogue lab **100/100 scenarios /139 turns**; полный pytest **571 passed +61 subtests**; Android Python bundle audit, compileall, synthetic production replay и artifact upload успешны.
-- PR #49 merged: +20 одиночных междисциплинарных сценариев и +5 многоходовых цепочек; voice-review corpus — 72 синтетических кейса, 20 новых reference answers для ручной оценки. Это не live evaluation.
-- Исправлен false positive «другому» → конфликт; явные формы «поссорились/ссора/поругались» распознаются отдельно. Этические дилеммы об обещании/секрете/возможном вреде передаются на reasoning-маршрут.
-- PR #14 не вливаем: current main уже использует PyInstaller onedir и отдельный консольный frozen smoke-test.
-- PR #19 не вливаем целиком: живой мир и creative life реализованы в `creative_life.py`, SQLite-летописи и runtime companions.
-- PR #24 не вливаем целиком: Ollama recovery и benchmark перенесены в PR #47; агрессивную prompt-компрессию не переносить. Из старой ветки взята идея очистки локального вывода, но адаптирована: маркер `[[SKAZ_LIFE_EVENT ...]]` сохраняется до проверки и записи через `creative_life.extract_creative_life_event()`.
-- PR #50 work branch: `feature/local-model-output-sanitization`; validated code SHA `c4912ea87d45ff13720290b3652f634382b64cf0`, Validate run `48463167342` — SUCCESS: core 86 +61 subtests, 150/150 single, 71/71 chains /354 turns, production 100/100 /139 turns, full pytest 574 +61 subtests, Android bundle audit, compileall and synthetic replay passed. Merge pending documentation-only sync. Sanitizer removes leaked `Сказ:`, `/think`, placeholder tags and unknown internal markers, preserving the approved life-event hand-off.
-- В creative/ подтверждено 105 Markdown-файлов; библиотека сценариев, исполняемые companions и прожитая летопись остаются разными слоями.
+- Main HEAD после PR #50: `415112bee8a8fa1bfe940e6b075467faf7601d58`; post-merge Validate run `48463556757` — SUCCESS.
+- CI main: offline core **86 tests +61 subtests**; `skaz_eval.py` **150/150 single cases** и **71/71 chains /354 turns**; production dialogue lab **100/100 scenarios /139 turns**; полный pytest **574 passed +61 subtests**; Android Python bundle audit, compileall, synthetic production replay и artifact upload успешны.
+- PR #49 merged: 100 production scenarios /139 turns, 72 voice-review cases; исправлена ложная конфликтная маршрутизация «другому», сложные этические дилеммы передаются на reasoning.
+- PR #50 merged: local output sanitizer убирает утёкшие `Сказ:`, `/think`, placeholder-теги и неизвестные внутренние маркеры, но сохраняет `[[SKAZ_LIFE_EVENT ...]]` до проверки и записи выбора в SQLite. Post-merge suite: 574 passed +61 subtests.
+- Старые PR #14/#19/#24 не вливать целиком: Windows frozen smoke-test уже реализован в более новой форме; living-world implementation уже есть; Ollama recovery/benchmark уже в PR #47. Полезные части переносить только после проверки совместимости.
+- В creative/ подтверждено 105 Markdown-файлов; литературные черновики, исполняемые companions и прожитая летопись — разные слои.
+- Проверил memory/restart: storage tests уже покрывают SQLite reopen, fresh Python process, WAL crash recovery, idempotent replay, provenance, advice lifecycle и cross-user isolation.
+- Найден оставшийся интеграционный пробел: `tools/skaz_dialogue_lab.py` подменяет `get_person_continuity` пустым состоянием. PR #51 добавляет проверку восстановленной SQLite-памяти через настоящий `bot.respond()`; code SHA пока не валидирован.
 - Не запускались: live OpenRouter/Qwen inference, Telegram, чтение `conversations/`, локальный Qwen benchmark, APK/Gradle, Windows EXE, физические Android/Windows smoke tests.
 
-Следующий шаг: завершить PR #50, проверить, что очистка не ломает фиксацию creative events, затем CI и merge. После этого — длинные SQLite continuity/restart replay и cross-platform parity.
+Следующий шаг: проверить PR #51, что после SQLite reopen реальный production prompt получает личное обещание и не получает память другого пользователя. После этого — cross-platform parity; не дублировать уже имеющиеся storage restart tests.
 
 ---
 
