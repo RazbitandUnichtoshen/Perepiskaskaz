@@ -73,8 +73,9 @@
 
 - tests/test_telegram_game_engine.py — переходы, недопустимые выборы, авторские эффекты, независимость состояния и exact aliases.
 - tests/test_telegram_game_content.py — disabled draft, начальное состояние, самостоятельность Сказа и provenance слуха.
-- tests/test_telegram_game_repository.py — изоляция игроков, сохранение после повторного старта, транзакционная запись, deduplication и version conflict.
+- tests/test_telegram_game_repository.py — изоляция игроков, сохранение после повторного старта, транзакционная запись, deduplication, pause/resume и version conflict.
+- tests/test_telegram_game_router.py — callback_data лимит Telegram, версия сцены и запрет игровых действий вне личного чата.
 
-Статус: ошибка размещения эффекта знания исправлена — сведения свидетеля записываются при переходе в сцену его рассказа. Терминальные сцены теперь завершают прохождение. Полный CI прошёл успешно на commit ebf7332386db74e26b9bcd6b5ef719c78df4bc2a (run 48514663907): Android bundle audit, compileall, synthetic conversations и полный pytest. Live Telegram/API в тестах не использовались.
+Статус: ошибка размещения эффекта знания исправлена — сведения свидетеля записываются при переходе в сцену его рассказа. Терминальные сцены теперь завершают прохождение. Полный CI прошёл успешно на commit 0806e11f30ec49f9453ad6fc6be8ed84127a7a83 (run 48515190503): router tests, Android bundle audit, compileall, synthetic conversations и полный pytest. Live Telegram/API в тестах не использовались.
 
 Telegram integration: команды маршрутизируются через текущий bot.py, активный игровой текст не записывается в обычную память, пауза/возобновление сохраняются как версионированные события. Живой smoke-test остаётся отдельной ручной проверкой.

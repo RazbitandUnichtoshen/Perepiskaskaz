@@ -71,4 +71,4 @@
 
 Черновая кампания 001 доступна только владельцу для закрытого playtest через allow_unpublished; для остальных пользователей она не опубликована. Свободный текст может быть сопоставлен существующим AI Gateway с одним из авторских вариантов или получить уточнение. AI не меняет состояние и не создаёт последствия. Живой Telegram smoke-test ещё не выполнялся.
 
-Последний полный CI: run 48514663907, commit ebf7332386db74e26b9bcd6b5ef719c78df4bc2a — успешно, включая Android Python bundle audit, compileall и полный pytest.
+Последний полный CI: run 48515190503, commit 0806e11f30ec49f9453ad6fc6be8ed84127a7a83 — успешно, включая router tests, Android Python bundle audit, compileall и полный pytest.
