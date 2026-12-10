@@ -24,11 +24,19 @@ class DiagnosticLogTests(unittest.TestCase):
                     model="provider/model:free",
                     http_status=401,
                     provider_message="invalid key",
+                    backend="ollama:qwen2.5:3b",
+                    timeout_seconds=120,
+                    retryable=True,
+                    disabled_until_restart=False,
                     prompt="private conversation must never be logged",
                 )
             item = json.loads(target.read_text(encoding="utf-8").strip())
             self.assertEqual(item["event"], "openrouter_http_error")
             self.assertEqual(item["http_status"], 401)
+            self.assertEqual(item["backend"], "ollama:qwen2.5:3b")
+            self.assertEqual(item["timeout_seconds"], 120)
+            self.assertIs(item["retryable"], True)
+            self.assertIs(item["disabled_until_restart"], False)
             self.assertNotIn("prompt", item)
             self.assertNotIn("private conversation", target.read_text(encoding="utf-8"))
 

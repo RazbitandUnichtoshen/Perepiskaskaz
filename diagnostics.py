@@ -54,6 +54,7 @@ def record_diagnostic(event, **fields):
         "model", "http_status", "provider_code", "provider_message",
         "attempt", "elapsed_ms", "exception_type", "stage", "telegram_error",
         "retry_after", "fallback_count", "quota_reset_at",
+        "backend", "timeout_seconds", "retryable", "disabled_until_restart",
         "database_exists", "database_size_bytes", "database_readable",
         "database_wal_present", "database_shm_present",
         "sqlite_quick_check", "sqlite_integrity_check",
