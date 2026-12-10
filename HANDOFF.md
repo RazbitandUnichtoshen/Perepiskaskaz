@@ -1,6 +1,6 @@
 # Текущий статус — 2026-12-10, PR #56 и #58 слиты
 
-- Main HEAD: `f201f1df5315922576f299b9ae02d4349dbad06d`.
+- Code merge base after PR #58: `f201f1df5315922576f299b9ae02d4349dbad06d`; later main commits only added creative material.
 - PR #56 merged: Android Qwen on/off control, LiteRT recovery, более длинный настраиваемый timeout, сохранение контекста и более полное сжатие persona/voice prompt.
 - PR #58 merged: короткие незнакомые сообщения больше не уходят в безадресную случайную реплику; fallback отражает текущие слова и при наличии предыдущую нить.
 - Latest PR validation #48493629917: **589 passed +61 subtests**; Android Python bundle audit (30 root modules, 28 reachable modules) и compileall успешны.
