@@ -20,12 +20,13 @@
 ## Библиотека сюжетов
 
 - `ADVENTURE_*.md` — отдельные приключения и городские эпизоды.
-- `INTERACTIVE_SCENARIO_*.md` — сценарии с развилками и свободными действиями.
+- `INTERACTIVE_SCENARIO_*.md` — сценарии с развилками и свободными действиями, включая встречи с необычными явлениями.
 - `SKAZ_PERSONAL_STORYLINE_*.md`, `SKAZ_PERSONAL_STORYLINES.md`, `SKAZ_PERSONAL_QUESTS_AND_HOBBIES.md` — личные занятия, цели и линии развития Сказа.
 - `CROSS_NPC_STORY_CHAIN_*.md`, `CROSS_NPC_STORY_CHAINS.md` — истории, в которых жители взаимодействуют друг с другом независимо от Сказа.
 - `LONG_RUNNING_ARC_*.md`, `LONG_RUNNING_STORY_ARCS.md` — продолжительные сюжетные линии.
 - `BACKGROUND_LIFE_*.md`, `BACKGROUND_LIFE_AND_OFFSCREEN_EVENTS*.md`, `OFFSCREEN_STORY_*.md` — фоновая жизнь и события вне поля зрения Сказа.
 - `RECURRING_LOCATION_*.md`, `CITY_RHYTHMS_AND_RETURNING_PLACES.md` — места и изменения города.
+- `WORLD_REFERENCE_*.md` — устройство отдельных слоёв мира, местные обычаи и необычные явления.
 - `STORY_SEEDS.md` — короткие завязки, которые ещё предстоит развить.
 
 Полный актуальный перечень файлов находится в содержимом папки [creative](./).
