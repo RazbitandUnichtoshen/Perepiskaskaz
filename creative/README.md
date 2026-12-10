@@ -81,3 +81,12 @@
 - `WORLD_REFERENCE_09_THE_DRY_BASIN_AND_DUST_FANS.md` — Сухая котловина Нерет и экология веерников.
 - `WORLD_REFERENCE_10_THE_THREE_EXPOSURES.md` — город Лаэр и общественный счёт времени по приливным ступеням.
 - `STORY_04_THE_BOATMAN_WHO_MISSED_THE_WINDOW.md` — история о лодочнике, пропустившем приливное окно, и семье, которая ждёт его возвращения.
+
+## Новые материалы: параллельное расширение мира
+
+- WORLD_REFERENCE_11_KAGALOT_BEYOND_THE_KNOWN_STREETS.md — новые слои повседневной жизни Кагалота: сводчики, крыши, склады, общие пространства и сезонные заботы.
+- WORLD_REFERENCE_12_ROUTES_TRADE_AND_BETWEENLANDS.md — дороги, торговля и хозяйственные связи между дальними регионами.
+- WORLD_REFERENCE_13_LIFE_THAT_DOES_NOT_WAIT_FOR_PEOPLE.md — новые формы обычной и возможной разумной жизни, их экология и ограничения.
+- WORLD_REFERENCE_14_OLD_THINGS_WITH_SMALL_CONSEQUENCES.md — древние места, предметы и практическое отношение к ним.
+- STORY_05_THE_LEDGER_OF_SMALL_REPAIRS.md — самостоятельный рассказ о совместной починке городского пространства в Кагалоте.
+- STORY_06_THE_SOUNDING_STONES_OF_THE_SOUTH.md — самостоятельный рассказ в карстовых землях керетов.
