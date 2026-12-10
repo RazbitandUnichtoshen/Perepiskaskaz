@@ -271,3 +271,17 @@
 - `CYCLE_13_TWENTY_FRONT_LEDGER.md` — сводка продвижения по двадцати направлениям.
 
 Все материалы цикла — черновики. Они не добавлены в летопись Сказа и не меняют книжный канон.
+
+## Цикл 14 — сумеречные луга Орвена
+
+- `WORLD_REFERENCE_51_THE_ORVEN_DUSK_MEADOWS.md` — новый луговой регион, вечернее цветение, местные угодья и сезонный уклад.
+- `WORLD_REFERENCE_52_THE_DUSK_MOTH_AND_ITS_MEADOW_CYCLE.md` — обычный неразумный опылитель, его жизненный цикл и место в пищевой сети.
+- `CULTURAL_NOTE_06_THE_LANTERN_RULES_OF_ORVEN.md` — локальные договорённости об освещении во время цветения.
+- `MATERIAL_CULTURE_01_ORVEN_LAMP_SHIELDS_AND_FIELD_BASKETS.md` — заслонки фонарей, корзины, ремонт и передача навыка.
+- `ARCHIVE_FRAGMENT_10_THE_ORVEN_FLOWERING_AND_HARVEST_NOTES.md` — реконструкция по двум разрозненным листам сезонных наблюдений.
+- `INDEPENDENT_OBSERVER_07_THE_ORVEN_NIGHT_COUNT.md` — дневник сборщика, исправляющего ошибки подсчёта насекомых.
+- `STORY_24_THE_LANTERN_BELOW_THE_WINDOW.md` — самостоятельная история о свете, мере и наблюдении.
+- `BACKGROUND_LIFE_17_THE_COLD_WEEK_OF_LATE_BLOOM.md` — последствия задержки цветения для труда и рынка.
+- `CYCLE_14_TWENTY_FRONT_LEDGER.md` — сводка цикла по двадцати направлениям.
+
+Все материалы цикла — черновики. Они не относятся к биографии Сказа и не меняют книжный канон.
