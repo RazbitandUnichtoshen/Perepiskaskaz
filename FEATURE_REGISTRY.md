@@ -2,7 +2,7 @@
 
 
 
-Последняя подтверждённая сверка: 2026-12-10. Main HEAD `5eb26588aba84020a59227304aee22e69422a104` (PR #39–#44 merged); post-merge Validate run `48455523134` — SUCCESS: core 84 tests +61 subtests, 150/150 single cases, 71/71 chains /354 turns, 75/75 production scenarios /106 turns, 52 voice cases, full pytest 557 passed +61 subtests, Android bundle audit и compileall. Live model evaluation не запускалась.
+Последняя подтверждённая сверка: 2026-12-10. Проверенный кодовый baseline после PR #44: `5eb26588aba84020a59227304aee22e69422a104`; docs-only PR #45 merged at `cd3db4fccb8f86c7034cc62a9f630d1c84703f31`, post-merge Validate run `48455964973` — SUCCESS. Проверка PR #44: Validate run `48455523134` — SUCCESS: core 84 tests +61 subtests, 150/150 single cases, 71/71 chains /354 turns, 75/75 production scenarios /106 turns, 52 voice cases, full pytest 557 passed +61 subtests, Android bundle audit и compileall. Live model evaluation не запускалась.
 ## Работает в коде
 
 | Область | Реализация / источник |
