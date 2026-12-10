@@ -1,6 +1,6 @@
 # Архитектура Сказа
 
-Последняя актуализация: 2026-12-10. PR #49 merged to main at `e32952fcc15a91aa98140c4fa1cabf8e32456eb6`; post-merge Validate run `48462637364` — SUCCESS: 86 core tests +61 subtests, 150/150 single cases, 71/71 chains /354 turns, 100/100 production scenarios /139 turns, full pytest 571 passed +61 subtests. APK/Gradle и Windows EXE не собирались; физические устройства не проверялись.
+Последняя актуализация: 2026-12-10. PR #50 merged to main at `415112bee8a8fa1bfe940e6b075467faf7601d58`; post-merge Validate run `48463556757` — SUCCESS: 86 core tests +61 subtests, 150/150 single cases, 71/71 chains /354 turns, 100/100 production scenarios /139 turns, full pytest 574 passed +61 subtests. APK/Gradle и Windows EXE не собирались; физические устройства не проверялись.
 
 Эта карта объясняет, какой модуль владеет какой ответственностью, как проходит сообщение и где безопасно делать изменения. Перед добавлением функции сверяй эту карту, затем FEATURE_REGISTRY.md и тесты.
 
@@ -72,7 +72,7 @@ flowchart TD
 | `ai_runtime_state.py` | Состояние очереди AI, блокировка локального native inference, дедупликация уведомления о квоте и запись runtime-status | Не содержит Telegram handlers, сетевых вызовов, SQLite или Android UI |
 | `ai_orchestrator.py` | Арбитраж AI-запросов: приоритет ответов людям, defer фоновых задач, timeout ожидания очереди, circuit breaker провайдера и выбор локального fallback | Владеть Telegram handlers, HTTP transport или Android Java bridge |
 | `ai_gateway.py` | HTTP-транспорт OpenRouter: payload, модельный failover, retry, timeout и обработка ответов провайдера; настройки и callbacks внедряются снаружи | Владеть Telegram-контекстом, очередью запросов, локальным Android runtime или SQLite |
-| `local_model.py` | Компактирование системного промпта, Android LiteRT-LM и Windows/Linux Ollama adapters; shared inference lock, bounded timeout, retryable Ollama failures и safe diagnostics. PR #50 adds output cleanup that preserves `SKAZ_LIFE_EVENT` until creative-life extraction; validated branch SHA `c4912ea87d45ff13720290b3652f634382b64cf0`, CI `48463167342` SUCCESS, merge pending. | Владеть очередью запросов, Telegram, OpenRouter или SQLite |
+| `local_model.py` | Компактирование системного промпта, Android LiteRT-LM и Windows/Linux Ollama adapters; shared inference lock, bounded timeout, retryable Ollama failures, safe diagnostics и output sanitation. Служебный `SKAZ_LIFE_EVENT` сохраняется до creative-life extraction. | Владеть очередью запросов, Telegram, OpenRouter или SQLite |
 | `creative_context.py`, `creative_life.py` | Рекурсивный draft-only Markdown retrieval с stat-signature cache; структурированные сцены, проверка выбора и запись только подтверждённых событий личной летописи | Подменять книжный канон или автоматически превращать черновик в воспоминание |
 | `fallback_responses.py` | Последний резервный текстовый ответ при ошибке ИИ; защита от повторов и передача seed вариативности в офлайн-ядро | Владеть хранением; получает `get_skaz_diary_fn`, `search_messages_fn`, `is_enabled_fn` через dependency injection |
 | `storage.py` | SQLite schema, запросы, миграции, атомарные переходы состояния, receipts Telegram и локальный FTS5/BM25-поиск с fallback; consent-safe выборки отложенного анализа памяти | Решать, что должен сказать Сказ, или оркестрировать игровые циклы |
