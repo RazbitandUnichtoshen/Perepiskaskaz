@@ -1112,3 +1112,14 @@
 - PR #38 branch `eval/expand-offline-cases-to-150` adds 50 non-director cases: positive offline responses across greeting, small talk, weather/world state, support and advice, plus negative boundaries for quoted words, unrelated questions, missing world state, other-city weather and image requests.
 - Single-case corpus grows from 100 to 150: 63 response/boundary cases and 87 director/routing cases. The new corpus is not yet CI-validated.
 - No live AI, network, Telegram, private archives, APK/Gradle or Windows EXE used.
+
+
+## 2026-12-10 — PR #61: creative retrieval root parity
+
+- PR #60 не вливался из-за конфликта со свежим main. Исправление перенесено на актуальную основу в PR #61 и прошло полный Validate CI.
+- Squash merge: `448f45922c7fc7aaafa7e1d34f012e582dc95578`.
+- Общий local-chat bootstrap теперь передаёт явный resolved creative root в refresh; при несовпадении env root и import-time `CREATIVE_DIR` завершает запуск с понятной ошибкой вместо работы с разными каталогами.
+- Добавлены регрессии на правильную передачу каталога и fail-closed при поздней/несогласованной настройке окружения.
+- CI PR #61: все шаги успешны, включая offline core, dialogue cases/chains, Android Python bundle audit, compileall, synthetic production conversations и полный pytest. Точный итоговый счётчик pytest в этом checkpoint не фиксируется.
+- Не выполнялись live provider tests, Telegram polling, APK/Gradle, Windows EXE и физические smoke tests.
+- Следующий фокус — качество живого голоса и разнообразие поведения; существующие тестовые наборы уже велики, поэтому новые кейсы должны закрывать конкретные пробелы, а не дублировать покрытие.
