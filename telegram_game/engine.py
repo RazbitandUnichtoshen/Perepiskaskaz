@@ -159,6 +159,8 @@ def apply_choice(campaign: Campaign, session: GameSession, choice_id: str) -> Tu
     if choice.next_scene_id is not None:
         updated.scene_id = choice.next_scene_id
         next_scene = campaign.scenes[choice.next_scene_id]
+        if next_scene.terminal:
+            updated.status = "completed"
     else:
         updated.status = "completed"
         next_scene = None
