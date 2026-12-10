@@ -1,16 +1,16 @@
-# Текущий статус — 2026-12-10, PR #50 слит и проверен; следующий пакет — continuity pipeline replay
+# Текущий статус — 2026-12-10, PR #51 слит и проверен
 
-- Main HEAD после PR #50: `415112bee8a8fa1bfe940e6b075467faf7601d58`; post-merge Validate run `48463556757` — SUCCESS.
-- CI main: offline core **86 tests +61 subtests**; `skaz_eval.py` **150/150 single cases** и **71/71 chains /354 turns**; production dialogue lab **100/100 scenarios /139 turns**; полный pytest **574 passed +61 subtests**; Android Python bundle audit, compileall, synthetic production replay и artifact upload успешны.
+- Main HEAD: `5dfadeb913baf16d4612b602d2b849e37171c904`; post-merge Validate run `48464229738` — SUCCESS.
+- CI main: offline core **86 tests +61 subtests**; `skaz_eval.py` **150/150 single cases** и **71/71 chains /354 turns**; production dialogue lab **100/100 scenarios /139 turns**; полный pytest **575 passed +61 subtests**; Android Python bundle audit, compileall, synthetic production replay и artifact upload успешны.
 - PR #49 merged: 100 production scenarios /139 turns, 72 voice-review cases; исправлена ложная конфликтная маршрутизация «другому», сложные этические дилеммы передаются на reasoning.
-- PR #50 merged: local output sanitizer убирает утёкшие `Сказ:`, `/think`, placeholder-теги и неизвестные внутренние маркеры, но сохраняет `[[SKAZ_LIFE_EVENT ...]]` до проверки и записи выбора в SQLite. Post-merge suite: 574 passed +61 subtests.
-- Старые PR #14/#19/#24 не вливать целиком: Windows frozen smoke-test уже реализован в более новой форме; living-world implementation уже есть; Ollama recovery/benchmark уже в PR #47. Полезные части переносить только после проверки совместимости.
+- PR #50 merged: local output sanitizer убирает утёкшие `Сказ:`, `/think`, placeholder-теги и неизвестные внутренние маркеры, но сохраняет `[[SKAZ_LIFE_EVENT ...]]` до проверки и записи выбора в SQLite.
+- PR #51 merged: реальный `bot.respond()` после SQLite reopen получает личную continuity текущего пользователя и не получает личную память другого пользователя.
+- Storage уже имеет отдельные тесты на reopen, fresh Python process, WAL crash/rollback, provenance, advice lifecycle и idempotent replay; production integration test теперь закрывает границу от БД до prompt.
+- PR #14/#19/#24 не вливать целиком: Windows frozen smoke-test уже реализован в более новой форме; living-world implementation уже есть; Ollama recovery/benchmark уже в PR #47. Полезные части переносить только после проверки совместимости.
 - В creative/ подтверждено 105 Markdown-файлов; литературные черновики, исполняемые companions и прожитая летопись — разные слои.
-- Проверил memory/restart: storage tests уже покрывают SQLite reopen, fresh Python process, WAL crash recovery, idempotent replay, provenance, advice lifecycle и cross-user isolation.
-- Найден оставшийся интеграционный пробел: `tools/skaz_dialogue_lab.py` подменяет `get_person_continuity` пустым состоянием. PR #51 добавляет проверку восстановленной SQLite-памяти через настоящий `bot.respond()`; code SHA пока не валидирован.
 - Не запускались: live OpenRouter/Qwen inference, Telegram, чтение `conversations/`, локальный Qwen benchmark, APK/Gradle, Windows EXE, физические Android/Windows smoke tests.
 
-Следующий шаг: проверить PR #51, что после SQLite reopen реальный production prompt получает личное обещание и не получает память другого пользователя. После этого — cross-platform parity; не дублировать уже имеющиеся storage restart tests.
+Следующий приоритет: cross-platform parity для общего диалогового ядра. Сначала безопасные синтетические проверки, затем — только с разрешения владельца — реальные Windows/Android сборки и физические smoke tests.
 
 ---
 
