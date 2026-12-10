@@ -80,3 +80,4 @@
 - `CREATIVE_WORKING_CHARTER_AND_HANDOFF.md` — постоянная инструкция и роль ChatGPT как писателя мастерской (раздел 9).
 - `WORLD_REFERENCE_09_THE_DRY_BASIN_AND_DUST_FANS.md` — Сухая котловина Нерет и экология веерников.
 - `WORLD_REFERENCE_10_THE_THREE_EXPOSURES.md` — город Лаэр и общественный счёт времени по приливным ступеням.
+- `STORY_04_THE_BOATMAN_WHO_MISSED_THE_WINDOW.md` — история о лодочнике, пропустившем приливное окно, и семье, которая ждёт его возвращения.
