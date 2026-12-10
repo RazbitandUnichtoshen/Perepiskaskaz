@@ -50,10 +50,16 @@ def _one_typo_apart(left: str, right: str) -> bool:
             j += 1
             if errors > 1:
                 return False
-    return True
+    if j < len(longer):
+        errors += 1
+    return errors <= 1
 
 
 def _correct_common_typos(text: str) -> str:
+    source = str(text or "")
+    if len(source) > 180:
+        return source
+
     def replace(match):
         word = match.group(0)
         folded = word.casefold()
