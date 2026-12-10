@@ -17,11 +17,11 @@
 - Post-merge Validate run `48463556757` — SUCCESS: core 86 +61 subtests; 150/150 single; 71/71 chains /354 turns; production 100/100 /139 turns; full pytest 574 +61 subtests; Android bundle audit, compileall and synthetic replay passed.
 - No live Ollama/LiteRT inference was used.
 
-## 2026-12-10 — production continuity replay gap identified
+## 2026-12-10 — production continuity replay gap closed by PR #51
 
 - Existing tests already cover SQLite reopen, fresh Python interpreter recovery, WAL commit/rollback after abrupt process exit, memory provenance, advice lifecycle, idempotent receipts and cross-user isolation.
-- The production dialogue harness currently stubs personal continuity as empty. PR #51 adds an integration test that reopens SQLite and then runs the real `bot.respond()` path, checking that the current user's promise enters the prompt and another user's private memory does not.
-- PR #51 CI pending; do not mark the integration test as validated until the workflow passes.
+- PR #51 adds the missing production boundary: after SQLite reopen, the real `bot.respond()` prompt receives the current user's promise and excludes another user's private memory.
+- Main merge SHA `5dfadeb913baf16d4612b602d2b849e37171c904`; post-merge Validate run `48464229738` — SUCCESS; full pytest 575 passed +61 subtests.
 
 
 ## 2026-12-10 — PR #49 merged: 100 production dialogue scenarios
