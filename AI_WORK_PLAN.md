@@ -1,5 +1,14 @@
 # План самостоятельной работы над Сказом
 
+## Контрольная точка — 2026-12-10, PR #51 merged
+
+- Main HEAD: `5dfadeb913baf16d4612b602d2b849e37171c904`; post-merge Validate `48464229738` — SUCCESS.
+- Main baseline: core 86 +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production 100/100 /139 turns; full pytest 575 +61; Android bundle audit and compileall passed.
+- PR #49–#51 merged: cross-domain dialogue coverage, local output sanitation preserving the creative-life event protocol, and real production-prompt continuity replay after SQLite reopen.
+- Storage restart tests were already comprehensive; PR #51 closes the missing integration boundary to `bot.respond()`, not another storage-only test.
+- Next: cross-platform parity for the shared core, prompts, memory and routing. No live inference, APK/EXE or physical-device tests without owner approval.
+
+
 ## Контрольная точка — 2026-12-10, PR #50 merged; PR #51 tests continuity in production pipeline
 
 - Main HEAD after PR #50: `415112bee8a8fa1bfe940e6b075467faf7601d58`; post-merge Validate `48463556757` — SUCCESS.
