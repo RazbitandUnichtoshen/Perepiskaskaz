@@ -75,3 +75,16 @@ def test_run_benchmark_rejects_a_different_installed_model_tag(monkeypatch, tmp_
             "http://127.0.0.1:11434",
             scenario_path,
         )
+
+
+
+def test_local_model_scenario_corpus_has_unique_ids_and_multi_turn_stress():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    cases = json.loads((root / "eval" / "local_model_scenarios.json").read_text(encoding="utf-8"))
+    ids = [case["id"] for case in cases]
+    assert len(cases) == 16
+    assert len(ids) == len(set(ids))
+    assert sum(len(case["turns"]) for case in cases) == 20
+    assert {"memory_followup", "followup_coherence", "same_question_variety"} <= set(ids)
