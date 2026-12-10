@@ -1,3 +1,19 @@
+## Актуальный статус — 2026-12-10, PR #61
+
+PR #61 слит в main: `448f45922c7fc7aaafa7e1d34f012e582dc95578`. Полный Validate CI завершился SUCCESS, включая полный pytest, offline core, dialogue cases/chains, Android Python bundle audit, compileall и synthetic conversations через production response pipeline.
+
+Объём корпуса на момент checkpoint:
+- 100 production scenarios /139 turns;
+- 150 offline single cases;
+- 71 multi-turn chain /354 turns;
+- 72 voice-review cases.
+
+Эти тесты проверяют маршрутизацию, передачу контекста, ограничения offline core и регрессии. Fake provider не позволяет делать выводы о художественном качестве реального Qwen/OpenRouter. Не запускались Telegram, live AI, APK/Gradle, Windows EXE и физические device smoke tests.
+
+Исправление PR #61 дополнительно проверяет, что общий Windows/Android local-chat bootstrap использует тот же creative root, который был захвачен при импорте `creative_context`. Путь явно передаётся в refresh; несовпадение завершается понятной ошибкой.
+
+---
+
 # Тестирование диалогов Сказа
 
 ## Что проверяет лаборатория
