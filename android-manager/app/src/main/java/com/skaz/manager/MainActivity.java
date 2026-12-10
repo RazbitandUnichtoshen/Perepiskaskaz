@@ -38,6 +38,7 @@ public class MainActivity extends Activity {
     private EditText openRouterKeyField;
     private EditText modelField;
     private CheckBox openRouterEnabledCheckBox;
+    private Button qwenToggleButton;
     private EditText githubDiagnosticsTokenField;
     private final Runnable statusRefresh = new Runnable() {
         @Override public void run() {
@@ -135,6 +136,8 @@ public class MainActivity extends Activity {
         localModelHelp.setText("Необязательная Qwen3 0.6B INT4 (~328 МиБ). Нужны 64-битный процессор и примерно 2 ГБ свободной RAM (старые 32-битные устройства используют встроенное ядро). Скачивается отдельно по нажатию; после загрузки перезапусти Сказа. Если телефон не подходит или памяти не хватает, бот продолжит работать на встроенном офлайн-ядре.");
         localModelHelp.setTextColor(0xFF9BA7B4); localModelHelp.setTextSize(12);
         root.addView(localModelHelp, matchWrap());
+        qwenToggleButton = addButton(root, "ВКЛЮЧИТЬ QWEN", v -> toggleQwen());
+        refreshQwenToggleButton();
         addButton(root, "СКАЧАТЬ ЛОКАЛЬНУЮ МОДЕЛЬ (~328 МБ)", v -> downloadLocalModel());
         addButton(root, "ОСТАНОВИТЬ СКАЗА И ПРОВЕРИТЬ QWEN3", v -> runQwenDiagnostic());
         TextView githubHelp = new TextView(this);
@@ -185,12 +188,47 @@ public class MainActivity extends Activity {
         t.setTextSize(12); t.setPadding(0, dp(16), 0, dp(4)); root.addView(t, matchWrap());
     }
 
-    private void addButton(LinearLayout root, String label, View.OnClickListener listener) {
+    private Button addButton(LinearLayout root, String label, View.OnClickListener listener) {
         Button b = new Button(this); b.setText(label); b.setTextSize(12);
         b.setTextColor(0xFFF0E6D2); b.setAllCaps(false);
         b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF344354));
         LinearLayout.LayoutParams p = matchWrap(); p.topMargin = dp(5);
         root.addView(b, p); b.setOnClickListener(listener);
+        return b;
+    }
+
+    private void refreshQwenToggleButton() {
+        if (qwenToggleButton == null) return;
+        boolean enabled = getSharedPreferences("skaz_runtime", MODE_PRIVATE)
+                .getBoolean("local_model_enabled", true);
+        boolean ready = LocalModelManager.isReady(this);
+        qwenToggleButton.setText(enabled
+                ? (ready ? "ВЫКЛЮЧИТЬ QWEN (СЕЙЧАС ВКЛЮЧЕНА)" : "ВЫКЛЮЧИТЬ QWEN (МОДЕЛЬ НЕ СКАЧАНА)")
+                : "ВКЛЮЧИТЬ QWEN");
+    }
+
+    private void toggleQwen() {
+        boolean enabled = getSharedPreferences("skaz_runtime", MODE_PRIVATE)
+                .getBoolean("local_model_enabled", true);
+        boolean next = !enabled;
+        if (next && !LocalModelManager.supportsRuntime()) {
+            showStatus("Это устройство не поддерживает локальную Qwen3: нужен 64-битный процессор.");
+            return;
+        }
+        boolean saved = getSharedPreferences("skaz_runtime", MODE_PRIVATE).edit()
+                .putBoolean("local_model_enabled", next).commit();
+        if (!saved) {
+            showStatus("Не удалось сохранить переключатель Qwen.");
+            return;
+        }
+        refreshQwenToggleButton();
+        if (next && !LocalModelManager.isReady(this)) {
+            showStatus("Qwen включена, но модель ещё не скачана. Скачай её ниже, затем перезапусти Сказа.");
+        } else {
+            showStatus(next
+                    ? "Qwen включена. Перезапусти Сказа, чтобы подключить локальную модель."
+                    : "Qwen выключена. Сказ будет использовать доступный другой способ ответа и офлайн-ядро.");
+        }
     }
 
 
