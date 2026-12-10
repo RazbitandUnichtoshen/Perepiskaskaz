@@ -363,14 +363,14 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
         topic = " ".join(query.split()[:8]).strip(" ,.!?—-")[:110]
         if context_text and recent_skaz:
             previous = re.split(r"(?<=[.!?])\s+", recent_skaz[-1])[0][:120]
-            return (
-                f"Я помню, что мы говорили о «{previous}». Теперь ты спрашиваешь: «{topic}». "
-                "Давай разберём именно это, не теряя прежнюю нить."
-            )
-        return (
-            f"Я хочу ответить по существу, а не наугад. Ты спрашиваешь о «{topic}» — "
-            "верно уловил? Если да, начну с этого."
-        )
+            return choose((
+                f"Я помню, что мы говорили о «{previous}». Теперь ты спрашиваешь: «{topic}». Давай разберём именно это.",
+                f"Нить разговора держу: «{previous}». Я пока не уверен, что верно понял вопрос «{topic}» — уточни одну деталь.",
+            ))
+        return choose((
+            f"Я пока не уверен, что правильно уловил вопрос про «{topic}». Не хочу гадать — уточни, что именно тебя интересует.",
+            f"Я хочу ответить по существу о «{topic}», а не наугад. Раскрой одну деталь, и я разберу её.",
+        ))
     if query and len(query) > 2:
         topic = " ".join(query.split()[:8]).strip(" ,.!?—-")[:110]
         if context_text and recent_skaz:
