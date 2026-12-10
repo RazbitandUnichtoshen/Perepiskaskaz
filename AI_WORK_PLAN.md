@@ -1,5 +1,15 @@
 # План самостоятельной работы над Сказом
 
+## Контрольная точка — 2026-12-10, PR #50 merged; PR #51 tests continuity in production pipeline
+
+- Main HEAD after PR #50: `415112bee8a8fa1bfe940e6b075467faf7601d58`; post-merge Validate `48463556757` — SUCCESS.
+- Main baseline: core 86 +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production 100/100 /139 turns; full pytest 574 +61; Android bundle audit and compileall passed.
+- PR #50 local output sanitation is merged; it preserves `[[SKAZ_LIFE_EVENT ...]]` until `creative_life.extract_creative_life_event()` validates and consumes it.
+- Audit found SQLite reopen, fresh-interpreter recovery, WAL crash recovery, advice provenance and cross-user isolation already have dedicated tests. Avoid duplicating them.
+- PR #51 adds the missing bridge: restored private continuity must appear in the actual `bot.respond()` prompt after database reopen, without another user's private memory. CI pending.
+- After that, focus on shared Windows/Android scenario parity; no live inference, APK/EXE or physical-device tests without owner approval.
+
+
 ## Контрольная точка — 2026-12-10, PR #49 merged; PR #50 local output cleanup
 
 - Main HEAD after PR #49: `e32952fcc15a91aa98140c4fa1cabf8e32456eb6`; post-merge Validate `48462637364` — SUCCESS.
