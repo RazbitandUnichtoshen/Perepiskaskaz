@@ -359,10 +359,10 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
             "Понял тебя. Не буду вытягивать подробности клещами.",
             "Я тебя услышал. Продолжай, если хочется.",
         ))
-    if re.search(r"\\b(почему|зачем|как|что|где|когда|можешь|поможешь|думаешь)\\b", lowered):
+    if re.search(r"\b(почему|зачем|как|что|где|когда|можешь|поможешь|думаешь)\b", lowered):
         topic = " ".join(query.split()[:8]).strip(" ,.!?—-")[:110]
         if context_text and recent_skaz:
-            previous = re.split(r"(?<=[.!?])\\s+", recent_skaz[-1])[0][:120]
+            previous = re.split(r"(?<=[.!?])\s+", recent_skaz[-1])[0][:120]
             return (
                 f"Я помню, что мы говорили о «{previous}». Теперь ты спрашиваешь: «{topic}». "
                 "Давай разберём именно это, не теряя прежнюю нить."
@@ -374,7 +374,7 @@ def ordinary_fallback(chat_id, content, has_image=False, context_text="", mentio
     if query and len(query) > 2:
         topic = " ".join(query.split()[:8]).strip(" ,.!?—-")[:110]
         if context_text and recent_skaz:
-            previous = re.split(r"(?<=[.!?])\\s+", recent_skaz[-1])[0][:120]
+            previous = re.split(r"(?<=[.!?])\s+", recent_skaz[-1])[0][:120]
             return (
                 f"Я помню, что мы остановились на «{previous}», но не хочу насильно связывать это "
                 f"с твоими словами про «{topic}». Ты продолжаешь прежнюю мысль или уже о другом?"
