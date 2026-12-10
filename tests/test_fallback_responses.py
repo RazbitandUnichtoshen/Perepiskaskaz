@@ -214,7 +214,7 @@ def test_unknown_followup_fallback_keeps_the_previous_thread_visible():
     answer = ordinary_fallback(
         501,
         "А если механизм сломается?",
-        context_text="Собеседник: Мы говорили о старых часах.\\nСказ: Я проверяю их пружину.",
+        context_text="Собеседник: Мы говорили о старых часах.\nСказ: Я проверяю их пружину.",
     )
     assert "пружину" in answer
     assert "механизм сломается" in answer
