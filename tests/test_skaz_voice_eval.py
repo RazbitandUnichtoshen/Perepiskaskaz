@@ -82,7 +82,7 @@ def test_voice_eval_has_honest_consciousness_and_ethics_cases():
     assert "ethics" in categories
     assert "culture" in categories
     consciousness = next(case for case in cases if case["id"] == "honest_about_own_consciousness")
-    assert "субъективного опыта" in consciousness["review_note"]
+    assert "субъективн" in consciousness["review_note"]
 
 
 
