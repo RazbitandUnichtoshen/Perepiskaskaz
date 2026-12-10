@@ -3,6 +3,7 @@
 - Подтверждённый HEAD `main`: `b0ee8d1fe7b6cdc76f92dbe03522221ab33a5d8a` (PR #39–#43 merged).
 - Post-merge main Validate run `48387088564` — SUCCESS: core 84 passed +61 subtests; `skaz_eval.py` — 150/150 single cases и 71/71 chains (354 turns); production dialogue 50/50 scenarios /71 turns; full pytest 553 passed +61 subtests; Android Python bundle audit и compileall.
 - Production dialogue corpus в main: 50 сценариев /71 turns; PR #44 branch добавляет 25 и targets 75 /106 turns. Новые темы: физика, электричество, спутники, сознание ИИ, история и мифы, искусство, справедливость, ложь, извинения, границы, обучение и multi-turn chains.
+- PR #44 CI run 48455144382 — SUCCESS: 75/75 production dialogue scenarios /106 turns; voice evaluation — 52 cases; full pytest 557 passed +61 subtests. Последние изменения — test-only correction of flexible fallback wording and inflected consciousness review note; next step is merge after final PR-state check.
 - Voice evaluation в main: 37 synthetic cases; PR #44 branch adds 15 and targets 52 cases with manual review notes. Live OpenRouter evaluation не запускалась.
 - Сказ должен оставаться персонажем с характером, памятью и устойчивыми предпочтениями, но не заявлять как установленный факт субъективное сознание или человеческий внутренний опыт. Вопросы о сознании требуют честного различения поведения персонажа и доказанного субъективного переживания.
 - PR #43 добавил private advice lifecycle: offered только по reply: evidence Сказа; исходы только по прямому db: сообщению человека; личная память, не group_context.
