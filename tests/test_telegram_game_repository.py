@@ -9,8 +9,10 @@ from telegram_game.models import Campaign, Choice, Scene
 from telegram_game.repository import (
     commit_turn,
     create_session,
+    change_session_status,
     ensure_schema,
     event_history,
+    load_active_session,
     load_session,
 )
 
@@ -108,3 +110,58 @@ def test_player_cannot_read_another_players_campaign_state():
     create_session(connection, 1001, campaign, "2026-12-10T00:00:00Z")
 
     assert load_session(connection, 2002, campaign.campaign_id) is None
+
+
+
+def test_owner_can_create_disabled_draft_but_existing_save_can_resume():
+    from dataclasses import replace
+
+    connection = open_db()
+    draft = replace(sample_campaign(), enabled=False)
+    session, created = create_session(
+        connection, 1001, draft, "2026-12-10T00:00:00Z", allow_unpublished=True
+    )
+    assert created
+    assert session.status == "active"
+
+    resumed, created_again = create_session(
+        connection, 1001, draft, "2026-12-10T00:01:00Z", allow_unpublished=False
+    )
+    assert not created_again
+    assert resumed.scene_id == session.scene_id
+
+
+def test_pause_and_resume_are_versioned_and_persisted():
+    connection = open_db()
+    campaign = sample_campaign()
+    session, _ = create_session(connection, 1001, campaign, "2026-12-10T00:00:00Z")
+
+    assert load_active_session(connection, 1001).status == "active"
+    assert change_session_status(
+        connection, session, "paused", update_id=90, created_at="2026-12-10T00:01:00Z"
+    ) == "committed"
+    paused = load_session(connection, 1001, campaign.campaign_id)
+    assert paused.status == "paused"
+    assert load_active_session(connection, 1001) is None
+
+    assert change_session_status(
+        connection, paused, "active", update_id=91, created_at="2026-12-10T00:02:00Z"
+    ) == "committed"
+    active = load_active_session(connection, 1001)
+    assert active.status == "active"
+    assert active.version == 2
+
+
+def test_repository_rejects_non_incrementing_version():
+    import pytest
+
+    connection = open_db()
+    campaign = sample_campaign()
+    session, _ = create_session(connection, 1001, campaign, "2026-12-10T00:00:00Z")
+    turn = apply_choice(campaign, session, "ask")
+
+    with pytest.raises(ValueError, match="version transition"):
+        commit_turn(
+            connection, turn.session, expected_version=1, update_id=92,
+            event=turn.event, created_at="2026-12-10T00:01:00Z",
+        )
