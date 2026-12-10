@@ -15,6 +15,66 @@ def _clean(text: str) -> str:
     return re.sub(r"\s+", " ", value).strip(" \t\n,.:;!?—-")
 
 
+# Conservative one-edit correction for a small set of common conversational words.
+# Safety classification runs before this helper; unknown names and content words
+# are deliberately left untouched.
+_COMMON_TYPO_WORDS = (
+    "привет", "здравствуй", "здравствуйте", "спасибо", "пожалуйста", "пока",
+    "интересно", "понятно", "хорошо", "ладно", "почему", "зачем", "можешь",
+    "объясни", "расскажи", "помоги", "посоветуй", "согласен", "согласна",
+    "давай", "погода", "думаешь", "считаешь", "занимаешься", "делаешь",
+)
+
+
+def _one_typo_apart(left: str, right: str) -> bool:
+    if abs(len(left) - len(right)) > 1:
+        return False
+    if left == right:
+        return True
+    if len(left) == len(right):
+        mismatches = [i for i, (a, b) in enumerate(zip(left, right)) if a != b]
+        if len(mismatches) == 1:
+            return True
+        if len(mismatches) == 2:
+            a, b = mismatches
+            return b == a + 1 and left[a] == right[b] and left[b] == right[a]
+        return False
+    shorter, longer = (left, right) if len(left) < len(right) else (right, left)
+    i = j = errors = 0
+    while i < len(shorter) and j < len(longer):
+        if shorter[i] == longer[j]:
+            i += 1
+            j += 1
+        else:
+            errors += 1
+            j += 1
+            if errors > 1:
+                return False
+    if j < len(longer):
+        errors += 1
+    return errors <= 1
+
+
+def _correct_common_typos(text: str) -> str:
+    source = str(text or "")
+    if len(source) > 180:
+        return source
+
+    def replace(match):
+        word = match.group(0)
+        folded = word.casefold()
+        if len(folded) < 5 or folded in _COMMON_TYPO_WORDS:
+            return word
+        candidates = [
+            candidate for candidate in _COMMON_TYPO_WORDS
+            if _one_typo_apart(folded, candidate)
+        ]
+        if len(candidates) != 1:
+            return word
+        return candidates[0]
+    return re.sub(r"[а-яёА-ЯЁ]+", replace, str(text or ""))
+
+
 _CRISIS_IMMEDIATE_RE = re.compile(
     r"(?:сейчас\s+(?:сделаю|собираюсь|могу)\s+(?:это\s+)?(?:с собой|навредить себе)|"
     r"сегодня\s+(?:покончить с собой|убить себя|навредить себе)|"
@@ -233,6 +293,8 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
     risk = _support_risk_level(lower)
     if risk != "none":
         return _crisis_reply(risk)
+    text = _correct_common_typos(text)
+    lower = text.casefold()
     recent_context = str(context or "")[-1800:]
     if _DISTRESS_HISTORY_RE.search(recent_context) and (
         _DISTRESS_FOLLOWUP_RE.search(lower)
@@ -477,6 +539,7 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
                       strategy="multimodal_ai", reason="image_requires_visual_model")
         return result
 
+    lower = _correct_common_typos(text).casefold()
     if _COMPOUND_GREETING_RE.fullmatch(lower):
         result.update(intent="greeting", act="greet_and_check_in", confidence=0.96,
                       mood="friendly", strategy="offline", can_handle_offline=True,
