@@ -1123,3 +1123,12 @@
 - CI PR #61: все шаги успешны, включая offline core, dialogue cases/chains, Android Python bundle audit, compileall, synthetic production conversations и полный pytest. Точный итоговый счётчик pytest в этом checkpoint не фиксируется.
 - Не выполнялись live provider tests, Telegram polling, APK/Gradle, Windows EXE и физические smoke tests.
 - Следующий фокус — качество живого голоса и разнообразие поведения; существующие тестовые наборы уже велики, поэтому новые кейсы должны закрывать конкретные пробелы, а не дублировать покрытие.
+
+
+## 2026-12-10 — PR #62: естественные философские вопросы в offline fallback
+
+- PR #62 merged via squash: `646b6d29e5c754bed41528ca7182595f35d7e30d`.
+- Validate CI run `48497579167` — SUCCESS, включая полный pytest, offline core, dialogue cases/chains, Android Python bundle audit, compileall и synthetic production replay.
+- Offline reflective fallback теперь принимает естественные вопросительные конструкции («Свобода — это иллюзия?», «Разве время лечит?», «Может ли человек измениться?») и расширенные формы слов «человек измениться»/«смелым».
+- Добавлены 4 regression cases. Изменены только `fallback_responses.py` и `tests/test_fallback_responses.py`.
+- Без live AI, Telegram polling, APK/Gradle и Windows EXE.
