@@ -1,4 +1,4 @@
-from tools.local_model_bench import _judge, _model_is_installed
+import json\n\nimport pytest\n\nimport tools.local_model_bench as benchmark\nfrom tools.local_model_bench import _judge, _model_is_installed
 
 
 def test_benchmark_judge_accepts_any_alternative_and_requires_all_anchors():
@@ -33,3 +33,40 @@ def test_model_match_requires_exact_ollama_tag():
     assert not _model_is_installed("qwen3:1.7b", ["qwen3:0.6b"])
     assert not _model_is_installed("qwen2.5:3b", ["qwen2.5:7b"])
     assert not _model_is_installed("", ["qwen2.5:3b"])
+
+
+
+def test_run_benchmark_uses_synthetic_inputs_and_preserves_timeout(monkeypatch, tmp_path):
+    scenario_path = tmp_path / "scenarios.json"
+    scenario_path.write_text(json.dumps([{
+        "id": "hello",
+        "turns": [{"message": "Привет!", "expected_any": ["здравствуй"]}],
+    }], ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setenv("SKAZ_OLLAMA_TIMEOUT_SECONDS", "37")
+    monkeypatch.setattr(benchmark, "_ollama_ready", lambda base_url: ["qwen2.5:3b"])
+    monkeypatch.setattr(benchmark, "local_model_response", lambda *args, **kwargs: "Здравствуй, путник!")
+
+    report = benchmark.run_benchmark(
+        "qwen2.5:3b",
+        "http://127.0.0.1:11434",
+        scenario_path,
+    )
+
+    assert report["scenario_count"] == 1
+    assert report["turn_count"] == 1
+    assert report["passed_scenarios"] == 1
+    assert report["timeout_seconds"] == 37
+    assert report["system_prompt_source"] == "production_bot_prompt"
+
+
+def test_run_benchmark_rejects_a_different_installed_model_tag(monkeypatch, tmp_path):
+    monkeypatch.setattr(benchmark, "_ollama_ready", lambda base_url: ["qwen3:0.6b"])
+    scenario_path = tmp_path / "scenarios.json"
+    scenario_path.write_text("[]", encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="qwen3:1.7b"):
+        benchmark.run_benchmark(
+            "qwen3:1.7b",
+            "http://127.0.0.1:11434",
+            scenario_path,
+        )
