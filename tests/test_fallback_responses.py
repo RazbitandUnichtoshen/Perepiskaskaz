@@ -204,9 +204,9 @@ def test_curiosity_reflection_varies_without_losing_its_topic():
 
 
 def test_unknown_offline_fallback_refers_to_the_actual_message_instead_of_random_banter():
-    answer = ordinary_fallback(501, "Расскажи, как ты относишься к старым механизмам и памяти.")
-    assert "старым механизмам" in answer
-    assert "не хочу отвечать наугад" in answer.casefold()
+    answer = ordinary_fallback(501, "Можешь объяснить, что произойдёт при запуске старого механизма?")
+    assert "старого механизма" in answer
+    assert "не наугад" in answer.casefold()
     assert "Я слушаю. Продолжай" not in answer
 
 
