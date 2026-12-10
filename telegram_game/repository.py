@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import copy
 import json
 import sqlite3
-from dataclasses import asdict
 from typing import Any
 
 from .models import Campaign, GameSession
@@ -69,14 +69,27 @@ def create_session(
     player_id: int,
     campaign: Campaign,
     created_at: str,
+    allow_unpublished: bool = False,
 ) -> tuple[GameSession, bool]:
     """Create once; repeated /play never resets or overwrites progress."""
     ensure_schema(connection)
-    candidate = GameSession.new(player_id, campaign)
+    player_id = int(player_id)
+    if player_id <= 0:
+        raise ValueError("player_id must be a positive Telegram user ID")
     connection.execute("BEGIN IMMEDIATE")
     try:
-        cursor = connection.execute(
-            "INSERT OR IGNORE INTO telegram_game_sessions "
+        row = connection.execute(
+            "SELECT player_id,campaign_id,status,scene_id,state_json,version "
+            "FROM telegram_game_sessions WHERE player_id=? AND campaign_id=?",
+            (player_id, campaign.campaign_id),
+        ).fetchone()
+        if row is not None:
+            connection.commit()
+            return _decode_session(row), False
+
+        candidate = GameSession.new(player_id, campaign, allow_unpublished=allow_unpublished)
+        connection.execute(
+            "INSERT INTO telegram_game_sessions "
             "(player_id,campaign_id,status,scene_id,state_json,version,created_at,updated_at) "
             "VALUES(?,?,?,?,?,?,?,?)",
             (
@@ -90,17 +103,57 @@ def create_session(
                 str(created_at),
             ),
         )
-        created = cursor.rowcount == 1
-        row = connection.execute(
-            "SELECT player_id,campaign_id,status,scene_id,state_json,version "
-            "FROM telegram_game_sessions WHERE player_id=? AND campaign_id=?",
-            (candidate.player_id, candidate.campaign_id),
-        ).fetchone()
         connection.commit()
-        return _decode_session(row), created
+        return candidate, True
     except Exception:
         connection.rollback()
         raise
+
+
+def load_active_session(
+    connection: sqlite3.Connection, player_id: int
+) -> GameSession | None:
+    ensure_schema(connection)
+    row = connection.execute(
+        "SELECT player_id,campaign_id,status,scene_id,state_json,version "
+        "FROM telegram_game_sessions WHERE player_id=? AND status='active' "
+        "ORDER BY updated_at DESC LIMIT 1",
+        (int(player_id),),
+    ).fetchone()
+    return _decode_session(row)
+
+
+def change_session_status(
+    connection: sqlite3.Connection,
+    session: GameSession,
+    new_status: str,
+    update_id: int,
+    created_at: str,
+) -> str:
+    if new_status not in {"active", "paused"}:
+        raise ValueError("Unsupported session status")
+    if session.status in {"completed", "abandoned"}:
+        return "closed"
+    if session.status == new_status:
+        return "unchanged"
+    updated = copy.deepcopy(session)
+    updated.status = new_status
+    updated.version += 1
+    event = {
+        "campaign_id": session.campaign_id,
+        "scene_id": session.scene_id,
+        "choice_id": "__status_" + new_status + "__",
+        "summary": "Game session " + new_status,
+        "version": updated.version,
+    }
+    return commit_turn(
+        connection,
+        updated,
+        expected_version=session.version,
+        update_id=update_id,
+        event=event,
+        created_at=created_at,
+    )
 
 
 def commit_turn(
@@ -112,6 +165,12 @@ def commit_turn(
     created_at: str,
 ) -> str:
     """Atomically persist one transition and its receipt; safe against Telegram replays."""
+    if int(update_id) < 0 or session.version != int(expected_version) + 1:
+        raise ValueError("Invalid update_id or session version transition")
+    if session.status not in {"active", "paused", "completed", "abandoned"}:
+        raise ValueError("Invalid session status")
+    if not event.get("scene_id") or not event.get("choice_id"):
+        raise ValueError("Event must identify its scene and action")
     ensure_schema(connection)
     connection.execute("BEGIN IMMEDIATE")
     try:
@@ -126,7 +185,7 @@ def commit_turn(
 
         cursor = connection.execute(
             "UPDATE telegram_game_sessions SET status=?,scene_id=?,state_json=?,"
-            "version=?,updated_at=? WHERE player_id=? AND campaign_id=? AND version=?",
+            "version=?,updated_at=? WHERE player_id=? AND campaign_id=? AND version=? AND status IN ('active','paused')",
             (
                 session.status,
                 session.scene_id,
