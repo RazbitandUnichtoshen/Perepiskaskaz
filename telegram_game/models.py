@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -32,6 +33,7 @@ class Campaign:
     scenes: dict[str, Scene]
     enabled: bool = False
     source_status: str = "draft"
+    initial_state: dict[str, Any] = field(default_factory=dict)
 
     def validate(self) -> None:
         if not self.campaign_id or len(self.campaign_id) > 100:
@@ -82,6 +84,7 @@ class GameSession:
                 "relationships": {},
                 "threads": [],
                 "flags": {},
+                **copy.deepcopy(campaign.initial_state),
             },
             version=0,
         )
