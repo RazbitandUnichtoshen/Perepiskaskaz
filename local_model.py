@@ -174,6 +174,30 @@ def _ollama_generate(system, prompt):
     return str(data.get("message", {}).get("content", "") or "").strip()
 
 
+def _sanitize_local_model_output(value):
+    """Remove leaked prompt placeholders while preserving the creative-life event protocol."""
+    text = str(value or "")
+    text = re.sub(r"(?im)^\s*Сказ:\s*(?:/think\s*)?", "", text)
+    text = re.sub(r"(?im)^\s*/(?:think|no_think|analysis)\s*", "", text)
+    text = re.sub(
+        r"</?(?:Date|Time|Location|PLACEHOLDER)\b[^>]*>",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
+    # SKAZ_LIFE_EVENT is a private hand-off to creative_life.extract_creative_life_event().
+    # Other internal markers are not part of user-visible prose and must not leak.
+    text = re.sub(
+        r"\[\[SKAZ_(?!LIFE_EVENT\b)[A-Z0-9_]+.*?\]\]",
+        "",
+        text,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    text = re.sub(r" {2,}", " ", text)
+    text = re.sub(r"[ \t]+\n", "\n", text)
+    return text.strip()
+
+
 def local_model_response(system, prompt, *, available, call_lock, diagnostic, has_unexpected_script):
     """Call one local provider without queueing overlapping inference."""
     if not available():
@@ -198,6 +222,7 @@ def local_model_response(system, prompt, *, available, call_lock, diagnostic, ha
             except Exception:
                 backend = "unreported"
         value = re.sub(r"<think>.*?</think>", "", str(answer or ""), flags=re.IGNORECASE | re.DOTALL).strip()
+        value = _sanitize_local_model_output(value)
         elapsed = int((time.monotonic() - started) * 1000)
         if not value:
             diagnostic("local_model_empty_response", elapsed_ms=elapsed)
