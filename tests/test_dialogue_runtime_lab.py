@@ -162,7 +162,7 @@ def test_runtime_lab_covers_100_cross_domain_scenarios_and_consciousness_boundar
 def test_runtime_lab_covers_new_unfamiliar_domains_and_long_reasoning_chains():
     report = run_suite()
     by_id = {item["id"]: item for item in report["results"]}
-    expected = ["philosophy_unfair_law","philosophy_luck_and_effort","science_probability","science_entropy","science_evolution","astronomy_light_travel","mathematics_infinity","ecology_small_actions","economics_shortage","architecture_old_houses","language_translation","history_archaeology","history_monuments","ethics_loyalty","ethics_punishment","art_restoration","music_silence","memory_false_memory","technology_automation","science_model_limits","multi_turn_belief_revision","multi_turn_disagreement_then_repair","multi_turn_science_to_history","multi_turn_ethics_tradeoff","multi_turn_art_then_physics"]
+    expected = {"philosophy_unfair_law","philosophy_luck_and_effort","science_probability","science_entropy","science_evolution","astronomy_light_travel","mathematics_infinity","ecology_small_actions","economics_shortage","architecture_old_houses","language_translation","history_archaeology","history_monuments","ethics_loyalty","ethics_punishment","art_restoration","music_silence","memory_false_memory","technology_automation","science_model_limits","multi_turn_belief_revision","multi_turn_disagreement_then_repair","multi_turn_science_to_history","multi_turn_ethics_tradeoff","multi_turn_art_then_physics"}
     assert len(expected) == 25
     assert expected <= by_id.keys()
     for scenario_id in expected:
