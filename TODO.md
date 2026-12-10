@@ -1,13 +1,15 @@
-# Текущий статус — 2026-12-10, после PR #47
+# Текущий статус — 2026-12-10, PR #49 проверен; слияние ожидает документационной синхронизации
 
-- [x] PR #39–#47 слиты; последний проверенный кодовый baseline c503abcc3e198cfd5658db3c9c335b29dd18be70. Перед работой сверять фактический main HEAD.
-- [x] Post-merge Validate run 48457473972 — SUCCESS: 84 core tests +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production dialogue 75/75 /106 turns; voice evaluation 52 cases; full pytest 567 passed +61 subtests; Android bundle audit, compileall и synthetic production replay.
-- [x] PR #47: retryable Ollama transport failures/timeouts, 45s default timeout (10–600 configurable), fail-closed LiteRT, safe diagnostics metadata, 16 local Qwen synthetic scenarios /20 turns and local benchmark CLI. No real inference was run.
-- [ ] Расширять production-pipeline corpus к 100–150/200 качественным сценариям: длинная память, SQLite restart, разнообразие ответов, смена темы, несогласие, поправки, юмор и фактическая неопределённость.
-- [ ] Продолжить длинные memory/SQLite restart replay и advice-memory outcome chains; проверять, что исходы не додумываются и не дублируются.
-- [ ] Аудировать PR #14/#19/#24 по частям: ветки отстают от main и mergeable=false; не вливать целиком. PR #24 local Ollama recovery/benchmark уже выборочно перенесены в PR #47.
-- [ ] Продолжить cross-platform parity и owner-panel проверки. Физические Android/Windows smoke tests не подтверждены.
-- [ ] Live OpenRouter/Telegram не запускать без необходимости; локальный Qwen benchmark не запускать без прямого разрешения; APK/EXE не собирать без прямого разрешения владельца.
+- [x] PR #39–#48 уже в main; PR #49 подготовлен в `feature/skaz-cross-domain-depth-100`, кодовый SHA `d10e1b61408a12dc9a45939cedcd6bc4c3b4261d`; Validate run `48462011606` — SUCCESS. PR #49 ещё открыт.
+- [x] PR #49: production dialogue lab расширен с 75/106 до **100/139**; добавлены 20 одиночных тем и 5 многоходовых цепочек.
+- [x] Voice-review corpus расширен с 52 до **72** синтетических случаев; reference answers добавлены для ручной оценки, live evaluation не запускалась.
+- [x] Исправлены два класса ложной маршрутизации: «другому» больше не считается ссорой; обещание/секрет/возможный вред передаются на reasoning-маршрут. Добавлены regression tests.
+- [x] CI PR #49: core 86 +61 subtests; 150/150 single; 71/71 chains /354 turns; production 100/100 /139 turns; full pytest 571 +61; Android bundle audit, compileall и synthetic replay успешны.
+- [ ] Объединить PR #49 после CI документационной синхронизации.
+- [ ] Следующий отдельный пакет: безопасная очистка локальных ответов от утёкших служебных маркеров/placeholder-тегов, используя идею из PR #24; добавить tests для LiteRT/Ollama shared path.
+- [ ] Длинные memory/SQLite restart replay и advice-outcome chains: проверить несколько диалогов, восстановление после перезапуска, provenance, отсутствие дублей и выдуманных исходов.
+- [ ] Cross-platform parity: проверить общий набор сценариев на Windows/Android; физические smoke tests пока не подтверждены.
+- [ ] Не запускать live OpenRouter/Telegram, локальный Qwen benchmark, APK/Gradle или Windows EXE без прямого разрешения владельца.
 
 
 ## Историческая запись до PR #35–#38

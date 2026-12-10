@@ -32,6 +32,13 @@ _CRISIS_IDEATION_RE = re.compile(
     r"не вижу смысла жить|не хочу просыпаться)",
     re.IGNORECASE,
 )
+_ETHICAL_TRADEOFF_RE = re.compile(
+    r"(?=.*\b(?:обещ\w*|секрет\w*|тайн\w*)\b)"
+    r"(?=.*\b(?:вред\w*|навред\w*|безопасн\w*)\b)",
+    re.IGNORECASE,
+)
+
+
 _SUPPORT_SIGNAL_RE = re.compile(
     r"(?:мне\s+(?:(?:очень|сильно|так|просто)\s+)?(?:плохо|тяжело|страшно|тревожно|одиноко|пусто|невыносимо)|"
     r"я\s+(?:устал|устала|измотан|измотана|переживаю|боюсь|не справляюсь|"
@@ -364,15 +371,20 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
             "Понимаю, не запирай всё это внутри. Расскажешь, что случилось? Я не стану судить.",
         ), context=context, seed=f"{variant_seed}:{text}")
 
+    if _ETHICAL_TRADEOFF_RE.search(lower):
+        # Promise-versus-harm dilemmas need contextual reasoning, not a canned
+        # offline advice template. Let the shared persona/model route weigh both.
+        return None
+
     asks_advice = bool(re.search(
         r"(?:что мне делать|что делать|как мне поступить|как поступить|дай совет|посоветуй|что посоветуешь|как справиться|как решить)",
         lower,
     ))
     if asks_advice:
-        conflict = any(word in lower for word in ("поссор", "руг", "конфликт", "обидел", "обиделся"))
+        apology = any(word in lower for word in ("извин", "виноват", "ошиб"))
+        conflict = bool(re.search(r"\b(?:поссор\w*|ссор\w*|поруг\w*|руг\w*|конфликт\w*|обидел\w*)\b", lower)) and not apology
         procrastination = any(word in lower for word in ("откладыв", "прокраст", "не могу начать", "нет сил начать"))
         choice = any(word in lower for word in ("выбрать", "выбор", "между", "решиться"))
-        apology = any(word in lower for word in ("извин", "виноват", "ошиб"))
         money = any(word in lower for word in ("деньг", "долг", "кредит", "зарплат", "бюджет", "траты", "расход", "сбереж"))
         fatigue = any(word in lower for word in ("устал", "усталост", "выгор", "перегруз", "не высыпа", "изнур"))
         work = any(word in lower for word in ("работ", "задач", "учёб", "учеб", "проект", "срок"))
@@ -530,6 +542,12 @@ def analyze_message(message: str, *, context: str = "", has_image: bool = False,
                       can_handle_offline=not contextual,
                       reason="support_needs_recent_context" if contextual else "clear_support_signal")
         return result
+    if _ETHICAL_TRADEOFF_RE.search(lower):
+        result.update(intent="question", act="weigh_ethics", confidence=0.90,
+                      strategy="knowledge_or_memory_ai",
+                      reason="ethical_tradeoff_requires_reasoning")
+        return result
+
     if re.search(r"(?:что мне делать|что делать|как мне поступить|как поступить|дай совет|посоветуй|что посоветуешь|как справиться|как решить)", lower):
         contextual = bool(str(context or "").strip())
         result.update(intent="advice", act="advise", confidence=0.88,

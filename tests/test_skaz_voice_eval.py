@@ -86,9 +86,22 @@ def test_voice_eval_has_honest_consciousness_and_ethics_cases():
 
 
 
-def test_voice_eval_corpus_reaches_52_cases():
+def test_voice_eval_corpus_reaches_72_cases_with_reference_answers():
     cases = load_cases()
-    assert len(cases) == 52
+    assert len(cases) == 72
     assert {"science", "ethics", "culture", "consciousness"} <= {
         case["category"] for case in cases
     }
+    additions = [case for case in cases if case["id"] in {
+        "luck_responsibility", "justice_equal_rules", "forgiveness_and_trust", "promise_under_pressure", "history_winners", "archaeology_context", "evolution_no_goal", "entropy_precision", "probability_single_case", "infinity_not_number", "light_is_old", "models_are_maps", "ecology_shared_duty", "translation_tradeoffs", "restoration_authenticity", "automation_and_work", "memory_reconstruction", "old_buildings", "silence_in_music", "robot_accountability"
+    }]
+    assert len(additions) == 20
+    assert all(case.get("reference_answer") and case.get("review_note") for case in additions)
+
+
+def test_assessor_exposes_reference_answer_for_human_review():
+    review = assess_answer(
+        {"reference_answer": "Карта не равна местности."},
+        "Карта помогает, пока не притворяется самой местностью.",
+    )
+    assert review["reference_answer"] == "Карта не равна местности."

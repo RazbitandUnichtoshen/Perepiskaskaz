@@ -1,5 +1,15 @@
 # План самостоятельной работы над Сказом
 
+## Контрольная точка — 2026-12-10, PR #49 validated
+
+- PR #49 branch SHA: `d10e1b61408a12dc9a45939cedcd6bc4c3b4261d`; Validate run `48462011606` — SUCCESS.
+- Проверенная база: core 86 tests +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production dialogue 100/100 /139 turns; full pytest 571 passed +61 subtests; Android Python bundle audit и compileall passed.
+- Расширен voice-review corpus до 72 синтетических случаев; 20 новых reference answers предназначены для ручной оценки, не для автоматического scoring.
+- Исправлена ложная классификация «другому» как конфликта; слова о ссоре проверяются как отдельные словоформы. Этические дилеммы о секрете/обещании/возможном вреде передаются на reasoning layer.
+- PR #14/#19/#24 не вливать целиком: Windows frozen smoke-test уже реализован в более новой форме; living-world implementation уже есть; Ollama recovery/benchmark уже в PR #47. Из PR #24 остаётся отдельный кандидат — sanitize local model output.
+- Следующий пакет после merge: очистка служебных маркеров локального ответа с тестами; затем длинные SQLite continuity/restart replay и cross-platform parity. Не запускать live inference, APK/EXE или physical device tests без разрешения владельца.
+
+
 Этот файл — живой план для регулярных рабочих сессий ИИ-хранителя. Он дополняет, но не заменяет `TODO.md`, `PROJECT_MEMORY.md` и `bot/AI_STEWARD_PROTOCOL.md`.
 
 ## Обязательный порядок каждой сессии

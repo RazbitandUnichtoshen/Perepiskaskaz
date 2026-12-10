@@ -9,6 +9,16 @@
 Сценарии лежат в `eval/runtime_dialogue_scenarios.json`. Отчёт содержит реплики
 пользователя и Сказа, число обращений к адаптеру ИИ и причины провалов.
 
+## Актуальный объём проверок — 2026-12-10
+
+Validated PR #49 branch:
+- Production pipeline: **100 scenarios /139 turns**, synthetic fake provider; Validate run `48462011606` — 100/100 passed.
+- Offline core corpus: **150/150 single cases** and **71/71 multi-turn chains /354 turns**.
+- Core tests: **86 passed +61 subtests**; full Python suite: **571 passed +61 subtests**.
+- Voice-review corpus: **72 synthetic cases**; 20 new cases have reference answers for manual review. This is not a live LLM quality score.
+
+Эти числа относятся к проверенному PR #49 branch SHA `d10e1b61408a12dc9a45939cedcd6bc4c3b4261d`; PR ещё ожидает merge. Успешный synthetic run подтверждает маршрутизацию и сохранение контекста в harness, но не оценивает художественное качество реального Qwen/OpenRouter ответа и не заменяет физические проверки приложений.
+
 ## Изоляция и ограничения
 
 - Используются только вымышленные тестовые реплики и отдельная память в RAM.

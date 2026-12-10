@@ -1,6 +1,6 @@
 # Архитектура Сказа
 
-Последняя актуализация: 2026-12-09. PR #28 слит в main (`3371b8987e7f7ab4302d9b6d9e5aacbb40328d4f`); оба check-run последнего HEAD PR завершились success, полный Python suite и Android bundle audit прошли. APK/Gradle и Windows EXE не собирались; физические устройства не проверялись.
+Последняя актуализация: 2026-12-10. PR #49 validated code HEAD `d10e1b61408a12dc9a45939cedcd6bc4c3b4261d`, Validate run `48462011606` — SUCCESS: 86 core tests +61 subtests, 150/150 single cases, 71/71 chains /354 turns, 100/100 production scenarios /139 turns, full pytest 571 passed +61 subtests. PR #49 ещё ожидает merge. APK/Gradle и Windows EXE не собирались; физические устройства не проверялись.
 
 Эта карта объясняет, какой модуль владеет какой ответственностью, как проходит сообщение и где безопасно делать изменения. Перед добавлением функции сверяй эту карту, затем FEATURE_REGISTRY.md и тесты.
 
@@ -48,9 +48,9 @@ flowchart TD
 ## Офлайн-тестирование и границы автономного ядра
 
 - `core_engine.py` — чистый детерминированный слой: `analyze_message()` выбирает intent/act/strategy, `respond()` отвечает только на узкие высокоуверенные запросы и возвращает `None`, когда фактов/контекста недостаточно. Здесь запрещены сеть, Telegram, SQLite, чтение файлов и вызовы моделей.
-- `tests/test_core_engine.py` — отдельный no-AI regression suite. На 2026-12-09 в нём 67 тестовых функций: приветствия и вариативность, поддержка/безопасность, советы, состояние мира, контекст, отрицания, классификация и безопасная передача неоднозначных запросов.
-- `tools/skaz_dialogue_lab.py` прогоняет синтетические цепочки через production `bot.respond()` с изолированным in-memory storage и fake AI adapter. Он не использует Telegram, пользовательские архивы, сеть или реальный AI provider. В `eval/runtime_dialogue_scenarios.json` 15 сценариев; 10 ходов явно должны обходиться без AI.
-- `eval/skaz_dialogue_cases.json` — 100 проверок director/intent routing, включая 87 director-only cases. Это проверки маршрута, а не оценка качества свободной генерации.
+- `tests/test_core_engine.py` — отдельный no-AI regression suite. В validated PR #49 branch: 86 тестов +61 subtests. Кроме приветствий, поддержки/безопасности, советов, состояния мира, контекста и отрицаний, проверяются похожие слова/ложные конфликты и передача сложных этических дилемм на reasoning-маршрут.
+- `tools/skaz_dialogue_lab.py` прогоняет синтетические цепочки через production `bot.respond()` с изолированным in-memory storage и fake AI adapter. Он не использует Telegram, пользовательские архивы, сеть или реальный AI provider. В validated PR #49 branch `eval/runtime_dialogue_scenarios.json` содержит 100 сценариев /139 ходов; каждый `must_not_call_ai` проверяется на конкретном ходе. CI run `48462011606`: 100/100 passed.
+- `eval/skaz_dialogue_cases.json` — 150 offline cases; 87 director-only cases проверяют routing, а не качество свободной генерации. `eval/skaz_dialogue_chains.json` — 71 multi-turn chain /354 turns; CI run `48462011606`: 150/150 и 71/71 passed.
 - Рутинный CI должен оставаться no-AI/no-network. Внешний OpenRouter evaluation — отдельный ручной инструмент, не обязательная проверка каждого изменения и не критерий готовности офлайн-ядра.
 - Не расширять regex/intent coverage вслепую: каждый новый паттерн сопровождается положительными, отрицательными и похожими пограничными кейсами, чтобы снижать false positives. Если ядро не уверено — вернуть `None` и передать запрос следующему слою.
 
@@ -72,7 +72,7 @@ flowchart TD
 | `ai_runtime_state.py` | Состояние очереди AI, блокировка локального native inference, дедупликация уведомления о квоте и запись runtime-status | Не содержит Telegram handlers, сетевых вызовов, SQLite или Android UI |
 | `ai_orchestrator.py` | Арбитраж AI-запросов: приоритет ответов людям, defer фоновых задач, timeout ожидания очереди, circuit breaker провайдера и выбор локального fallback | Владеть Telegram handlers, HTTP transport или Android Java bridge |
 | `ai_gateway.py` | HTTP-транспорт OpenRouter: payload, модельный failover, retry, timeout и обработка ответов провайдера; настройки и callbacks внедряются снаружи | Владеть Telegram-контекстом, очередью запросов, локальным Android runtime или SQLite |
-| `local_model.py` | Компактирование системного промпта и безопасный вызов Android LiteRT-LM; блокировка зависшего native inference, timeout и диагностика через callbacks | Владеть очередью запросов, Telegram, OpenRouter или SQLite |
+| `local_model.py` | Компактирование системного промпта, Android LiteRT-LM и Windows/Linux Ollama adapters; shared inference lock, bounded timeout, retryable Ollama transport failures и safe diagnostics | Владеть очередью запросов, Telegram, OpenRouter или SQLite |
 | `creative_context.py`, `creative_life.py` | Рекурсивный draft-only Markdown retrieval с stat-signature cache; структурированные сцены, проверка выбора и запись только подтверждённых событий личной летописи | Подменять книжный канон или автоматически превращать черновик в воспоминание |
 | `fallback_responses.py` | Последний резервный текстовый ответ при ошибке ИИ; защита от повторов и передача seed вариативности в офлайн-ядро | Владеть хранением; получает `get_skaz_diary_fn`, `search_messages_fn`, `is_enabled_fn` через dependency injection |
 | `storage.py` | SQLite schema, запросы, миграции, атомарные переходы состояния, receipts Telegram и локальный FTS5/BM25-поиск с fallback; consent-safe выборки отложенного анализа памяти | Решать, что должен сказать Сказ, или оркестрировать игровые циклы |

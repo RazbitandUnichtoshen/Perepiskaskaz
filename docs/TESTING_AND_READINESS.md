@@ -1,17 +1,18 @@
 # Тестирование и готовность Сказа к внешним испытаниям
 
-## Актуальный статус — 2026-12-09
+## Актуальный статус — 2026-12-10, PR #49 code validated; merge pending
 
-PR #28 слит в `main` (`3371b8987e7f7ab4302d9b6d9e5aacbb40328d4f`). На последнем HEAD PR оба GitHub Actions check-run завершились `success`: Android Python bundle audit, compileall, synthetic production dialogue replay и полный pytest suite прошли. Контрольная точка полного набора — 508 passed, 4 subtests. Manual-only workflow `Evaluate Skaz voice` доступен в GitHub Actions и использует уже настроенный secret `OPENROUTER_API_KEY2`; live evaluation ещё не выполнялась. APK/EXE, физический Android/Windows и live Telegram не проверялись.
+Validated PR #49 branch SHA `d10e1b61408a12dc9a45939cedcd6bc4c3b4261d`; Validate run `48462011606` — SUCCESS: core 86 passed +61 subtests; `skaz_eval.py` 150/150 single cases and 71/71 chains /354 turns; production dialogue lab 100/100 scenarios /139 turns; full pytest 571 passed +61 subtests; Android Python bundle audit, compileall and synthetic production replay passed. PR #49 is open and mergeable; main has not yet received this package. Voice-review corpus has 72 synthetic cases, but live model evaluation has not run. APK/EXE, physical Android/Windows and live Telegram were not tested.
 
 ## Решение владельца: offline-first — 2026-12-09
 
 Ограниченные API-квоты не расходуем на рутинные проверки. Основное направление — развитие собственного автономного ядра и его тестов. Live OpenRouter evaluation необязательна и отложена; она не блокирует работу.
 
-Подтверждённая no-AI база в текущем main:
-- 67 тестовых функций в `tests/test_core_engine.py` — детерминированные intent/response, контекст, поддержка, советы, вариативность и безопасная передача неизвестного.
-- 15 синтетических сценариев production pipeline в `eval/runtime_dialogue_scenarios.json`, из которых 10 ходов явно помечены `must_not_call_ai`.
-- 100 director/routing cases в `eval/skaz_dialogue_cases.json`, из которых 87 проверяют классификацию/маршрутизацию, а не свободную генерацию.
+Подтверждённая no-AI база в validated PR #49 branch (после merge станет текущим main):
+- 86 тестов в `tests/test_core_engine.py` +61 subtests — детерминированные intent/response, контекст, поддержка, советы, вариативность, похожие слова и безопасная передача сложных запросов.
+- 100 синтетических production-pipeline сценариев /139 ходов в `eval/runtime_dialogue_scenarios.json`; `must_not_call_ai` проверяется на каждом отдельном ходе.
+- 150 single cases в `eval/skaz_dialogue_cases.json` и 71 многоходовая цепочка /354 хода в `eval/skaz_dialogue_chains.json`; это проверка автономного ядра и маршрутизации, а не свободной генерации.
+- Voice-review corpus: 72 synthetic cases, включая 20 reference answers для ручной оценки; live evaluation не выполнялась.
 - Полный pytest/CI выполняется без внешнего OpenRouter. Синтетический lab использует fake provider и изолированные данные, без Telegram и реальных пользовательских архивов.
 
 Цель следующего этапа — увеличить качество и покрытие автономного ядра, а не просто число regex: проверять false positives, отрицания, опечатки, контекстные follow-up, многоходовые цепочки, устойчивость памяти после перезапуска, разнообразие ответов и отсутствие сетевых вызовов. Неоднозначные запросы должны безопасно передаваться дальше.

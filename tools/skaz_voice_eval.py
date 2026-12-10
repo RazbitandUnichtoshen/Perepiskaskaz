@@ -88,6 +88,7 @@ def assess_answer(case: dict, answer: str) -> dict:
         "warnings": warnings,
         "human_review": None,
         "review_note": case.get("review_note", ""),
+        "reference_answer": case.get("reference_answer", ""),
     }
 
 
