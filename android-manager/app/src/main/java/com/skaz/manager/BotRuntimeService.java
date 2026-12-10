@@ -84,12 +84,15 @@ public class BotRuntimeService extends Service {
                             ? "Python загружен. Запускаю Сказа без внешнего ИИ…"
                             : "Python загружен. Сказ подключается к Telegram…")));
             String localModelPath = "";
+            boolean localModelEnabled = getSharedPreferences("skaz_runtime", MODE_PRIVATE)
+                    .getBoolean("local_model_enabled", true);
             try {
-                if (LocalModelManager.isReady(this)) {
+                if (localModelEnabled && LocalModelManager.isReady(this)) {
                     localModelPath = LocalModelManager.modelFile(this).getAbsolutePath();
                 }
-            } catch (Exception ignored) {
-                // The deterministic offline core remains available without the model.
+            } catch (Exception error) {
+                Log.w(TAG, "Local model is not ready; using the offline core: "
+                        + error.getClass().getSimpleName());
             }
             if (localOnly) {
                 Python.getInstance().getModule("android_entry").callAttr(
