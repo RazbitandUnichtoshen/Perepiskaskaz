@@ -46,7 +46,7 @@ def sample_campaign(enabled=True):
             "inspect": Scene(
                 scene_id="inspect",
                 text="The outside of the envelope may be inspected.",
-                terminal=True,
+                terminal=False,
             ),
         },
     )
