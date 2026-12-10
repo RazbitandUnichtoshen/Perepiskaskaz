@@ -1,4 +1,4 @@
-"""Optional Android LiteRT-LM adapter and compact persona prompt builder.
+"""Optional local inference adapters and compact persona prompt builder.
 
 This module owns only local inference. Queue priority and provider routing live
 in ai_orchestrator.py; Android Java bridge and diagnostics are injected.
