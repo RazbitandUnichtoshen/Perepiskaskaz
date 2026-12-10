@@ -26,7 +26,7 @@
 - `LONG_RUNNING_ARC_*.md`, `LONG_RUNNING_STORY_ARCS.md` — продолжительные сюжетные линии.
 - `BACKGROUND_LIFE_*.md`, `BACKGROUND_LIFE_AND_OFFSCREEN_EVENTS*.md`, `OFFSCREEN_STORY_*.md` — фоновая жизнь и события вне поля зрения Сказа.
 - `RECURRING_LOCATION_*.md`, `CITY_RHYTHMS_AND_RETURNING_PLACES.md` — места и изменения города.
-- `WORLD_REFERENCE_*.md` — устройство отдельных слоёв мира, местные обычаи и необычные явления.
+- `WORLD_REFERENCE_*.md` — устройство отдельных слоёв мира, местные обычаи и необычные явления. В частности: Несходы Кагалота, Подслой и исследователь Ирвен Таль.
 - `STORY_SEEDS.md` — короткие завязки, которые ещё предстоит развить.
 
 Полный актуальный перечень файлов находится в содержимом папки [creative](./).
