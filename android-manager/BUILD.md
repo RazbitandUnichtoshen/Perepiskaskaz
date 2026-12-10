@@ -1,20 +1,19 @@
 # История Android-сборок и текущая готовность
 
-## Последняя известная успешная сборка (историческая)
+## Последняя успешная сборка
 
-- App version: 1.4.0 (versionCode 5).
-- Сборка run: [#48242673642](https://github.com/RazbitandUnichtoshen/Perepiskaskaz/actions/runs/48242673642).
+- App version: 1.4.1 (versionCode 6).
+- Сборка run: [#48482435092](https://github.com/RazbitandUnichtoshen/Perepiskaskaz/actions/runs/48482435092).
 - Успешны: Python bundle audit, Android lint, unit tests, debug APK, signed release APK и upload artifacts.
-- Эта сборка относится к предыдущему коду и не является сборкой текущей рабочей ветки. Не считать её APK проверкой последних изменений.
-- Успешная сборка/подпись не доказывает работу на физическом телефоне.
+- Release APK подписан постоянным Android signing key; версия повышена с 1.4.0 (versionCode 5), чтобы обновление поверх предыдущей установки не блокировалось одинаковым versionCode.
+- APK собран с кода после PR #53 (единый local-chat bootstrap для Windows/Android).
+- Сборка/подпись не доказывают работу на физическом телефоне; реальный device smoke test ещё нужен.
 
 ## Текущая рабочая ветка
 
-- Ветка: fix/local-chat-runtime-and-creative-retrieval.
-- В ней меняется единый обработчик локального диалога Windows/Android, SQLite-история, миграция старого Android JSON, локальный запуск без Telegram и проверки паритета.
-- Текущая ветка намеренно не собиралась в APK и не запускалась на физическом Android.
-- APK/Gradle workflow теперь запускается только вручную после явного разрешения владельца.
-- Python Validate проверяет синтаксис, bundle wiring и тесты; это не Android compile/package check.
+- PR #53 merged в main: общий local-chat bootstrap, Telegram-free Windows/Android startup и регрессионные тесты.
+- APK 1.4.1 собран в отдельном одноразовом build workflow на ветке `build/android-test-20261210`; в ней кроме версии находился только временный триггер сборки.
+- Обычные APK/Gradle builds по-прежнему запускаются вручную; временный push-триггер не включён в main.
 
 ## Границы проверки
 
