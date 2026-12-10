@@ -14,7 +14,7 @@
 Validated PR #49 branch:
 - Production pipeline: **100 scenarios /139 turns**, synthetic fake provider; Validate run `48462011606` — 100/100 passed.
 - Offline core corpus: **150/150 single cases** and **71/71 multi-turn chains /354 turns**.
-- Core tests: **86 passed +61 subtests**; full Python suite: **574 passed +61 subtests**.
+- Core tests: **86 passed +61 subtests**; full Python suite: **575 passed +61 subtests**.
 - Voice-review corpus: **72 synthetic cases**; 20 new cases have reference answers for manual review. This is not a live LLM quality score.
 
 Эти числа подтверждены на main после PR #49 merge SHA `e32952fcc15a91aa98140c4fa1cabf8e32456eb6`; post-merge Validate run `48463556757` после PR #50 завершился SUCCESS. Успешный synthetic run подтверждает маршрутизацию и сохранение контекста в harness, но не оценивает художественное качество реального Qwen/OpenRouter ответа и не заменяет физические проверки приложений.
