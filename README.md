@@ -253,11 +253,8 @@ Windows-пульт и Android-приложение — две оболочки �
 APK/Gradle и Windows EXE собираются только вручную после прямого распоряжения владельца.
 
 
-## Отдельное направление: Telegram-игра «Сказ: По ту сторону»
-
-Новая игровая разработка ведётся в [`telegram_game/`](telegram_game/). Это отдельный игровой режим на базе существующего Telegram-бота, без второго бота и новых обязательных API credentials. Дизайн, карта интеграции и тест-план находятся в этой папке. Пока это документация и аудит; игровой runtime ещё не подключён.
-
-
 ## Telegram-игра «Сказ: По ту сторону»
 
-Игровая разработка ведётся отдельно в [telegram_game/](telegram_game/). Постоянный процесс сверки живой библиотеки `creative/` описан в [CREATIVE_MONITOR.md](telegram_game/CREATIVE_MONITOR.md); baseline путей и SHA хранится в [CREATIVE_BASELINE.json](telegram_game/CREATIVE_BASELINE.json). Игра использует существующего Сказа, амулет и мир книг, не создавая вторую личность или новую географию.
+Игровой режим разрабатывается в [telegram_game/](telegram_game/) на базе существующего Telegram-бота и его API-настроек — без второго бота и новых обязательных ключей. Router уже подключён к текущему polling; команды /play, /pause, /resume, /chat, /inventory, /quests и /status работают через отдельное игровое состояние. Черновую кампанию пока может запускать только владелец; публичная публикация выключена.
+
+Постоянная сверка живой библиотеки creative/ описана в [CREATIVE_MONITOR.md](telegram_game/CREATIVE_MONITOR.md), baseline SHA — в [CREATIVE_BASELINE.json](telegram_game/CREATIVE_BASELINE.json). Текущий baseline: 265 файлов; проверены циклы 16–18. Полный CI для игрового ядра и Telegram-интеграции прошёл, но живой Telegram smoke-test и фактический деплой ещё не подтверждены.

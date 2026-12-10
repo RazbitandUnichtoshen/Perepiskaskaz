@@ -1,3 +1,17 @@
+## 2026-12-10 — Telegram game router подключён, CI зелёный
+
+- Интегрирован игровой router в существующий Telegram bot.py и polling; второго бота и новых API credentials нет.
+- Добавлены /play, /pause, /resume, /chat, /inventory, /quests, /status и callback routing.
+- Активные игровые сообщения не попадают в обычную личную память; proactive loop пропускает пользователей с активной игрой.
+- Свободный текст проходит через exact aliases и необязательный AI classifier через текущий ask_ai; только authored choice может изменить состояние.
+- Черновая кампания 001 доступна владельцу для playtest, для остальных пользователей выключена.
+- Android local chat не импортирует Telegram game package: динамическая загрузка происходит только при непустом TELEGRAM_BOT_TOKEN.
+- Полный CI run 48514663907 на ebf7332386db74e26b9bcd6b5ef719c78df4bc2a — SUCCESS, включая Android bundle audit, compileall, synthetic conversations и полный pytest.
+- Creative baseline обновлён до 265 файлов; проверены новые и изменённые материалы циклов 16–18 и длинная линия Ирвена.
+- Живой Telegram smoke-test и деплой не выполнялись; APK/Gradle и Windows build не запускались.
+
+---
+
 ## 2026-12-10 — проверены циклы 16–17, game core прошёл CI
 
 - От исходного baseline 248 файлов обнаружены 15 новых и 4 изменённых материала creative/. Все новые документы прочитаны; опорные изменения README, устава, consistency audit и master summary сверены.
