@@ -1,5 +1,15 @@
 # План самостоятельной работы над Сказом
 
+## Контрольная точка — 2026-12-10, PR #49 merged; PR #50 local output cleanup
+
+- Main HEAD after PR #49: `e32952fcc15a91aa98140c4fa1cabf8e32456eb6`; post-merge Validate `48462637364` — SUCCESS.
+- Main baseline: core 86 +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production 100/100 /139 turns; full pytest 571 +61; Android bundle audit and compileall passed.
+- Voice-review corpus: 72 synthetic cases; 20 reference answers for human review; no live model evaluation.
+- PR #50 work branch adds local output sanitation. Preserve `[[SKAZ_LIFE_EVENT ...]]` until `creative_life.extract_creative_life_event()` validates and consumes it; blindly stripping all `[[SKAZ_...]]` markers would silently break SQLite story-state recording.
+- PR #14/#19/#24 remain unmerged as stale branches; their useful portions were either superseded or are being adapted selectively.
+- After PR #50: long SQLite continuity/restart replay, advice-outcome chains and cross-platform parity. No live inference, APK/EXE or physical-device tests without owner approval.
+
+
 ## Контрольная точка — 2026-12-10, PR #49 validated
 
 - PR #49 branch SHA: `d10e1b61408a12dc9a45939cedcd6bc4c3b4261d`; Validate run `48462011606` — SUCCESS.
