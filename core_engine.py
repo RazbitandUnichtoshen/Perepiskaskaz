@@ -382,7 +382,7 @@ def respond(message: str, *, context: str = "", has_image: bool = False, life_st
     ))
     if asks_advice:
         apology = any(word in lower for word in ("извин", "виноват", "ошиб"))
-        conflict = bool(re.search(r"\b(?:ссор\w*|поруг\w*|руг\w*|конфликт\w*|обидел\w*)\b", lower)) and not apology
+        conflict = bool(re.search(r"\b(?:поссор\w*|ссор\w*|поруг\w*|руг\w*|конфликт\w*|обидел\w*)\b", lower)) and not apology
         procrastination = any(word in lower for word in ("откладыв", "прокраст", "не могу начать", "нет сил начать"))
         choice = any(word in lower for word in ("выбрать", "выбор", "между", "решиться"))
         money = any(word in lower for word in ("деньг", "долг", "кредит", "зарплат", "бюджет", "траты", "расход", "сбереж"))
