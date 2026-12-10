@@ -267,7 +267,7 @@ class App(tk.Tk):
             os.environ.update({"TELEGRAM_BOT_TOKEN":"","OPENROUTER_API_KEY":cfg.get("openrouter_key",""),
                 "OPENROUTER_MODEL":cfg.get("model") or "openrouter/free","SKAZ_OPENROUTER_ENABLED":"1" if cfg.get("openrouter_enabled",True) else "0",
                 "SKAZ_SUPERADMIN_TELEGRAM_ID":str(cfg.get("owner_id") or OWNER_DEFAULT),"SKAZ_DATA_DIR":str(DATA),
-                "SKAZ_LORE_DIR":str(BASE/"lore"),"SKAZ_STATUS_FILE":str(DATA/"status.txt")})
+                "SKAZ_LORE_DIR":str(BASE/"lore"),"SKAZ_CREATIVE_DIR":str(BASE/"creative"),"SKAZ_STATUS_FILE":str(DATA/"status.txt")})
             if cfg.get("ollama_enabled"):
                 os.environ.update({"SKAZ_LOCAL_PROVIDER":"ollama","SKAZ_LOCAL_LLM_AVAILABLE":"1",
                     "SKAZ_OLLAMA_URL":cfg.get("ollama_url","http://127.0.0.1:11434"),"SKAZ_OLLAMA_MODEL":cfg.get("ollama_model","qwen2.5:3b")})
