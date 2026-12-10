@@ -2,7 +2,7 @@
 
 ## Контрольная точка — 2026-12-10, PR #56 и #58 merged
 
-- Main HEAD: `f201f1df5315922576f299b9ae02d4349dbad06d`.
+- Code merge base after PR #58: `f201f1df5315922576f299b9ae02d4349dbad06d`; later main commits only added creative material.
 - PR #56: Android Qwen toggle, LiteRT recovery, 90-second configurable timeout, context-preserving local prompt, expanded persona/voice compaction.
 - PR #58: contextual short-message fallback; no more generic random line for unfamiliar short turns.
 - Validation #48493629917: 589 passed +61 subtests; Android Python bundle audit and compileall passed.
