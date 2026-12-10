@@ -257,3 +257,17 @@
 - STORY_22_THE_SEEDS_WE_RETURN.md — самостоятельная история о споре вокруг возврата семян.
 - BACKGROUND_LIFE_15_THE_YEAR_OF_TWO_SEED_STORES.md — последствия разделения общего запаса.
 - CYCLE_12_TWENTY_FRONT_LEDGER.md — журнал двадцати направлений.
+
+## Цикл 13 — общие уступы вейров и соседские договорённости
+
+- `WORLD_REFERENCE_49_VEYR_LEDGE_COMMONS_AND_SHELTERS.md` — общие горные уступы, укрытия, доступ и ремонт в местах соседства людей и вейров.
+- `WORLD_REFERENCE_50_THE_VEYR_MEMBRANE_CARE_AND_REPAIR.md` — уход за мембранами вейров, ограничения помощи и последствия повреждений.
+- `CULTURAL_NOTE_05_THE_VEYR_GUEST_WIND.md` — локальное правило безопасного посещения уступов.
+- `ARCHIVE_FRAGMENT_09_THE_LEDGER_OF_UPPER_SHELF_REPAIRS.md` — неполная реконструкция ведомости ремонта; оригинал не установлен.
+- `INDEPENDENT_OBSERVER_06_THE_UPPER_SHELF_MEASUREMENTS.md` — полевая тетрадь об измерениях ветра, ошибке крепления и неполных наблюдениях.
+- `STORY_23_THE_REPAIRERS_WHO_WAITED_FOR_A_GUST.md` — самостоятельная история о ремонтниках и споре о достоверности наблюдений.
+- `BACKGROUND_LIFE_16_THE_DAY_THE_UPPER_PATH_WAS_CLOSED.md` — последствия временного закрытия горной тропы.
+- `IRVEN_NOTE_02_THE_UPPER_SHELF_AND_THE_TWO_WIND_LINES.md` — вторая полевая запись Ирвена Таля; не подтверждает аномалию и не связана со Сказом.
+- `CYCLE_13_TWENTY_FRONT_LEDGER.md` — сводка продвижения по двадцати направлениям.
+
+Все материалы цикла — черновики. Они не добавлены в летопись Сказа и не меняют книжный канон.
