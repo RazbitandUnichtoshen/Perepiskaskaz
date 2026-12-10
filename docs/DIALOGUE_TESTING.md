@@ -11,13 +11,13 @@
 
 ## Актуальный объём проверок — 2026-12-10
 
-Validated PR #49 branch:
-- Production pipeline: **100 scenarios /139 turns**, synthetic fake provider; Validate run `48462011606` — 100/100 passed.
+Main after PR #51:
+- Production pipeline: **100 scenarios /139 turns**, synthetic fake provider; Post-merge Validate run `48464229738` — 100/100 passed.
 - Offline core corpus: **150/150 single cases** and **71/71 multi-turn chains /354 turns**.
-- Core tests: **86 passed +61 subtests**; full Python suite: **574 passed +61 subtests**.
+- Core tests: **86 passed +61 subtests**; full Python suite: **575 passed +61 subtests**.
 - Voice-review corpus: **72 synthetic cases**; 20 new cases have reference answers for manual review. This is not a live LLM quality score.
 
-Эти числа подтверждены на main после PR #49 merge SHA `e32952fcc15a91aa98140c4fa1cabf8e32456eb6`; post-merge Validate run `48463556757` после PR #50 завершился SUCCESS. Успешный synthetic run подтверждает маршрутизацию и сохранение контекста в harness, но не оценивает художественное качество реального Qwen/OpenRouter ответа и не заменяет физические проверки приложений.
+Эти числа подтверждены на main после PR #51 merge SHA `5dfadeb913baf16d4612b602d2b849e37171c904`; post-merge Validate run `48464229738` завершился SUCCESS. Успешный synthetic run подтверждает маршрутизацию и сохранение контекста в harness, но не оценивает художественное качество реального Qwen/OpenRouter ответа и не заменяет физические проверки приложений.
 
 ## Изоляция и ограничения
 
@@ -65,4 +65,4 @@ python tools/skaz_parallel_dialogue_lab.py --workers 8
 Параллельный режим остаётся синтетическим: он не открывает реальные окна Telegram, не читает пользовательскую SQLite и не вызывает Qwen/OpenRouter. Он проверяет маршрутизацию и поведение настоящего `bot.respond()` с изолированным тестовым адаптером ИИ.
 
 
-Отдельный storage-to-production integration test в PR #51 проверяет, что после SQLite reopen реальный `bot.respond()` получает continuity текущего пользователя и не получает личную память другого пользователя. Этот тест дополняет, а не дублирует уже существующие subprocess/WAL restart tests; CI для PR #51 ещё pending.
+Отдельный storage-to-production integration test в PR #51 проверяет, что после SQLite reopen реальный `bot.respond()` получает continuity текущего пользователя и не получает личную память другого пользователя. Этот тест дополняет, а не дублирует уже существующие subprocess/WAL restart tests; PR #51 merged; post-merge Validate run `48464229738` passed.

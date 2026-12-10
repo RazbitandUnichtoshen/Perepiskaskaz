@@ -1,14 +1,14 @@
 # Тестирование и готовность Сказа к внешним испытаниям
 
-## Актуальный статус — 2026-12-10, PR #49 merged
+## Актуальный статус — 2026-12-10, PR #51 merged
 
-Main HEAD `415112bee8a8fa1bfe940e6b075467faf7601d58`; post-merge Validate run `48463556757` после PR #50 — SUCCESS: core 86 passed +61 subtests; `skaz_eval.py` 150/150 single cases and 71/71 chains /354 turns; production dialogue lab 100/100 scenarios /139 turns; full pytest 574 passed +61 subtests; Android Python bundle audit, compileall and synthetic production replay passed. Voice-review corpus has 72 synthetic cases, but live model evaluation has not run. APK/EXE, physical Android/Windows and live Telegram were not tested.
+Main HEAD `5dfadeb913baf16d4612b602d2b849e37171c904`; post-merge Validate run `48464229738` после PR #51 — SUCCESS: core 86 passed +61 subtests; `skaz_eval.py` 150/150 single cases and 71/71 chains /354 turns; production dialogue lab 100/100 scenarios /139 turns; full pytest 575 passed +61 subtests; Android Python bundle audit, compileall and synthetic production replay passed. Voice-review corpus has 72 synthetic cases, but live model evaluation has not run. APK/EXE, physical Android/Windows and live Telegram were not tested.
 
 ## Решение владельца: offline-first — 2026-12-09
 
 Ограниченные API-квоты не расходуем на рутинные проверки. Основное направление — развитие собственного автономного ядра и его тестов. Live OpenRouter evaluation необязательна и отложена; она не блокирует работу.
 
-Подтверждённая no-AI база в main после PR #49:
+Подтверждённая no-AI база в main после PR #51:
 - 86 тестов в `tests/test_core_engine.py` +61 subtests — детерминированные intent/response, контекст, поддержка, советы, вариативность, похожие слова и безопасная передача сложных запросов.
 - 100 синтетических production-pipeline сценариев /139 ходов в `eval/runtime_dialogue_scenarios.json`; `must_not_call_ai` проверяется на каждом отдельном ходе.
 - 150 single cases в `eval/skaz_dialogue_cases.json` и 71 многоходовая цепочка /354 хода в `eval/skaz_dialogue_chains.json`; это проверка автономного ядра и маршрутизации, а не свободной генерации.
@@ -35,7 +35,7 @@ Main HEAD `415112bee8a8fa1bfe940e6b075467faf7601d58`; post-merge Validate run `4
 - 50–100 сложных многоходовых цепочек — сейчас 71 цепочка /354 хода. Они проверяют детерминированное ядро и маршрутизацию fallback, но пока не доказывают долговременную память по реальным чатам;
 - примеры должны быть синтетическими или обезличенными; реальные диалоги можно читать через контролируемый доступ к приватному GitHub-архиву, но в eval переносить только обезличенные примеры.
 
-Текущий регрессионный набор после PR #49: 150 single cases, 71 multi-turn chains /354 turns, 100 production-pipeline scenarios /139 turns и 72 voice-review cases. `skaz_eval.py` проверяет детерминированное ядро с контекстом предыдущих реплик; production lab использует fake AI adapter. Post-merge Validate run `48463556757` — SUCCESS: 574 passed +61 subtests. Внешняя модель и живая Telegram-переписка этими тестами не покрываются.
+Текущий регрессионный набор после PR #51: 150 single cases, 71 multi-turn chains /354 turns, 100 production-pipeline scenarios /139 turns и 72 voice-review cases. `skaz_eval.py` проверяет детерминированное ядро с контекстом предыдущих реплик; production lab использует fake AI adapter. Post-merge Validate run `48464229738` — SUCCESS: 575 passed +61 subtests. Внешняя модель и живая Telegram-переписка этими тестами не покрываются.
 
 Это может занимать единицы мегабайт в текстовом виде. Объём сырой переписки будет расти отдельно и не должен превращаться в ручной каталог ответов.
 

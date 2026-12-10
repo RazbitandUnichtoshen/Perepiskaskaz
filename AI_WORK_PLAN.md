@@ -1,26 +1,35 @@
 # План самостоятельной работы над Сказом
 
-## Контрольная точка — 2026-12-10, PR #50 merged; PR #51 tests continuity in production pipeline
+## Контрольная точка — 2026-12-10, PR #51 merged
+
+- Main HEAD: `5dfadeb913baf16d4612b602d2b849e37171c904`; post-merge Validate `48464229738` — SUCCESS.
+- Main baseline: core 86 +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production 100/100 /139 turns; full pytest 575 +61; Android bundle audit and compileall passed.
+- PR #49–#51 merged: cross-domain dialogue coverage, local output sanitation preserving the creative-life event protocol, and real production-prompt continuity replay after SQLite reopen.
+- Storage restart tests were already comprehensive; PR #51 closes the missing integration boundary to `bot.respond()`, not another storage-only test.
+- Next: cross-platform parity for the shared core, prompts, memory and routing. No live inference, APK/EXE or physical-device tests without owner approval.
+
+
+## Историческая запись до merge PR #51 — PR #50 merged; continuity integration in progress
 
 - Main HEAD after PR #50: `415112bee8a8fa1bfe940e6b075467faf7601d58`; post-merge Validate `48463556757` — SUCCESS.
 - Main baseline: core 86 +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production 100/100 /139 turns; full pytest 574 +61; Android bundle audit and compileall passed.
 - PR #50 local output sanitation is merged; it preserves `[[SKAZ_LIFE_EVENT ...]]` until `creative_life.extract_creative_life_event()` validates and consumes it.
 - Audit found SQLite reopen, fresh-interpreter recovery, WAL crash recovery, advice provenance and cross-user isolation already have dedicated tests. Avoid duplicating them.
-- PR #51 adds the missing bridge: restored private continuity must appear in the actual `bot.respond()` prompt after database reopen, without another user's private memory. CI pending.
+- Completed by PR #51: restored private continuity appears in the actual `bot.respond()` prompt after database reopen, without another user's private memory. Merge SHA `5dfadeb913baf16d4612b602d2b849e37171c904`; post-merge Validate `48464229738` SUCCESS.
 - After that, focus on shared Windows/Android scenario parity; no live inference, APK/EXE or physical-device tests without owner approval.
 
 
-## Контрольная точка — 2026-12-10, PR #49 merged; PR #50 local output cleanup
+## Историческая запись до merge PR #50 — PR #49 merged; local output cleanup
 
 - Main HEAD after PR #49: `e32952fcc15a91aa98140c4fa1cabf8e32456eb6`; post-merge Validate `48462637364` — SUCCESS.
 - Main baseline: core 86 +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production 100/100 /139 turns; full pytest 571 +61; Android bundle audit and compileall passed.
 - Voice-review corpus: 72 synthetic cases; 20 reference answers for human review; no live model evaluation.
-- PR #50 code validated at SHA `c4912ea87d45ff13720290b3652f634382b64cf0`; Validate run `48463167342` — SUCCESS: full pytest 574 +61 subtests, 150/150 single, 71/71 chains /354 turns, production 100/100 /139 turns, Android bundle audit and compileall passed. Preserve `[[SKAZ_LIFE_EVENT ...]]` until `creative_life.extract_creative_life_event()` validates and consumes it; blindly stripping all `[[SKAZ_...]]` markers would silently break SQLite story-state recording. PR merge pending final docs sync.
+- PR #50 code validated at SHA `c4912ea87d45ff13720290b3652f634382b64cf0`; Validate run `48463167342` — SUCCESS: full pytest 574 +61 subtests, 150/150 single, 71/71 chains /354 turns, production 100/100 /139 turns, Android bundle audit and compileall passed. Preserve `[[SKAZ_LIFE_EVENT ...]]` until `creative_life.extract_creative_life_event()` validates and consumes it; blindly stripping all `[[SKAZ_...]]` markers would silently break SQLite story-state recording. PR #50 was merged at main SHA `415112bee8a8fa1bfe940e6b075467faf7601d58`; see the current checkpoint above.
 - PR #14/#19/#24 remain unmerged as stale branches; their useful portions were either superseded or are being adapted selectively.
 - After PR #50: long SQLite continuity/restart replay, advice-outcome chains and cross-platform parity. No live inference, APK/EXE or physical-device tests without owner approval.
 
 
-## Контрольная точка — 2026-12-10, PR #49 validated
+## Историческая запись до merge PR #49
 
 - PR #49 branch SHA: `d10e1b61408a12dc9a45939cedcd6bc4c3b4261d`; Validate run `48462011606` — SUCCESS.
 - Проверенная база: core 86 tests +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production dialogue 100/100 /139 turns; full pytest 571 passed +61 subtests; Android Python bundle audit и compileall passed.

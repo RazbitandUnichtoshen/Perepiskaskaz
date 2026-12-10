@@ -1,11 +1,12 @@
-# Текущий статус — 2026-12-10, PR #50 merged; PR #51 continuity pipeline replay
+# Текущий статус — 2026-12-10, PR #49–#51 merged
 
-- [x] PR #49 merged: production lab 100 scenarios /139 turns; 72 voice-review cases; core routing false positives and ethical trade-off handoff fixed.
-- [x] PR #50 merged: local output sanitation preserves SKAZ_LIFE_EVENT until creative-life validation. Main HEAD `415112bee8a8fa1bfe940e6b075467faf7601d58`; post-merge Validate `48463556757` — SUCCESS.
-- [x] Main regression: core 86 +61 subtests; 150/150 single; 71/71 chains /354 turns; production 100/100 /139 turns; full pytest 574 +61; Android bundle audit, compileall and synthetic replay passed.
-- [x] Existing storage tests already cover DB reopen, fresh-process continuity recovery, WAL crash/rollback, idempotent receipts, provenance, advice lifecycle and cross-user isolation. Do not duplicate these.
-- [ ] PR #51 adds the missing integration boundary: after SQLite reopen, the real production `bot.respond()` prompt must receive the current user's continuity and exclude another user's private memory. CI pending.
-- [ ] After PR #51: run shared synthetic scenario parity on Windows/Android when owner authorizes device/build tests; no APK/EXE yet.
+- [x] PR #49: 100 production scenarios /139 turns; 72 voice-review cases; cross-domain reasoning chains; false conflict and ethical routing regressions fixed.
+- [x] PR #50: shared local output sanitizer merged; preserves SKAZ_LIFE_EVENT until creative-life validation.
+- [x] PR #51: production bot prompt receives restored private continuity after SQLite reopen and excludes another user's private memory.
+- [x] Main HEAD `5dfadeb913baf16d4612b602d2b849e37171c904`; post-merge Validate `48464229738` — SUCCESS: core 86 +61 subtests; 150/150 single; 71/71 chains /354 turns; production 100/100 /139 turns; full pytest 575 +61; Android bundle audit, compileall and synthetic replay passed.
+- [x] Storage-level restart coverage already includes fresh interpreter recovery, WAL crash/rollback, evidence provenance, advice lifecycle and idempotent replay. Do not duplicate it.
+- [ ] Cross-platform parity: compare identical synthetic scenarios through the shared core on Windows and Android; no separate personality or prompt implementations.
+- [ ] Physical Windows/Android smoke tests and APK/EXE packaging only after explicit owner approval.
 - [ ] Do not run live OpenRouter/Telegram or local Qwen benchmark without explicit owner approval.
 
 
