@@ -233,3 +233,15 @@
 - `CYCLE_10_TWENTY_FRONT_LEDGER.md` — журнал продвижения по двадцати направлениям.
 
 В устав добавлено правило: ответы пользователю должны быть максимально краткими и предметными; экономить лимиты чата, не сокращая саму работу и проверку.
+
+
+## Цикл 11 — керетские уступы
+
+- WORLD_REFERENCE_44_KERET_LIGHTWELLS_AND_SURFACE_TRADE.md — световые колодцы, поселковая логистика и торговля с поверхностью.
+- WORLD_REFERENCE_45_KERET_WATER_MEASURES_AND_DISPUTES.md — местные меры воды, очереди и хозяйственные споры.
+- WORLD_REFERENCE_46_CAVE_GARDEN_MOULD_AND_SMALL_LIFE.md — экология подземных садов и мелкие организмы.
+- ARCHIVE_FRAGMENT_07_THE_THIRD_CISTERN_MARK.md — неполная копия хозяйственной ведомости.
+- INDEPENDENT_OBSERVER_04_THE_CISTERN_LEVEL_READER.md — полевая тетрадь независимого наблюдателя, не связанного с Ирвеном.
+- STORY_21_THE_SOUND_OF_A_FULL_CISTERN.md — самостоятельная история о смене мерной чаши.
+- BACKGROUND_LIFE_14_THE_REPAIR_BEFORE_THE_RAIN.md — фоновая жизнь поселения во время ремонта водосбора.
+- CYCLE_11_TWENTY_FRONT_LEDGER.md — учёт двадцати направлений цикла.
