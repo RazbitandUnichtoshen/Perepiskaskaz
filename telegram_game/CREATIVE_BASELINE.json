@@ -2,9 +2,9 @@
   "schema_version": 1,
   "repository": "RazbitandUnichtoshen/Perepiskaskaz",
   "branch": "main",
-  "baseline_commit": "d5a846a6bded3946327a10fd00f3971d210ad0c1",
+  "baseline_commit": "ebf7332386db74e26b9bcd6b5ef719c78df4bc2a",
   "captured_on": "2026-12-10",
-  "file_count": 263,
+  "file_count": 265,
   "note": "SHA baseline for change detection only. Every new or changed file must be read in full before interpretation. This is not a content audit or approval register.",
   "files": [
     {
@@ -339,13 +339,13 @@
     },
     {
       "path": "creative/CREATIVE_CONSISTENCY_AUDIT.md",
-      "sha": "754a91fa57f1f87561208ac3ceb60c3eed9b69f6",
-      "size": 62469
+      "sha": "1aa7ffdad36eb9599594a674bad43dec9af21c5f",
+      "size": 64337
     },
     {
       "path": "creative/CREATIVE_WORKING_CHARTER_AND_HANDOFF.md",
-      "sha": "8401a3f55ac84c10e8d47aa8bd4b8760d8d32459",
-      "size": 62709
+      "sha": "8dded08694f740b93ad4f7c2a2a053431b4d0523",
+      "size": 65182
     },
     {
       "path": "creative/CROSS_NPC_STORY_CHAIN_04_THREE_PROMISES_BY_NOON.md",
@@ -638,6 +638,11 @@
       "size": 5193
     },
     {
+      "path": "creative/IRVEN_TAL_LONG_ARC_THE_LAST_SAFEKEEPERS.md",
+      "sha": "723304453e67bb831399f129d017b8eb32ae878b",
+      "size": 19830
+    },
+    {
       "path": "creative/LETTER_01_ILMA_TEV_TO_BOREN_ESH.md",
       "sha": "a36e8d83de057643037fb21f6d27254a90dc5613",
       "size": 5031
@@ -694,8 +699,8 @@
     },
     {
       "path": "creative/NPC_IDENTITY_AND_CONTINUITY_REGISTER.md",
-      "sha": "1b967575baa04833f18e84c2eca6dc77b553cf84",
-      "size": 13879
+      "sha": "28690fc063a42b1b9c27bb5a9ea847142ee556da",
+      "size": 15407
     },
     {
       "path": "creative/NPC_INDEPENDENT_LIVES_AND_CROSSROADS.md",
@@ -714,8 +719,8 @@
     },
     {
       "path": "creative/README.md",
-      "sha": "6bc8ff16ae8c119d267200ab36105f58ab74b9e4",
-      "size": 45112
+      "sha": "eddcdb54957b55996ca72cb2c6ee09f46a1634d3",
+      "size": 46361
     },
     {
       "path": "creative/RECURRING_LOCATION_01_THE_ROOFTOP_TABLE.md",
@@ -1038,6 +1043,11 @@
       "size": 3870
     },
     {
+      "path": "creative/STORY_28_THE_FIRST_THING_HE_REFUSED_TO_TAKE.md",
+      "sha": "01f1316cab79c38b4bebaf96eca08dd38957b80f",
+      "size": 9114
+    },
+    {
       "path": "creative/STORY_SEEDS.md",
       "sha": "deefe4483d2021b85e91b9c8a56a0a6b55ebc259",
       "size": 8910
@@ -1049,8 +1059,8 @@
     },
     {
       "path": "creative/WORLD_BUILDING_MASTER_SUMMARY_AND_ROADMAP.md",
-      "sha": "8a21ea9f804b6c11deb2777ef2f667def121eef2",
-      "size": 137199
+      "sha": "9cab580fcc7f0b757c26f9050c160320742c2703",
+      "size": 140425
     },
     {
       "path": "creative/WORLD_CONTINUITY_AND_RELATIONSHIPS.md",
@@ -1069,8 +1079,8 @@
     },
     {
       "path": "creative/WORLD_REFERENCE_03_THE_NOTEBOOK_KEEPER.md",
-      "sha": "d47de97b5f43e4e34bf7284f7587ce05c2b60f2b",
-      "size": 11873
+      "sha": "386e41a89fc7a29f8b2f7865806be8dbac6543d0",
+      "size": 20777
     },
     {
       "path": "creative/WORLD_REFERENCE_04_PEOPLES_OF_DISTANT_LANDS.md",
