@@ -215,10 +215,10 @@ def test_local_prompt_compaction_keeps_recent_thread_and_current_turn():
     long_prefix = "СТАРЫЙ КАНОН " * 1200
     prompt = (
         long_prefix
-        + "\\n\\nНЕДАВНИЙ РАЗГОВОР:\\nПользователь: мы говорили о часах.\\nСказ: я помню механизм. "
-        + "\\n\\nПАМЯТЬ ОБ ЭТОМ СОБЕСЕДНИКЕ:\\nЛюбит старые механизмы. "
-        + "\\n\\nСООБЩЕНИЕ (Деменция):\\nА если часы идут назад? "
-        + "\\n\\nПРАВИЛО ДЛЯ ТЕКУЩЕГО ХОДА:\\nОтветь на продолжение."
+        + "\n\nНЕДАВНИЙ РАЗГОВОР:\nПользователь: мы говорили о часах.\nСказ: я помню механизм. "
+        + "\n\nПАМЯТЬ ОБ ЭТОМ СОБЕСЕДНИКЕ:\nЛюбит старые механизмы. "
+        + "\n\nСООБЩЕНИЕ (Деменция):\nА если часы идут назад? "
+        + "\n\nПРАВИЛО ДЛЯ ТЕКУЩЕГО ХОДА:\nОтветь на продолжение."
     )
     compact = local_model.compact_local_user_prompt(prompt)
     assert len(compact) <= 9000
@@ -228,9 +228,9 @@ def test_local_prompt_compaction_keeps_recent_thread_and_current_turn():
 
 
 def test_local_persona_compaction_preserves_substantial_voice_sections():
-    persona = "ЛИЧНОСТЬ И ЛИЧНАЯ ЛЕТОПИСЬ СКАЗА:\\n## Характер и манера общения\\n" + ("Упрямый, наблюдательный кот. " * 35)
-    voice = "РУКОВОДСТВО ПО ЖИВОЙ РЕЧИ И ПОСТРОЕНИЮ ФРАЗ:\\n## Словарь и интонация\\n" + ("Говори естественно, не повторяйся. " * 35)
-    compact = local_model.build_local_model_system_prompt(persona + "\\n" + voice)
+    persona = "ЛИЧНОСТЬ И ЛИЧНАЯ ЛЕТОПИСЬ СКАЗА:\n## Характер и манера общения\n" + ("Упрямый, наблюдательный кот. " * 35)
+    voice = "РУКОВОДСТВО ПО ЖИВОЙ РЕЧИ И ПОСТРОЕНИЮ ФРАЗ:\n## Словарь и интонация\n" + ("Говори естественно, не повторяйся. " * 35)
+    compact = local_model.build_local_model_system_prompt(persona + "\n" + voice)
     assert len(compact) > 1200
     assert "Говори естественно, не повторяйся." in compact
     assert "Упрямый, наблюдательный кот." in compact
