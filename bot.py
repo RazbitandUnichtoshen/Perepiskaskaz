@@ -2455,6 +2455,7 @@ def main():
     app.add_handler(MessageHandler(filters.COMMAND, owner_only_commands), group=-2)
     for name,fn in [("start",start),("play",game_start_cmd),("pause",pause_game),("resume",resume_game),("chat",game_chat_cmd),("inventory",inventory_report),("quests",quest_report),("status",status_report),("help",help_cmd),("choices",choices_cmd),("choose",choose_cmd),("quiet",quiet_cmd),("wake",wake_cmd),("name",name_cmd),("name_reset",name_reset_cmd),("world",world_cmd),("life",life_cmd),("plans",plans_cmd),("notebook",notebook_cmd),("people",people_cmd),("people_done",people_done_cmd),("meetings",meetings_cmd),("meet_accept",meet_accept_cmd),("meet_decline",meet_decline_cmd),("promise",promise_accept_cmd),("promise_done",promise_done_cmd),("promise_break",promise_break_cmd),("favor",favor_cmd),("favor_return",favor_return_cmd),("debt",debt_cmd),("debt_from",debt_from_cmd),("debts",debts_cmd),("debt_paid",debt_paid_cmd),("chatid",chatid),("stats",stats_cmd),("enable",enable),("disable",disable),("portrait",portrait),("lore",lore_cmd),("memory",memory_cmd),("analyze",analyze)]:
         app.add_handler(CommandHandler(name,fn))
+    app.add_handler(CallbackQueryHandler(handle_game_callback, pattern=r"^tg_game:"))
     app.add_handler(CallbackQueryHandler(life_choice_callback, pattern=r"^life_choice:\d+:[12]$"))
     app.add_handler(MessageHandler(build_message_filter(),on_message))
     async def telegram_error_handler(update, context):
