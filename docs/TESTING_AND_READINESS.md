@@ -2,7 +2,7 @@
 
 ## Актуальный статус — 2026-12-10, PR #49 merged
 
-Main HEAD `e32952fcc15a91aa98140c4fa1cabf8e32456eb6`; post-merge Validate run `48462637364` — SUCCESS: core 86 passed +61 subtests; `skaz_eval.py` 150/150 single cases and 71/71 chains /354 turns; production dialogue lab 100/100 scenarios /139 turns; full pytest 571 passed +61 subtests; Android Python bundle audit, compileall and synthetic production replay passed. Voice-review corpus has 72 synthetic cases, but live model evaluation has not run. APK/EXE, physical Android/Windows and live Telegram were not tested.
+Main HEAD `415112bee8a8fa1bfe940e6b075467faf7601d58`; post-merge Validate run `48463556757` после PR #50 — SUCCESS: core 86 passed +61 subtests; `skaz_eval.py` 150/150 single cases and 71/71 chains /354 turns; production dialogue lab 100/100 scenarios /139 turns; full pytest 574 passed +61 subtests; Android Python bundle audit, compileall and synthetic production replay passed. Voice-review corpus has 72 synthetic cases, but live model evaluation has not run. APK/EXE, physical Android/Windows and live Telegram were not tested.
 
 ## Решение владельца: offline-first — 2026-12-09
 
@@ -35,7 +35,7 @@ Main HEAD `e32952fcc15a91aa98140c4fa1cabf8e32456eb6`; post-merge Validate run `4
 - 50–100 сложных многоходовых цепочек — сейчас 71 цепочка /354 хода. Они проверяют детерминированное ядро и маршрутизацию fallback, но пока не доказывают долговременную память по реальным чатам;
 - примеры должны быть синтетическими или обезличенными; реальные диалоги можно читать через контролируемый доступ к приватному GitHub-архиву, но в eval переносить только обезличенные примеры.
 
-Текущий регрессионный набор после PR #49: 150 single cases, 71 multi-turn chains /354 turns, 100 production-pipeline scenarios /139 turns и 72 voice-review cases. `skaz_eval.py` проверяет детерминированное ядро с контекстом предыдущих реплик; production lab использует fake AI adapter. Post-merge Validate run `48462637364` — SUCCESS: 571 passed +61 subtests. Внешняя модель и живая Telegram-переписка этими тестами не покрываются.
+Текущий регрессионный набор после PR #49: 150 single cases, 71 multi-turn chains /354 turns, 100 production-pipeline scenarios /139 turns и 72 voice-review cases. `skaz_eval.py` проверяет детерминированное ядро с контекстом предыдущих реплик; production lab использует fake AI adapter. Post-merge Validate run `48463556757` — SUCCESS: 574 passed +61 subtests. Внешняя модель и живая Telegram-переписка этими тестами не покрываются.
 
 Это может занимать единицы мегабайт в текстовом виде. Объём сырой переписки будет расти отдельно и не должен превращаться в ручной каталог ответов.
 
