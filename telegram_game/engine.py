@@ -169,6 +169,8 @@ def apply_choice(campaign: Campaign, session: GameSession, choice_id: str) -> Tu
         "choice_id": choice.choice_id,
         "next_scene_id": choice.next_scene_id,
         "summary": str(choice.label),
+        "skaz_reply": str(choice.skaz_reply),
+        "advice_resolution": choice.advice_resolution,
         "version": updated.version,
     }
     return TurnResult(updated, next_scene, choice, event)
