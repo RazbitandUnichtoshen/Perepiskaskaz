@@ -1,6 +1,6 @@
 # Текущий статус — 2026-12-10, после PR #44
 
-- [x] PR #39–#44 слиты в main; HEAD 5eb26588aba84020a59227304aee22e69422a104.
+- [x] PR #39–#44 слиты; последний проверенный кодовый baseline `5eb26588aba84020a59227304aee22e69422a104`. Docs-only PR #45 merged at `cd3db4fccb8f86c7034cc62a9f630d1c84703f31`; post-merge Validate run `48455964973` — SUCCESS. Перед работой сверять фактический main HEAD.
 - [x] Post-merge Validate run 48455523134 — SUCCESS: 84 core tests +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production dialogue 75/75 /106 turns; voice evaluation 52 cases; full pytest 557 passed +61 subtests; Android bundle audit, compileall и synthetic production replay.
 - [x] PR #44 добавил междисциплинарные и философские сценарии, честные границы для вопросов о сознании и протокол анти-зависания в DEVELOPMENT_RULES.md.
 - [ ] Расширять production-pipeline corpus к 100–150/200 качественным сценариям: длинная память, SQLite restart, разнообразие ответов, смена темы, несогласие, поправки, юмор и фактическая неопределённость.

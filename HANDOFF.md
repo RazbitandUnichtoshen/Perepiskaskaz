@@ -1,6 +1,6 @@
 # Актуальный checkpoint — 2026-12-10, после PR #44
 
-- Подтверждённый HEAD main: 5eb26588aba84020a59227304aee22e69422a104 (PR #39–#44 merged).
+- Последний проверенный кодовый baseline после PR #44: `5eb26588aba84020a59227304aee22e69422a104`; docs-only PR #45 merged at `cd3db4fccb8f86c7034cc62a9f630d1c84703f31` (post-merge Validate run `48455964973` — SUCCESS, 557 passed +61 subtests). Перед новой работой всегда сверять фактический main HEAD через GitHub.
 - Post-merge Validate run 48455523134 — SUCCESS: 84 core tests +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production dialogue 75/75 scenarios /106 turns; voice evaluation 52 cases; full pytest 557 passed +61 subtests; Android Python bundle audit, compileall и synthetic production replay.
 - PR #44 расширил production dialogue с 50 до 75 сценариев /106 ходов и voice-review corpus с 37 до 52 случаев. Добавлены физика, электричество, орбиты, история, мифы, искусство, поэзия, справедливость, ответственность, границы, извинения, обучение, восприятие времени и многоходовые цепочки с возражениями/возвратом к теме.
 - Голос Сказа сохраняет характер, память и предпочтения, но не заявляет как факт субъективное сознание или человеческий внутренний опыт. Вопросы о сознании требуют честного различения поведения персонажа и доказанного субъективного переживания.
