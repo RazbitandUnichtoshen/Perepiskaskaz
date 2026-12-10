@@ -91,8 +91,8 @@ def build_local_model_system_prompt(system):
                 "Чего он хочет",
                 "Единая память о знакомых в разных беседах",
             ),
-            per_section_chars=140,
-            fallback_chars=900,
+            per_section_chars=160,
+            fallback_chars=1800,
         )
         voice_excerpt = _compact_markdown_sections(
             voice_part,
@@ -112,8 +112,8 @@ def build_local_model_system_prompt(system):
                 "Последняя проверка перед отправкой",
                 "Разговоры о философии, науке и незнакомых темах",
             ),
-            per_section_chars=125,
-            fallback_chars=1900,
+            per_section_chars=140,
+            fallback_chars=2400,
         )
     else:
         voice_excerpt = source[-1900:].strip()
@@ -149,6 +149,52 @@ def build_local_model_system_prompt(system):
 
 
 
+def compact_local_user_prompt(prompt, max_chars=9000):
+    """Keep the live thread, participant memory and current turn instead of slicing from the tail."""
+    source = str(prompt or "").strip()
+    if len(source) <= max_chars:
+        return source
+
+    sections = (
+        ("КАНОНИЧЕСКИЕ МАТЕРИАЛЫ МИРА (", 1300),
+        ("ТВОРЧЕСКАЯ МАСТЕРСКАЯ (", 900),
+        ("НЕДАВНИЙ РАЗГОВОР:", 1900),
+        ("ЛИЧНАЯ ЛЕТОПИСЬ СКАЗА (", 900),
+        ("ПОСЛЕДНИЕ ОТВЕТЫ, КОТОРЫЕ", 650),
+        ("ПАМЯТЬ ОБ ЭТОМ СОБЕСЕДНИКЕ:", 1400),
+        ("ЛИЧНАЯ НЕПРЕРЫВНОСТЬ:", 1100),
+        ("СООБЩЕНИЕ (", 1100),
+        ("ВНУТРЕННИЙ ПЛАН ДИАЛОГА", 650),
+        ("ПРАВИЛО ДЛЯ ТЕКУЩЕГО ХОДА:", 650),
+    )
+    found = []
+    markers = [marker for marker, _limit in sections]
+    for marker, limit in sections:
+        start = source.find(marker)
+        if start < 0:
+            continue
+        end_candidates = [
+            source.find(other, start + len(marker))
+            for other in markers if other != marker
+        ]
+        end_candidates = [value for value in end_candidates if value >= 0]
+        end = min(end_candidates) if end_candidates else len(source)
+        block = source[start:end].strip()
+        if len(block) > limit:
+            block = block[:limit].rsplit("\\n", 1)[0].strip() or block[:limit]
+        found.append((start, block))
+
+    if not found:
+        return source[-max_chars:]
+    found.sort(key=lambda item: item[0])
+    result = "\\n\\n".join(block for _start, block in found)
+    if len(result) > max_chars:
+        # Keep the current message and the most recent dialogue at the expense
+        # of older reference material, never at the expense of the live turn.
+        result = result[-max_chars:]
+    return result
+
+
 
 def _ollama_generate(system, prompt):
     """Native Windows/Linux local provider; Ollama owns the model runtime."""
@@ -158,7 +204,7 @@ def _ollama_generate(system, prompt):
         "model": model,
         "messages": [
             {"role": "system", "content": build_local_model_system_prompt(system)},
-            {"role": "user", "content": str(prompt or "")[-6000:]},
+            {"role": "user", "content": compact_local_user_prompt(prompt)},
         ],
         "stream": False,
         "options": {"temperature": 0.7, "num_predict": 512},
@@ -216,7 +262,14 @@ def local_model_response(system, prompt, *, available, call_lock, diagnostic, ha
             from java import jclass
             runtime = jclass("com.skaz.manager.LocalModelRuntime")
             local_system = build_local_model_system_prompt(system)
-            answer = runtime.generate(local_system, str(prompt or "")[-6000:])
+            model_path = os.getenv("SKAZ_LOCAL_MODEL_PATH", "").strip()
+            try:
+                backend_before = str(runtime.activeBackendName())
+            except Exception:
+                backend_before = "unknown"
+            if model_path and backend_before in {"", "none", "failed"}:
+                runtime.initialize(model_path)
+            answer = runtime.generate(local_system, compact_local_user_prompt(prompt))
             try:
                 backend = str(runtime.activeBackendName())
             except Exception:
@@ -239,8 +292,21 @@ def local_model_response(system, prompt, *, available, call_lock, diagnostic, ha
         # A failed Ollama HTTP call is usually transient (server starting,
         # model loading, or a temporary local transport error). Keep it
         # available so the next turn can retry. The Android Java bridge closes
-        # its Engine on generation errors and needs process restart.
+        # its Engine on generation errors; the adapter reinitializes it for the next turn.
         retryable = os.getenv("SKAZ_LOCAL_PROVIDER", "").strip().lower() == "ollama"
+        if not retryable:
+            # LiteRT closes a failed Engine but keeps its process worker alive.
+            # Reinitialize once so the next message can recover without restarting the app.
+            model_path = os.getenv("SKAZ_LOCAL_MODEL_PATH", "").strip()
+            try:
+                from java import jclass
+                runtime = jclass("com.skaz.manager.LocalModelRuntime")
+                if model_path:
+                    runtime.initialize(model_path)
+                    retryable = True
+                    diagnostic("local_model_reinitialized", backend=str(runtime.activeBackendName()))
+            except Exception:
+                retryable = False
         if not retryable:
             os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
         diagnostic(
@@ -256,7 +322,12 @@ def local_model_response(system, prompt, *, available, call_lock, diagnostic, ha
 
 async def local_model_response_async(system, prompt, *, response_fn, diagnostic):
     is_ollama = os.getenv("SKAZ_LOCAL_PROVIDER", "").strip().lower() == "ollama"
-    timeout_seconds = _ollama_timeout_seconds() if is_ollama else 18
+    try:
+        local_timeout = int(os.getenv("SKAZ_LOCAL_MODEL_TIMEOUT_SECONDS", "90"))
+    except (TypeError, ValueError):
+        local_timeout = 90
+    local_timeout = max(30, min(local_timeout, 240))
+    timeout_seconds = _ollama_timeout_seconds() if is_ollama else local_timeout
     try:
         return await asyncio.wait_for(
             asyncio.to_thread(response_fn, system, prompt),
@@ -265,14 +336,17 @@ async def local_model_response_async(system, prompt, *, response_fn, diagnostic)
     except asyncio.TimeoutError:
         # wait_for cancels the coroutine, not the worker/native inference.
         # The worker keeps the inference lock until it exits, preventing overlap.
-        # Ollama may recover on the next turn; the Android bridge needs restart.
-        if not is_ollama:
-            os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
+        # Ollama and LiteRT may recover on the next turn after the active worker releases its lock.
+        if not is_ollama and os.getenv("SKAZ_LOCAL_PROVIDER", "").strip().lower() != "litert":
+            # Native inference may still be running in its worker thread; leave it
+            # enabled and let the next turn recover after the lock is released.
+            if not os.getenv("SKAZ_LOCAL_MODEL_PATH", "").strip():
+                os.environ.pop("SKAZ_LOCAL_LLM_AVAILABLE", None)
         diagnostic(
             "local_model_timeout",
             timeout_seconds=timeout_seconds,
-            retryable=is_ollama,
-            disabled_until_restart=not is_ollama,
+            retryable=(is_ollama or bool(os.getenv("SKAZ_LOCAL_MODEL_PATH", "").strip())),
+            disabled_until_restart=not (is_ollama or bool(os.getenv("SKAZ_LOCAL_MODEL_PATH", "").strip())),
         )
         return ""
  
