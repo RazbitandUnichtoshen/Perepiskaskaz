@@ -209,12 +209,10 @@ object LocalModelRuntime {
 
     @JvmStatic
     fun shutdown() {
-        try {
-            onEngineThread {
-                synchronized(this) {
-                    closeEngine()
-                    activeBackend = "none"
-                }
+        onEngineThread {
+            synchronized(this) {
+                closeEngine()
+                activeBackend = "none"
             }
         }
     }
