@@ -387,3 +387,12 @@ async def status_report(update, context):
         f"Состояние: {status_labels.get(session.status, session.status)}\n"
         f"Текущая сцена: {scene.scene_id if scene else 'не найдена'}"
     )
+
+
+def is_game_active(player_id: int) -> bool:
+    try:
+        with connect() as connection:
+            return load_active_session(connection, int(player_id)) is not None
+    except Exception:
+        log.exception("Could not inspect active game session")
+        return False
