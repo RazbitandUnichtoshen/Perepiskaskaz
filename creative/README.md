@@ -78,3 +78,5 @@
 - `STORY_01_THE_EMPTY_PLACE.md` — самостоятельный рассказ о дорожном обозе, остраве и неоднозначном обмене знаками на Плато Ломаных Ветров.
 
 - `CREATIVE_WORKING_CHARTER_AND_HANDOFF.md` — постоянная инструкция и роль ChatGPT как писателя мастерской (раздел 9).
+- `WORLD_REFERENCE_09_THE_DRY_BASIN_AND_DUST_FANS.md` — Сухая котловина Нерет и экология веерников.
+- `WORLD_REFERENCE_10_THE_THREE_EXPOSURES.md` — город Лаэр и общественный счёт времени по приливным ступеням.
