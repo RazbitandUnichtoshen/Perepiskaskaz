@@ -17,7 +17,7 @@ Validated PR #49 branch:
 - Core tests: **86 passed +61 subtests**; full Python suite: **571 passed +61 subtests**.
 - Voice-review corpus: **72 synthetic cases**; 20 new cases have reference answers for manual review. This is not a live LLM quality score.
 
-Эти числа относятся к проверенному PR #49 branch SHA `d10e1b61408a12dc9a45939cedcd6bc4c3b4261d`; PR ещё ожидает merge. Успешный synthetic run подтверждает маршрутизацию и сохранение контекста в harness, но не оценивает художественное качество реального Qwen/OpenRouter ответа и не заменяет физические проверки приложений.
+Эти числа подтверждены на main после PR #49 merge SHA `e32952fcc15a91aa98140c4fa1cabf8e32456eb6`; post-merge Validate run `48462637364` завершился SUCCESS. Успешный synthetic run подтверждает маршрутизацию и сохранение контекста в harness, но не оценивает художественное качество реального Qwen/OpenRouter ответа и не заменяет физические проверки приложений.
 
 ## Изоляция и ограничения
 
