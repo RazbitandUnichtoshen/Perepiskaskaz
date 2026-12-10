@@ -1,5 +1,25 @@
 # План самостоятельной работы над Сказом
 
+## Контрольная точка — 2026-12-10, PR #56 и #58 merged
+
+- Main HEAD: `f201f1df5315922576f299b9ae02d4349dbad06d`.
+- PR #56: Android Qwen toggle, LiteRT recovery, 90-second configurable timeout, context-preserving local prompt, expanded persona/voice compaction.
+- PR #58: contextual short-message fallback; no more generic random line for unfamiliar short turns.
+- Validation #48493629917: 589 passed +61 subtests; Android Python bundle audit and compileall passed.
+- Android 1.4.2 / versionCode 7 build #48493842076 successful: lint, unit tests, debug APK and signed release APK. Artifact ID `16375674608`; release SHA-256 `594667a5aef78a3279dbf38ee72c91502c5a6d779f6cbf169e46d18c224e87a1`.
+- No physical-device smoke test and no live Qwen/OpenRouter/Telegram calls. Do not claim inference quality is proven by build success.
+
+## Следующий приоритет
+
+1. Получить результат реальной установки и теста на Android.
+2. Если Qwen не стартует, разобрать `bot.log` и диагностический журнал; не отключать модель молча.
+3. Оценивать качество Qwen отдельно от качества prompt/fallback: 0.6B остаётся маленькой моделью, и глубокое reasoning может быть ограничено.
+4. Не плодить новые модули и не возвращать generic fallback без проверки истории и текущей реплики.
+
+---
+
+# План самостоятельной работы над Сказом
+
 ## Контрольная точка — 2026-12-10, PR #51 merged
 
 - Main HEAD: `5dfadeb913baf16d4612b602d2b849e37171c904`; post-merge Validate `48464229738` — SUCCESS.
