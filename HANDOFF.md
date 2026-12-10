@@ -1,3 +1,21 @@
+# Текущий статус — 2026-12-10, PR #56 и #58 слиты
+
+- Code merge base after PR #58: `f201f1df5315922576f299b9ae02d4349dbad06d`; later main commits only added creative material.
+- PR #56 merged: Android Qwen on/off control, LiteRT recovery, более длинный настраиваемый timeout, сохранение контекста и более полное сжатие persona/voice prompt.
+- PR #58 merged: короткие незнакомые сообщения больше не уходят в безадресную случайную реплику; fallback отражает текущие слова и при наличии предыдущую нить.
+- Latest PR validation #48493629917: **589 passed +61 subtests**; Android Python bundle audit (30 root modules, 28 reachable modules) и compileall успешны.
+- Android 1.4.2 (versionCode 7) build #48493842076: SUCCESS; Android lint, unit tests, debug APK и signed release APK собраны. Signing key ready. Artifact ID `16375674608`.
+- Release APK SHA-256: `594667a5aef78a3279dbf38ee72c91502c5a6d779f6cbf169e46d18c224e87a1`.
+- В Android-пульте в разделе локальной модели есть кнопка включения/выключения Qwen; переключатель сохраняется. При выключении runtime не передаёт модель в Python.
+- LiteRT engine теперь можно повторно инициализировать после ошибки; тайм-аут локального inference по умолчанию 90 секунд (настраиваемый через `SKAZ_LOCAL_MODEL_TIMEOUT_SECONDS`).
+- Local prompt сохраняет недавний разговор, личную непрерывность и текущую реплику; persona/voice sections получили увеличенный бюджет.
+- Не проверялись: физическая установка/запуск на телефоне, live Qwen inference, OpenRouter и Telegram. Gradle build не заменяет device smoke test.
+- Одноразовый push trigger для сборки был только в ветке `build/android-test-20261210-qwen`, в main он не попал.
+
+Следующий шаг: владелец устанавливает APK 1.4.2, включает Qwen в пульте, при необходимости скачивает модель и проверяет локальный чат; при проблеме присылает журнал.
+
+---
+
 # Текущий статус — 2026-12-10, PR #51 слит и проверен
 
 - Main HEAD: `5dfadeb913baf16d4612b602d2b849e37171c904`; post-merge Validate run `48464229738` — SUCCESS.
