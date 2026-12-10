@@ -93,21 +93,66 @@
           "label": "Показать конверт Рему",
           "next_scene_id": "rem_inspection",
           "skaz_reply": "Рем хорошо разбирается в бумаге. Покажу только снаружи, как и обещал.",
-          "advice_resolution": "accepted"
+          "advice_resolution": "accepted",
+          "effects": [
+            {
+              "type": "add_knowledge",
+              "knowledge_id": "rem_paper_observation",
+              "text": "Рем заметил, что конверт был сложен до подклейки; письмо могли долго носить при себе.",
+              "source": "Рем",
+              "status": "told"
+            },
+            {
+              "type": "relationship_fact",
+              "npc_id": "rem",
+              "fact": "Сказ показал Рему внешний конверт с разрешения смотрителя.",
+              "source": "campaign_unaddressed_letter"
+            }
+          ]
         },
         {
           "choice_id": "ask_tirsa",
           "label": "Спросить Тирсу, не слышала ли она чего-нибудь",
           "next_scene_id": "tirsa_rumor",
           "skaz_reply": "Может, Тирса что-то слышала. Только её рассказы надо проверять.",
-          "advice_resolution": "accepted"
+          "advice_resolution": "accepted",
+          "effects": [
+            {
+              "type": "add_knowledge",
+              "knowledge_id": "tirsa_rumor",
+              "text": "Тирса слышала две несовпадающие истории о человеке, оставлявшем вещи на обратную дорогу; она могла их смешать.",
+              "source": "Тирса",
+              "status": "rumor"
+            },
+            {
+              "type": "relationship_fact",
+              "npc_id": "tirsa",
+              "fact": "Тирса рассказала Сказу неуверенный слух и признала, что могла смешать две истории.",
+              "source": "campaign_unaddressed_letter"
+            }
+          ]
         },
         {
           "choice_id": "ask_ennek",
           "label": "Поговорить с Эннеком о речных посылках",
           "next_scene_id": "ennek_river_version",
           "skaz_reply": "У Эннека стоит спросить. Но это пока только ещё один возможный след.",
-          "advice_resolution": "accepted"
+          "advice_resolution": "accepted",
+          "effects": [
+            {
+              "type": "add_knowledge",
+              "knowledge_id": "ennek_river_account",
+              "text": "Эннек помнит, что у Тихой Заводи раньше оставляли свёртки для лодочников, но не знает это письмо и не узнаёт узелки.",
+              "source": "Эннек",
+              "status": "told"
+            },
+            {
+              "type": "relationship_fact",
+              "npc_id": "ennek",
+              "fact": "Сказ спросил Эннека о речных свёртках; Эннек не подтвердил связь с письмом.",
+              "source": "campaign_unaddressed_letter"
+            }
+          ]
         },
         {
           "choice_id": "leave_after_permission",
@@ -142,16 +187,16 @@
           "effects": [
             {
               "type": "add_knowledge",
-              "knowledge_id": "rem_paper_observation",
-              "text": "Рем заметил, что конверт был сложен до подклейки; письмо могли долго носить при себе.",
-              "source": "Рем",
-              "status": "told"
+              "knowledge_id": "tirsa_rumor",
+              "text": "Тирса слышала две несовпадающие истории о человеке, оставлявшем вещи на обратную дорогу; она могла их смешать.",
+              "source": "Тирса",
+              "status": "rumor"
             },
             {
               "type": "relationship_fact",
-              "npc_id": "rem",
-              "fact": "Сказ показал Рему внешний конверт с разрешения смотрителя.",
-              "source": "campaign_unaddresed_letter"
+              "npc_id": "tirsa",
+              "fact": "Тирса рассказала Сказу неуверенный слух и признала, что могла смешать две истории.",
+              "source": "campaign_unaddressed_letter"
             }
           ]
         },
@@ -164,10 +209,16 @@
           "effects": [
             {
               "type": "add_knowledge",
-              "knowledge_id": "rem_paper_observation",
-              "text": "Рем заметил, что конверт был сложен до подклейки; письмо могли долго носить при себе.",
-              "source": "Рем",
+              "knowledge_id": "ennek_river_account",
+              "text": "Эннек помнит, что у Тихой Заводи раньше оставляли свёртки для лодочников, но не знает это письмо и не узнаёт узелки.",
+              "source": "Эннек",
               "status": "told"
+            },
+            {
+              "type": "relationship_fact",
+              "npc_id": "ennek",
+              "fact": "Сказ спросил Эннека о речных свёртках; Эннек не подтвердил связь с письмом.",
+              "source": "campaign_unaddressed_letter"
             }
           ]
         },
@@ -177,15 +228,7 @@
           "next_scene_id": "letter_decision",
           "skaz_reply": "Пожалуй, достаточно. Мы не обязаны выжимать из этой истории ответ любой ценой.",
           "advice_resolution": "considered",
-          "effects": [
-            {
-              "type": "add_knowledge",
-              "knowledge_id": "rem_paper_observation",
-              "text": "Рем заметил, что конверт был сложен до подклейки; письмо могли долго носить при себе.",
-              "source": "Рем",
-              "status": "told"
-            }
-          ]
+          "effects": []
         }
       ]
     },
@@ -202,15 +245,15 @@
           "effects": [
             {
               "type": "add_knowledge",
-              "knowledge_id": "tirsa_rumor",
-              "text": "Тирса слышала две несовпадающие истории о человеке, оставлявшем вещи на обратную дорогу; она могла их смешать.",
-              "source": "Тирса",
-              "status": "rumor"
+              "knowledge_id": "ennek_river_account",
+              "text": "Эннек помнит, что у Тихой Заводи раньше оставляли свёртки для лодочников, но не знает это письмо и не узнаёт узелки.",
+              "source": "Эннек",
+              "status": "told"
             },
             {
               "type": "relationship_fact",
-              "npc_id": "tirsa",
-              "fact": "Тирса рассказала Сказу неуверенный слух и признала, что могла смешать две истории.",
+              "npc_id": "ennek",
+              "fact": "Сказ спросил Эннека о речных свёртках; Эннек не подтвердил связь с письмом.",
               "source": "campaign_unaddressed_letter"
             }
           ]
@@ -221,21 +264,7 @@
           "next_scene_id": "letter_decision",
           "skaz_reply": "Этого достаточно. Слух — не доказательство, и я не хочу превращать его в правду только потому, что он красивый.",
           "advice_resolution": "accepted",
-          "effects": [
-            {
-              "type": "add_knowledge",
-              "knowledge_id": "tirsa_rumor",
-              "text": "Тирса слышала две несовпадающие истории о человеке, оставлявшем вещи на обратную дорогу; она могла их смешать.",
-              "source": "Тирса",
-              "status": "rumor"
-            },
-            {
-              "type": "relationship_fact",
-              "npc_id": "tirsa",
-              "fact": "Тирса рассказала Сказу неуверенный слух и признала, что могла смешать две истории.",
-              "source": "campaign_unaddressed_letter"
-            }
-          ]
+          "effects": []
         }
       ]
     },
