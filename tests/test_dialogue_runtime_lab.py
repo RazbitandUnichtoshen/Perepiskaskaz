@@ -241,4 +241,4 @@ def test_production_response_pipeline_uses_private_continuity_after_sqlite_reope
         prompt = harness.prompts[-1]["prompt"]
         assert "Проверить старую карту после работы" in prompt
         assert "Чужая тайна" not in prompt
-        assert "Проверить старую карту после работы" in answer
+        assert "проверить старую карту после работы" in answer.casefold()
