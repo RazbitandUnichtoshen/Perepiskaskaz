@@ -14,6 +14,9 @@
 | World simulation | `world.py`, `living_world.py`, `npc_life.py`, `npc_goals.py` | Погода/состояние мира/самостоятельная жизнь NPC, если это применимо к игре |
 | Existing adventure | `adventures.py` | Изучить механику и пригодность, не путать ежедневную биографию с отдельным прохождением игрока |
 | Inventory/economy | `shop.py` + таблицы `skaz_shop_*` | Переиспользовать только после проверки, так как текущая лавка — личная система Сказа, не инвентарь игрока |
+| Game core | telegram_game/models.py, engine.py, content.py | Реализованы типы кампании/сессии, валидация переходов, whitelist эффектов, точное сопоставление authored aliases и fail-closed загрузка JSON. Core не зависит от Telegram или AI. |
+| Game persistence | telegram_game/repository.py | Отдельные таблицы telegram_game_sessions и telegram_game_events, ключ (player_id, campaign_id), version check и unique receipt (player_id, campaign_id, update_id). Пока функции получают SQLite connection извне и не подключены к bot runtime. |
+| Game content | telegram_game/campaigns/001_UNADDRESSED_LETTER.json | Первая кампания хранится как draft и выключена (enabled=false); loader не отдаёт её обычному runtime. |
 | Tests | `tests/`, `eval/` | Создать отдельные deterministic tests и сценарии игры; не вызывать live APIs в CI |
 
 ## Текущие выводы аудита
@@ -50,6 +53,13 @@
 - `tests/test_telegram_game_*.py` — изолированные тесты.
 
 Не создавать все модули заранее, пока не изучены зависимости и существующие функции.
+
+## Текущая граница реализации
+
+- telegram_game/ пока не импортируется из bot.py; существующий polling и старые ответы не менялись.
+- План интеграции: добавить приватную команду /play в allowlist non-owner command router, оставить обычный /start и режим чата, а при активной игровой сессии направлять обычный текст в game router до записи в обычную личную память. Для выхода предусмотреть /chat и паузу. Перед изменением проверить полный update pipeline и группы handlers.
+- Игровой runtime должен вызывать storage.connect() и передавать connection в repository; не создавать второй SQLite файл или Telegram polling.
+- Свободный текст пока сопоставляется только с точными авторскими aliases. Неизвестный ввод должен безопасно уточняться; AI bridge добавлять после проверки deterministic core.
 
 ## Следующий технический шаг
 

@@ -49,3 +49,12 @@
 ## Контрольная точка
 
 Начальный аудит подтвердил, что в репозитории уже есть пригодные строительные блоки: Telegram inline-choice handlers, SQLite storage, adventure/shop/world systems, NPC continuity, creative story runtime, canon history, OpenRouter gateway и офлайн fallback. Перед интеграцией нужно прочитать их полный код и тесты, а не создавать параллельные аналоги.
+
+
+## Реализация на текущий момент
+
+- Создан offline-first core: models, deterministic engine, валидатор кампаний, whitelist эффектов и SQLite repository с ключом player_id + campaign_id, версией состояния и идемпотентностью Telegram update.
+- Создан загрузчик JSON-сценариев. Черновые кампании по умолчанию не публикуются.
+- Кампания 001 «Письмо без адреса» адаптирована из существующего creative adventure в Markdown и JSON; JSON пока имеет enabled=false.
+- Ядро ещё не подключено к bot.py. Существующий polling, команды и обработка обычного чата не менялись.
+- Добавлены отдельные offline tests; полный CI после последней правки контента ожидает завершения.

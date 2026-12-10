@@ -2,9 +2,9 @@
   "schema_version": 1,
   "repository": "RazbitandUnichtoshen/Perepiskaskaz",
   "branch": "main",
-  "baseline_commit": "bce6f67f7bd409873156b49efe0a459077040b7e",
+  "baseline_commit": "d5a846a6bded3946327a10fd00f3971d210ad0c1",
   "captured_on": "2026-12-10",
-  "file_count": 248,
+  "file_count": 263,
   "note": "SHA baseline for change detection only. Every new or changed file must be read in full before interpretation. This is not a content audit or approval register.",
   "files": [
     {
@@ -313,6 +313,11 @@
       "size": 3879
     },
     {
+      "path": "creative/BACKGROUND_LIFE_19_THE_SALT_SEASON_OF_SMALL_REPAIRS.md",
+      "sha": "76b3c073d1bbf8b2d54f60552cf94b0033926a90",
+      "size": 2753
+    },
+    {
       "path": "creative/BACKGROUND_LIFE_AND_OFFSCREEN_EVENTS_02.md",
       "sha": "e6d8873bb4aa77ab4d0bb9d999f9ad1cc08c27fd",
       "size": 10858
@@ -334,13 +339,13 @@
     },
     {
       "path": "creative/CREATIVE_CONSISTENCY_AUDIT.md",
-      "sha": "8828eb99f90b3d7bf67906bbde655c5f0d68a5cf",
-      "size": 58633
+      "sha": "754a91fa57f1f87561208ac3ceb60c3eed9b69f6",
+      "size": 62469
     },
     {
       "path": "creative/CREATIVE_WORKING_CHARTER_AND_HANDOFF.md",
-      "sha": "d798039d61c2be6cd17c6c3c5c43d5a4648abfa0",
-      "size": 59150
+      "sha": "8401a3f55ac84c10e8d47aa8bd4b8760d8d32459",
+      "size": 62709
     },
     {
       "path": "creative/CROSS_NPC_STORY_CHAIN_04_THREE_PROMISES_BY_NOON.md",
@@ -413,6 +418,11 @@
       "size": 8002
     },
     {
+      "path": "creative/CULTURAL_NOTE_08_THE_SALT_WORKERS_RULE_OF_NEUTRAL_NAMES.md",
+      "sha": "15f3cda68bf9ab503b33eaf94b845cded3917491",
+      "size": 3025
+    },
+    {
       "path": "creative/CYCLE_02_TWENTY_FRONT_LEDGER.md",
       "sha": "8be0e281185a166641031e9e9ba6788e04c6abe8",
       "size": 8778
@@ -483,6 +493,26 @@
       "size": 6948
     },
     {
+      "path": "creative/CYCLE_16_TWENTY_FRONT_LEDGER.md",
+      "sha": "c0548313a90df4a377bedc91cbb198bb3b970d9f",
+      "size": 8624
+    },
+    {
+      "path": "creative/CYCLE_17_TWENTY_FRONT_LEDGER.md",
+      "sha": "ac89821ae940a499514a07eb270d017b3130a4b3",
+      "size": 8727
+    },
+    {
+      "path": "creative/DEEP_DOSSIER_01_THE_WEIGHT_BELOW_THREE_STONES.md",
+      "sha": "e4c1b10d9447947be042bcfdf726c077d8f9e4c2",
+      "size": 6487
+    },
+    {
+      "path": "creative/DEEP_DOSSIER_02_THE_UNFITTED_REMAINDER.md",
+      "sha": "21f9a245ec80a16311b6df1c47c3d6f8bf493da9",
+      "size": 7491
+    },
+    {
       "path": "creative/DIALOGUE_BANK_02_SITUATIONAL_RESPONSES.md",
       "sha": "5331e17122b4e92513118f2afb42bd19bb014508",
       "size": 15809
@@ -531,6 +561,11 @@
       "path": "creative/INDEPENDENT_OBSERVER_07_THE_ORVEN_NIGHT_COUNT.md",
       "sha": "afb1a1689dd2e60488cc2f703c825bcbc0ee4608",
       "size": 3628
+    },
+    {
+      "path": "creative/INDEPENDENT_OBSERVER_08_THE_SALT_CUTTERS_DRAWINGS.md",
+      "sha": "1cdb5da4b3140397d6480faf18bc47ba46059741",
+      "size": 2690
     },
     {
       "path": "creative/INTEGRATION_GUIDE_FOR_CORE.md",
@@ -588,6 +623,21 @@
       "size": 6223
     },
     {
+      "path": "creative/IRVEN_NOTE_04_THE_LEAF_THAT_CAME_BEFORE_ITS_COPY.md",
+      "sha": "4b30857220d5a7f39c6f418c8ad36e8489638c74",
+      "size": 6001
+    },
+    {
+      "path": "creative/IRVEN_NOTE_05_THE_WEIGHT_WITHOUT_DIRECTION.md",
+      "sha": "453db07dc5d4667836d360c72a839e0017628b46",
+      "size": 3940
+    },
+    {
+      "path": "creative/IRVEN_NOTE_06_THE_OBJECT_WITHOUT_A_SIDE.md",
+      "sha": "9f99a2424e010e88655a9359dbdca4f2987c58e6",
+      "size": 5193
+    },
+    {
       "path": "creative/LETTER_01_ILMA_TEV_TO_BOREN_ESH.md",
       "sha": "a36e8d83de057643037fb21f6d27254a90dc5613",
       "size": 5031
@@ -628,6 +678,11 @@
       "size": 23377
     },
     {
+      "path": "creative/MANUSCRIPT_FRAGMENT_01_THE_GRAMMAR_OF_UNDERSTONE.md",
+      "sha": "aa206af1b012fddabd633440de3a29c7bcbec410",
+      "size": 6520
+    },
+    {
       "path": "creative/MATERIAL_CULTURE_01_ORVEN_LAMP_SHIELDS_AND_FIELD_BASKETS.md",
       "sha": "7d50524e72571bd44dc143bfea6a529cac525be9",
       "size": 3702
@@ -659,8 +714,8 @@
     },
     {
       "path": "creative/README.md",
-      "sha": "5ad1104b05da1f72fc6a438eeee042a2743494ca",
-      "size": 41899
+      "sha": "6bc8ff16ae8c119d267200ab36105f58ab74b9e4",
+      "size": 45112
     },
     {
       "path": "creative/RECURRING_LOCATION_01_THE_ROOFTOP_TABLE.md",
@@ -843,6 +898,11 @@
       "size": 18150
     },
     {
+      "path": "creative/SKVOZNIK_SCENE_01_THE_PRICE_OF_AN_UNASKED_QUESTION.md",
+      "sha": "3c324f9190cc67e08f03e50f0b9384058dca8c2e",
+      "size": 5212
+    },
+    {
       "path": "creative/STORY_01_THE_EMPTY_PLACE.md",
       "sha": "88a1b4857c562f9c842b0ff6302fa6d7bfa63714",
       "size": 10504
@@ -968,6 +1028,16 @@
       "size": 5916
     },
     {
+      "path": "creative/STORY_26_THE_STONE_MENDER_AND_THE_UNFINISHED_DEPTH.md",
+      "sha": "8d875ed61e17367c1a42801829245e979213bf14",
+      "size": 5562
+    },
+    {
+      "path": "creative/STORY_27_THE_SHAPE_THAT_WOULD_NOT_FIT.md",
+      "sha": "c20666bc988a972a95638c4ebf017fb1725ef6f1",
+      "size": 3870
+    },
+    {
       "path": "creative/STORY_SEEDS.md",
       "sha": "deefe4483d2021b85e91b9c8a56a0a6b55ebc259",
       "size": 8910
@@ -979,8 +1049,8 @@
     },
     {
       "path": "creative/WORLD_BUILDING_MASTER_SUMMARY_AND_ROADMAP.md",
-      "sha": "22c9d09cf8c61b4c5f73cff5ddd0a0d0b37a3485",
-      "size": 130875
+      "sha": "8a21ea9f804b6c11deb2777ef2f667def121eef2",
+      "size": 137199
     },
     {
       "path": "creative/WORLD_CONTINUITY_AND_RELATIONSHIPS.md",
@@ -1246,6 +1316,11 @@
       "path": "creative/WORLD_REFERENCE_52_THE_DUSK_MOTH_AND_ITS_MEADOW_CYCLE.md",
       "sha": "65f6cdca55f62e3e518c76f513098b0b8cedd1e7",
       "size": 6307
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_53_NARHI_THE_UNFINISHED_SIGNAL.md",
+      "sha": "431bf46e2b455cbae9d75ef011d366e88099dad5",
+      "size": 5875
     }
   ]
 }
