@@ -3,7 +3,7 @@
 - [x] PR #39–#43 слиты в `main`; HEAD `b0ee8d1fe7b6cdc76f92dbe03522221ab33a5d8a`.
 - [x] Post-merge Validate run `48387088564` — SUCCESS: 84 core tests +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production dialogue 50/50 /71 turns; full suite 553 passed +61 subtests; Android bundle audit и compileall.
 - [x] Voice evaluation — 37 cases; advice memory lifecycle с provenance и SQLite restart tests merged.
-- [ ] PR #44 расширяет production dialogue с 50 до 75 сценариев /106 turns, voice evaluation с 37 до 52; добавляет честные границы для вопросов о сознании, а также физику, историю, искусство, этику, культуру и multi-turn continuity. CI ожидается.
+- [x] PR #44 расширяет production dialogue с 50 до 75 сценариев /106 turns, voice evaluation с 37 до 52; добавляет честные границы для вопросов о сознании, а также физику, историю, искусство, этику, культуру и multi-turn continuity. CI run 48455144382 — SUCCESS: 557 passed +61 subtests.
 - [ ] Продолжать расширение к 100–150/200 осмысленным production scenarios, включая память после restart, смену темы, несогласие, коррекцию, юмор и фактическую неопределённость.
 - [ ] Продолжить длинные memory/SQLite restart replay, advice-memory outcome chains, cross-platform parity и аудит `bot.py`/`core_engine.py`/fallback.
 - [ ] Открытые PR #14/#19/#24 аудировать отдельно: ветки существенно отстают от main; переносить только актуальные изолированные изменения.
