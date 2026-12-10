@@ -218,3 +218,10 @@ def test_unknown_followup_fallback_keeps_the_previous_thread_visible():
     )
     assert "пружину" in answer
     assert "механизм сломается" in answer
+
+
+
+def test_short_unknown_fallback_refers_to_the_actual_words():
+    answer = ordinary_fallback(502, "Синхронизация?")
+    assert "синхронизация" in answer.casefold()
+    assert "Я слушаю. Продолжай" not in answer
