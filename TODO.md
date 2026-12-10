@@ -1,3 +1,16 @@
+# Актуальный checkpoint — 2026-12-10, PR #62 слит
+
+- Main merge commit: `646b6d29e5c754bed41528ca7182595f35d7e30d`; PR #62: Improve offline reflections for natural philosophical questions.
+- PR #62 Validate CI run `48497579167` — SUCCESS: offline core, dialogue cases/chains, Android Python bundle audit, Python compileall, synthetic production conversations, full Python test suite и отчёт завершились успешно.
+- Исправлен пробел в offline fallback: философские темы теперь распознаются не только в формулировках «как ты думаешь»/«что такое», но и в естественных вопросах с вопросительным знаком, «разве», «может ли», «что значит». Тематический матчинг охватывает «человек измениться» и формы «смелый».
+- Добавлены четыре регрессионных проверки: «Свобода — это иллюзия?», «Может ли человек измениться?», «Разве время лечит?», «Что значит быть смелым?».
+- Изменены только `fallback_responses.py` и `tests/test_fallback_responses.py`; live AI, Telegram и сборки не запускались.
+- PR #61 также в main: shared creative retrieval root guard, merge SHA `448f45922c7fc7aaafa7e1d34f012e582dc95578`.
+- Основной следующий приоритет: проверять поведение как характер, а не только regex и количество сценариев. Следующий аудит должен смотреть на собственную позицию Сказа, аргументы и пересмотр мнения, юмор без навязчивости, естественную инициативу, разнообразие без случайных фраз, научную аккуратность и признание границ знаний.
+- Не использовать creative-черновики как воспоминания Сказа или книжный канон; не запускать live AI, Telegram polling, APK/Gradle или Windows EXE без отдельного разрешения.
+
+---
+
 # Актуальный checkpoint — 2026-12-10, PR #61 слит
 
 - Main merge commit: `448f45922c7fc7aaafa7e1d34f012e582dc95578`; PR #61: Guard shared local-chat creative retrieval path.
