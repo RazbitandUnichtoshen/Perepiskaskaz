@@ -68,12 +68,15 @@ class GameSession:
     version: int = 0
 
     @classmethod
-    def new(cls, player_id: int, campaign: Campaign) -> "GameSession":
+    def new(cls, player_id: int, campaign: Campaign, allow_unpublished: bool = False) -> "GameSession":
         campaign.validate()
-        if not campaign.enabled:
+        if not campaign.enabled and not allow_unpublished:
             raise ValueError("Campaign is not published")
+        player_id = int(player_id)
+        if player_id <= 0:
+            raise ValueError("player_id must be a positive Telegram user ID")
         return cls(
-            player_id=int(player_id),
+            player_id=player_id,
             campaign_id=campaign.campaign_id,
             status="active",
             scene_id=campaign.start_scene_id,
