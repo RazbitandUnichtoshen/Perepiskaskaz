@@ -1,5 +1,14 @@
 # Изменения рабочего цикла — 2026-12-09
 
+## 2026-12-10 — PR #51 merged: persisted continuity reaches production prompt
+
+- PR #51 merged to main at `5dfadeb913baf16d4612b602d2b849e37171c904`.
+- Added a synthetic end-to-end regression: seed personal continuity in SQLite, reopen the database, run the real `bot.respond()` path and verify that the current user's promise enters the prompt while another user's private memory stays out.
+- This complements existing tests for fresh-interpreter recovery, WAL crash/rollback, advice provenance, revision history and idempotent replay; no duplicate storage-only tests were added.
+- Post-merge Validate run `48464229738` — SUCCESS: core 86 +61 subtests; 150/150 single; 71/71 chains /354 turns; production 100/100 /139 turns; full pytest 575 +61 subtests; Android bundle audit, compileall and synthetic replay passed.
+- All test data is synthetic; no private conversation archive was read.
+
+
 ## 2026-12-10 — PR #50 merged: local output sanitation with creative event preservation
 
 - PR #50 merged to main at `415112bee8a8fa1bfe940e6b075467faf7601d58`.
