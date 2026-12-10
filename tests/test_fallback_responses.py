@@ -188,7 +188,8 @@ def test_personal_offline_reflections_cover_trust_curiosity_and_memory():
     )
     for message, expected in cases:
         answer = ordinary_fallback(78, message)
-        assert expected in answer.casefold(), (message, answer)
+        expected_terms = expected if isinstance(expected, tuple) else (expected,)
+        assert any(term in answer.casefold() for term in expected_terms), (message, answer)
         assert "как искусственный интеллект" not in answer.casefold()
 
 
