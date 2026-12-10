@@ -1,3 +1,14 @@
+## 2026-12-10 — router tests добавлены, полный CI прошёл
+
+- Добавлен tests/test_telegram_game_router.py: проверка callback payloads и private-chat guard.
+- Последний полный CI run 48515190503 на commit 0806e11f30ec49f9453ad6fc6be8ed84127a7a83 — SUCCESS.
+- Прошли deterministic core tests, dialogue evaluation, Android Python bundle audit, compileall, synthetic conversations и полный pytest.
+- Creative baseline остаётся 265 файлов; после цикла 18 новых изменений не обнаружено.
+- Telegram router подключён к существующему polling; кампания остаётся disabled для публичных игроков и доступна владельцу для playtest.
+- Живой Telegram smoke-test и deploy не выполнялись.
+
+---
+
 ## 2026-12-10 — Telegram game router подключён, CI зелёный
 
 - Интегрирован игровой router в существующий Telegram bot.py и polling; второго бота и новых API credentials нет.

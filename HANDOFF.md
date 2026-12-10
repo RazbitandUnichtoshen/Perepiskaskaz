@@ -1,3 +1,12 @@
+# Checkpoint — 2026-12-10: Telegram router tests passed
+
+- Добавлен tests/test_telegram_game_router.py: проверка длины callback_data и запрет игровых действий вне личного чата.
+- Последний полный CI успешно завершён: run 48515190503, commit 0806e11f30ec49f9453ad6fc6be8ed84127a7a83. Прошли router tests, Android bundle audit, compileall, synthetic conversations и полный pytest.
+- Creative baseline остаётся 265 файлов; последняя сверка не обнаружила новых/изменённых материалов после цикла 18.
+- Публичная кампания всё ещё выключена; владелец может тестировать черновик. Live Telegram smoke-test и фактический deploy не выполнялись.
+
+---
+
 # Checkpoint — 2026-12-10: Telegram game router integrated, creative audit updated
 
 - Игровой режим подключён к существующему bot.py и его polling. Второй бот/процесс не создавался; используются текущие credentials и AI Gateway.
