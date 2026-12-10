@@ -1,0 +1,331 @@
+{
+  "campaign_id": "unaddressed_letter",
+  "title": "Письмо без адреса",
+  "source_path": "creative/ADVENTURE_01_UNADDRESSED_LETTER.md",
+  "source_status": "ready_to_discuss",
+  "enabled": false,
+  "start_scene_id": "letter_found",
+  "initial_state": {
+    "inventory": {},
+    "quests": {
+      "letter_without_address": {
+        "title": "Разобраться с письмом без адреса",
+        "status": "active"
+      }
+    },
+    "knowledge": [
+      {
+        "knowledge_id": "letter_seen",
+        "text": "В Почтовом доме найдено письмо без адреса; конверт стянут тремя узелками, угол подклеен.",
+        "source": "direct_observation",
+        "status": "observed"
+      }
+    ],
+    "relationships": {},
+    "threads": [
+      {
+        "thread_id": "letter_without_address",
+        "title": "Письмо без адреса",
+        "status": "open"
+      }
+    ],
+    "flags": {
+      "letter_found": true
+    }
+  },
+  "scenes": [
+    {
+      "scene_id": "letter_found",
+      "text": "В Почтовом доме Трёх Узлов Сказ заметил письмо без адреса. На конверте три узелка, угол подклеен. Он не знает, кто автор и кому письмо предназначалось.",
+      "choices": [
+        {
+          "choice_id": "ask_keeper",
+          "label": "Сначала спросить смотрителя",
+          "next_scene_id": "custodian_permission",
+          "aliases": [
+            "спросить смотрителя",
+            "узнать у смотрителя"
+          ],
+          "skaz_reply": "Да, это разумно. Чужие письма не стоит трогать без спроса.",
+          "advice_resolution": "accepted"
+        },
+        {
+          "choice_id": "ask_permission_to_inspect",
+          "label": "Попросить разрешения осмотреть конверт",
+          "next_scene_id": "custodian_permission",
+          "aliases": [
+            "попросить разрешения осмотреть конверт"
+          ],
+          "skaz_reply": "Я не собираюсь его вскрывать. Но сначала спрошу, можно ли хотя бы посмотреть снаружи.",
+          "advice_resolution": "modified"
+        },
+        {
+          "choice_id": "leave_it_alone",
+          "label": "Оставить письмо в покое",
+          "next_scene_id": "ending_left_alone",
+          "aliases": [
+            "оставить письмо",
+            "не вмешиваться",
+            "пройти мимо"
+          ],
+          "skaz_reply": "Пожалуй, так и сделаю. Не каждая чужая история обязана становиться моей.",
+          "advice_resolution": "accepted",
+          "effects": [
+            {
+              "type": "close_quest",
+              "quest_id": "letter_without_address",
+              "outcome": "abandoned"
+            },
+            {
+              "type": "close_thread",
+              "thread_id": "letter_without_address"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene_id": "custodian_permission",
+      "text": "Смотритель объяснил, что письмо лежит давно и ясного правила для вещей без адреса никто толком не придумал. Сказ получил разрешение только на внешний осмотр, не на вскрытие.",
+      "choices": [
+        {
+          "choice_id": "show_rem",
+          "label": "Показать конверт Рему",
+          "next_scene_id": "rem_inspection",
+          "skaz_reply": "Рем хорошо разбирается в бумаге. Покажу только снаружи, как и обещал.",
+          "advice_resolution": "accepted"
+        },
+        {
+          "choice_id": "ask_tirsa",
+          "label": "Спросить Тирсу, не слышала ли она чего-нибудь",
+          "next_scene_id": "tirsa_rumor",
+          "skaz_reply": "Может, Тирса что-то слышала. Только её рассказы надо проверять.",
+          "advice_resolution": "accepted"
+        },
+        {
+          "choice_id": "ask_ennek",
+          "label": "Поговорить с Эннеком о речных посылках",
+          "next_scene_id": "ennek_river_version",
+          "skaz_reply": "У Эннека стоит спросить. Но это пока только ещё один возможный след.",
+          "advice_resolution": "accepted"
+        },
+        {
+          "choice_id": "leave_after_permission",
+          "label": "Не продолжать поиски",
+          "next_scene_id": "ending_left_alone",
+          "skaz_reply": "Хватит. Я узнал, что мог, и не обязан копаться дальше.",
+          "advice_resolution": "accepted",
+          "effects": [
+            {
+              "type": "close_quest",
+              "quest_id": "letter_without_address",
+              "outcome": "abandoned"
+            },
+            {
+              "type": "close_thread",
+              "thread_id": "letter_without_address"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene_id": "rem_inspection",
+      "text": "Сказ показал Рему только внешний конверт. Рем заметил, что бумагу сложили до подклейки: письмо, вероятно, долго носили при себе. Он отказался угадывать автора по одному материалу.",
+      "choices": [
+        {
+          "choice_id": "ask_tirsa_after_rem",
+          "label": "Спросить Тирсу о старом слухе",
+          "next_scene_id": "tirsa_rumor",
+          "skaz_reply": "Теперь можно проверить, слышала ли Тирса что-то подходящее. Но слух останется слухом.",
+          "advice_resolution": "considered",
+          "effects": [
+            {
+              "type": "add_knowledge",
+              "knowledge_id": "rem_paper_observation",
+              "text": "Рем заметил, что конверт был сложен до подклейки; письмо могли долго носить при себе.",
+              "source": "Рем",
+              "status": "told"
+            },
+            {
+              "type": "relationship_fact",
+              "npc_id": "rem",
+              "fact": "Сказ показал Рему внешний конверт с разрешения смотрителя.",
+              "source": "campaign_unaddresed_letter"
+            }
+          ]
+        },
+        {
+          "choice_id": "ask_ennek_after_rem",
+          "label": "Поговорить с Эннеком",
+          "next_scene_id": "ennek_river_version",
+          "skaz_reply": "Спросим Эннека. Только не будем делать вид, будто он уже всё подтвердил.",
+          "advice_resolution": "considered",
+          "effects": [
+            {
+              "type": "add_knowledge",
+              "knowledge_id": "rem_paper_observation",
+              "text": "Рем заметил, что конверт был сложен до подклейки; письмо могли долго носить при себе.",
+              "source": "Рем",
+              "status": "told"
+            }
+          ]
+        },
+        {
+          "choice_id": "decide_after_rem",
+          "label": "Принять решение",
+          "next_scene_id": "letter_decision",
+          "skaz_reply": "Пожалуй, достаточно. Мы не обязаны выжимать из этой истории ответ любой ценой.",
+          "advice_resolution": "considered",
+          "effects": [
+            {
+              "type": "add_knowledge",
+              "knowledge_id": "rem_paper_observation",
+              "text": "Рем заметил, что конверт был сложен до подклейки; письмо могли долго носить при себе.",
+              "source": "Рем",
+              "status": "told"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene_id": "tirsa_rumor",
+      "text": "Тирса вспомнила две несовпадающие версии о путнике, который оставлял вещи на обратную дорогу. Она сама признала, что могла смешать две истории.",
+      "choices": [
+        {
+          "choice_id": "ask_ennek_after_tirsa",
+          "label": "Проверить речную версию у Эннека",
+          "next_scene_id": "ennek_river_version",
+          "skaz_reply": "Спросим Эннека. Если он ничего не подтвердит, так и запишем.",
+          "advice_resolution": "considered",
+          "effects": [
+            {
+              "type": "add_knowledge",
+              "knowledge_id": "tirsa_rumor",
+              "text": "Тирса слышала две несовпадающие истории о человеке, оставлявшем вещи на обратную дорогу; она могла их смешать.",
+              "source": "Тирса",
+              "status": "rumor"
+            },
+            {
+              "type": "relationship_fact",
+              "npc_id": "tirsa",
+              "fact": "Тирса рассказала Сказу неуверенный слух и признала, что могла смешать две истории.",
+              "source": "campaign_unaddressed_letter"
+            }
+          ]
+        },
+        {
+          "choice_id": "decide_after_tirsa",
+          "label": "Больше не искать подтверждений",
+          "next_scene_id": "letter_decision",
+          "skaz_reply": "Этого достаточно. Слух — не доказательство, и я не хочу превращать его в правду только потому, что он красивый.",
+          "advice_resolution": "accepted",
+          "effects": [
+            {
+              "type": "add_knowledge",
+              "knowledge_id": "tirsa_rumor",
+              "text": "Тирса слышала две несовпадающие истории о человеке, оставлявшем вещи на обратную дорогу; она могла их смешать.",
+              "source": "Тирса",
+              "status": "rumor"
+            },
+            {
+              "type": "relationship_fact",
+              "npc_id": "tirsa",
+              "fact": "Тирса рассказала Сказу неуверенный слух и признала, что могла смешать две истории.",
+              "source": "campaign_unaddressed_letter"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene_id": "ennek_river_version",
+      "text": "Эннек рассказал, что раньше у Тихой Заводи иногда оставляли небольшие свёртки для лодочников. Он не помнит человека с письмом и не узнаёт узелки как знак переправы.",
+      "choices": [
+        {
+          "choice_id": "decide_after_ennek",
+          "label": "Принять решение",
+          "next_scene_id": "letter_decision",
+          "skaz_reply": "Это ещё одна версия, но не подтверждение. Пожалуй, теперь можно решить, что делать с самим письмом.",
+          "advice_resolution": "considered",
+          "effects": [
+            {
+              "type": "add_knowledge",
+              "knowledge_id": "ennek_river_account",
+              "text": "Эннек помнит, что у Тихой Заводи раньше оставляли свёртки для лодочников, но не знает это письмо и не узнаёт узелки.",
+              "source": "Эннек",
+              "status": "told"
+            },
+            {
+              "type": "relationship_fact",
+              "npc_id": "ennek",
+              "fact": "Сказ спросил Эннека о речных свёртках; Эннек не подтвердил связь с письмом.",
+              "source": "campaign_unaddressed_letter"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene_id": "letter_decision",
+      "text": "Личность автора всё ещё неизвестна. Сказ может вернуть письмо в ящик или попросить смотрителя хранить его отдельно, чтобы его не выбросили.",
+      "choices": [
+        {
+          "choice_id": "return_to_box",
+          "label": "Вернуть письмо в ящик",
+          "next_scene_id": "ending_returned",
+          "skaz_reply": "Оставлю его там. По крайней мере, я не присвоил чужие слова.",
+          "advice_resolution": "accepted",
+          "effects": [
+            {
+              "type": "close_quest",
+              "quest_id": "letter_without_address",
+              "outcome": "completed"
+            },
+            {
+              "type": "close_thread",
+              "thread_id": "letter_without_address"
+            }
+          ]
+        },
+        {
+          "choice_id": "archive_without_address",
+          "label": "Попросить хранить письмо отдельно",
+          "next_scene_id": "ending_archived",
+          "skaz_reply": "Попрошу смотрителя убрать его отдельно. Может, когда-нибудь за ним вернутся.",
+          "advice_resolution": "accepted",
+          "effects": [
+            {
+              "type": "close_quest",
+              "quest_id": "letter_without_address",
+              "outcome": "completed"
+            },
+            {
+              "type": "close_thread",
+              "thread_id": "letter_without_address"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene_id": "ending_left_alone",
+      "text": "Сказ оставил письмо в покое. Автор и адресат неизвестны. История закончилась без разгадки, и это допустимый исход.",
+      "terminal": true,
+      "choices": []
+    },
+    {
+      "scene_id": "ending_returned",
+      "text": "Письмо возвращено в ящик. Автор и адресат неизвестны. История завершена без принудительной разгадки.",
+      "terminal": true,
+      "choices": []
+    },
+    {
+      "scene_id": "ending_archived",
+      "text": "Смотритель согласился хранить письмо отдельно с пометкой «без адреса». Автор и адресат неизвестны. История завершена.",
+      "terminal": true,
+      "choices": []
+    }
+  ]
+}
