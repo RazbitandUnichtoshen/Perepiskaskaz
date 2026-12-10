@@ -4,7 +4,8 @@
 - [x] Main regression: core 86 +61 subtests; 150/150 single; 71/71 chains /354 turns; production 100/100 /139 turns; full pytest 571 +61 subtests; Android bundle audit, compileall and synthetic replay passed.
 - [x] PR #49: +20 single-turn cross-domain cases, +5 multi-turn reasoning chains, voice review corpus 72 synthetic cases.
 - [x] False conflict on «другому» fixed; quarrel stems and apology priority covered. Promise/secret/harm ethical tradeoffs routed to reasoning.
-- [ ] PR #50: sanitize local model output; remove leaked role/think/placeholder markers while preserving `[[SKAZ_LIFE_EVENT ...]]` until creative_life validates and consumes it. Add unit and adapter tests; CI pending.
+- [x] PR #50 code validated at SHA `c4912ea87d45ff13720290b3652f634382b64cf0`; Validate run `48463167342` SUCCESS: full pytest 574 +61 subtests, 150/150 single, 71/71 chains, production 100/100 /139 turns, Android bundle audit and compileall passed. Sanitizer preserves `[[SKAZ_LIFE_EVENT ...]]` until creative_life validates and consumes it.
+- [ ] Merge PR #50 after final documentation-sync HEAD passes CI.
 - [ ] Long continuity/SQLite restart replay: multi-session context, provenance, no duplicate events, advice outcomes only from direct evidence.
 - [ ] Cross-platform parity: shared synthetic scenarios on Windows/Android; physical smoke tests remain unverified.
 - [ ] Do not run live OpenRouter/Telegram, local Qwen benchmark, APK/Gradle or Windows EXE without explicit owner approval.
