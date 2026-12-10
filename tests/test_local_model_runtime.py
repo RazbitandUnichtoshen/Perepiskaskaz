@@ -72,3 +72,36 @@ def test_ollama_timeout_setting_is_bounded_and_invalid_value_falls_back(monkeypa
     assert local_model._ollama_timeout_seconds() == 10
     monkeypatch.setenv("SKAZ_OLLAMA_TIMEOUT_SECONDS", "9999")
     assert local_model._ollama_timeout_seconds() == 600
+
+
+
+def test_litert_timeout_still_disables_broken_bridge_until_restart(monkeypatch):
+    monkeypatch.delenv("SKAZ_LOCAL_PROVIDER", raising=False)
+    monkeypatch.setenv("SKAZ_LOCAL_LLM_AVAILABLE", "1")
+    real_wait_for = asyncio.wait_for
+    observed = {}
+
+    async def short_wait(coro, timeout):
+        observed["configured_timeout"] = timeout
+        return await real_wait_for(coro, timeout=0.01)
+
+    monkeypatch.setattr(local_model.asyncio, "wait_for", short_wait)
+    events = []
+
+    def slow_response(system, prompt):
+        time.sleep(0.12)
+        return "late"
+
+    result = asyncio.run(local_model.local_model_response_async(
+        "system",
+        "hello",
+        response_fn=slow_response,
+        diagnostic=lambda name, **fields: events.append((name, fields)),
+    ))
+
+    assert result == ""
+    assert observed["configured_timeout"] == 18
+    assert "SKAZ_LOCAL_LLM_AVAILABLE" not in local_model.os.environ
+    assert events[-1][0] == "local_model_timeout"
+    assert events[-1][1]["retryable"] is False
+    assert events[-1][1]["disabled_until_restart"] is True
