@@ -1,13 +1,13 @@
-# Текущий статус — 2026-12-10, после PR #44
+# Текущий статус — 2026-12-10, после PR #47
 
-- [x] PR #39–#44 слиты; последний проверенный кодовый baseline `5eb26588aba84020a59227304aee22e69422a104`. Docs-only PR #45 merged at `cd3db4fccb8f86c7034cc62a9f630d1c84703f31`; post-merge Validate run `48455964973` — SUCCESS. Перед работой сверять фактический main HEAD.
-- [x] Post-merge Validate run 48455523134 — SUCCESS: 84 core tests +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production dialogue 75/75 /106 turns; voice evaluation 52 cases; full pytest 557 passed +61 subtests; Android bundle audit, compileall и synthetic production replay.
-- [x] PR #44 добавил междисциплинарные и философские сценарии, честные границы для вопросов о сознании и протокол анти-зависания в DEVELOPMENT_RULES.md.
+- [x] PR #39–#47 слиты; последний проверенный кодовый baseline c503abcc3e198cfd5658db3c9c335b29dd18be70. Перед работой сверять фактический main HEAD.
+- [x] Post-merge Validate run 48457473972 — SUCCESS: 84 core tests +61 subtests; 150/150 single cases; 71/71 chains /354 turns; production dialogue 75/75 /106 turns; voice evaluation 52 cases; full pytest 567 passed +61 subtests; Android bundle audit, compileall и synthetic production replay.
+- [x] PR #47: retryable Ollama transport failures/timeouts, 45s default timeout (10–600 configurable), fail-closed LiteRT, safe diagnostics metadata, 16 local Qwen synthetic scenarios /20 turns and local benchmark CLI. No real inference was run.
 - [ ] Расширять production-pipeline corpus к 100–150/200 качественным сценариям: длинная память, SQLite restart, разнообразие ответов, смена темы, несогласие, поправки, юмор и фактическая неопределённость.
 - [ ] Продолжить длинные memory/SQLite restart replay и advice-memory outcome chains; проверять, что исходы не додумываются и не дублируются.
-- [ ] Аудировать PR #14/#19/#24 по частям: ветки отстают от main и mergeable=false; не вливать целиком.
+- [ ] Аудировать PR #14/#19/#24 по частям: ветки отстают от main и mergeable=false; не вливать целиком. PR #24 local Ollama recovery/benchmark уже выборочно перенесены в PR #47.
 - [ ] Продолжить cross-platform parity и owner-panel проверки. Физические Android/Windows smoke tests не подтверждены.
-- [ ] Live OpenRouter/Telegram не запускать без необходимости; APK/EXE не собирать без прямого разрешения владельца.
+- [ ] Live OpenRouter/Telegram не запускать без необходимости; локальный Qwen benchmark не запускать без прямого разрешения; APK/EXE не собирать без прямого разрешения владельца.
 
 
 ## Историческая запись до PR #35–#38

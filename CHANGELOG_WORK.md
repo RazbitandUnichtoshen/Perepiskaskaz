@@ -4,6 +4,17 @@
 
 
 
+
+## 2026-12-10 — восстановление локального Ollama и Qwen benchmark
+
+- PR #47: временные transport errors и timeout Ollama больше не выключают local provider до перезапуска; следующий ход может повторить попытку.
+- HTTP timeout и async guard используют один параметр: 45 секунд по умолчанию, границы 10–600. При timeout worker сохраняет lock до завершения, поэтому параллельный inference не запускается.
+- Android LiteRT-LM сохраняет fail-closed поведение при ошибке/timeout Java Engine.
+- Diagnostics allowlist включает только безопасные operational поля backend/timeout/retryable/disabled_until_restart; prompts и тексты диалогов не добавляются.
+- Добавлен local-only synthetic benchmark: 16 сценариев /20 ходов, exact Ollama model tag, качество/повторы/latency и JSON report. Реальный inference и автоматический model-download workflow не запускались.
+- PR #47 CI и post-merge Validate run 48457473972 — SUCCESS: 567 passed +61 subtests.
+
+
 ## 2026-12-10 — 75 диалоговых сценариев и честные границы о сознании
 
 - PR #44 расширяет production synthetic dialogue с 50 до 75 сценариев /106 turns и voice evaluation с 37 до 52 кейсов.
