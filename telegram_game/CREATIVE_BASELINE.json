@@ -1,0 +1,1251 @@
+{
+  "schema_version": 1,
+  "repository": "RazbitandUnichtoshen/Perepiskaskaz",
+  "branch": "main",
+  "baseline_commit": "bce6f67f7bd409873156b49efe0a459077040b7e",
+  "captured_on": "2026-12-10",
+  "file_count": 248,
+  "note": "SHA baseline for change detection only. Every new or changed file must be read in full before interpretation. This is not a content audit or approval register.",
+  "files": [
+    {
+      "path": "creative/ADVENTURE_01_UNADDRESSED_LETTER.md",
+      "sha": "56fab4358080334077c474ce9c4e7d1bc16a3ee7",
+      "size": 10931
+    },
+    {
+      "path": "creative/ADVENTURE_02_ROAD_THAT_REMEMBERS.md",
+      "sha": "bdafa244b2a4f80dcf89d6ae5678364c7dff68ab",
+      "size": 44169
+    },
+    {
+      "path": "creative/ADVENTURE_03_LAST_FIRE_AT_THE_FERRY.md",
+      "sha": "0c8cc429613561195ae4f6a949a55de842ff6d6b",
+      "size": 32431
+    },
+    {
+      "path": "creative/ADVENTURE_04_THE_WRONG_PARCEL.md",
+      "sha": "18be9471036b6f9838a840da5c54fdd5a341f1ca",
+      "size": 17987
+    },
+    {
+      "path": "creative/ADVENTURE_05_A_DAY_WITHOUT_STORIES.md",
+      "sha": "0d9584a4594e11b469087f84d192d6718306337f",
+      "size": 17073
+    },
+    {
+      "path": "creative/ADVENTURE_06_NEIGHBOR_IN_THE_RAIN.md",
+      "sha": "08d44776d8121d739eb3db6d1b65162a1f5d2a1c",
+      "size": 20143
+    },
+    {
+      "path": "creative/ADVENTURE_07_MARKET_OF_UNPAIRED_THINGS.md",
+      "sha": "fecfcc16998c1fa7f22b04fbdddc5c4d9420fc52",
+      "size": 20424
+    },
+    {
+      "path": "creative/ADVENTURE_08_BENCH_FOR_THOSE_WHO_WAIT.md",
+      "sha": "33e9ac8d9235790b51f33a8a23f93306bcf8ef52",
+      "size": 20381
+    },
+    {
+      "path": "creative/ADVENTURE_09_TWO_TASKS_ONE_PROMISE.md",
+      "sha": "6730fff5ca33054a8828a282d1d21f124f43b7b7",
+      "size": 10455
+    },
+    {
+      "path": "creative/ADVENTURE_10_NOT_EVERYTHING_ALONE.md",
+      "sha": "838f4df64bd70dbda9eee36b907238b8d457afff",
+      "size": 13663
+    },
+    {
+      "path": "creative/ADVENTURE_11_TABLE_BY_THE_BACK_WALL.md",
+      "sha": "e2b877ca40f52b8aab139ec81e204a669708d587",
+      "size": 13559
+    },
+    {
+      "path": "creative/ADVENTURE_12_TOO_LOUD_MORNING.md",
+      "sha": "d57db2adf045b28bf82dd91f05a8e63ef09056a4",
+      "size": 13497
+    },
+    {
+      "path": "creative/ADVENTURE_13_WIND_CHANGES_THE_RULES.md",
+      "sha": "55f009b4b6171505c40b6d4786f51232387bbba3",
+      "size": 19051
+    },
+    {
+      "path": "creative/ADVENTURE_14_THE_PART_THAT_WAS_MISSING.md",
+      "sha": "c12cdcff8b591105253b95925bc8476c5b0b8610",
+      "size": 17431
+    },
+    {
+      "path": "creative/ADVENTURE_15_THE_BOAT_NO_ONE_LEFT.md",
+      "sha": "132703febe03a9a0e9a07be92f0da1de4d005b40",
+      "size": 19292
+    },
+    {
+      "path": "creative/ADVENTURE_16_A_WORD_FOR_THE_LIGHT.md",
+      "sha": "9764d97b305f1f18732063d6d08ff69f631c96c1",
+      "size": 18495
+    },
+    {
+      "path": "creative/ADVENTURE_17_MAP_DRAWN_FROM_MEMORY.md",
+      "sha": "e65968fa9fafaa07366ab74a7107e95d4104d304",
+      "size": 16507
+    },
+    {
+      "path": "creative/ADVENTURE_18_THE_DOG_WHO_KNEW_SHORTCUTS.md",
+      "sha": "138b5f5b3fd25047064f373fa7e161bfbe22b31f",
+      "size": 18290
+    },
+    {
+      "path": "creative/ADVENTURE_19_ATLAS_OF_UNRECORDED_SOUNDS.md",
+      "sha": "891cfb4b71a03e3d10dbacb401a35987afc6eb5a",
+      "size": 16203
+    },
+    {
+      "path": "creative/ADVENTURE_20_A_PLACE_FOR_ONE_MORE_THING.md",
+      "sha": "cb4ee394474fd00b1cf29ab7e2c451aff886ca60",
+      "size": 17597
+    },
+    {
+      "path": "creative/ADVENTURE_21_SOMEONE_ELSES_SHIFT.md",
+      "sha": "0509e778ff943c27591769f94a905fdf27d1dc78",
+      "size": 16562
+    },
+    {
+      "path": "creative/ADVENTURE_22_LAST_EVENING_BEFORE_THE_ROAD.md",
+      "sha": "78b666723fc1ab1bae1ba1b1dee137d7f07a021f",
+      "size": 18592
+    },
+    {
+      "path": "creative/ADVENTURE_23_LUNCH_EVERYONE_UNDERSTOOD_DIFFERENTLY.md",
+      "sha": "41727618cd6aec318d1f438e171f73dd654e445e",
+      "size": 19899
+    },
+    {
+      "path": "creative/ADVENTURE_24_A_DAY_SKAZ_KEPT_FOR_HIMSELF.md",
+      "sha": "73ee9c5527fb363f958fc6ae903bcbdf69d8f38e",
+      "size": 16049
+    },
+    {
+      "path": "creative/ADVENTURE_25_ROAD_WITHOUT_SPARE_WHEEL.md",
+      "sha": "6ce4ca6cd23aea656af4779b4da67c7f79ee8f61",
+      "size": 21504
+    },
+    {
+      "path": "creative/ADVENTURE_26_NOT_ON_EVERYONES_BEHALF.md",
+      "sha": "9890d9e2c4e28f3b168b37b1fab1d9be52d518b7",
+      "size": 20840
+    },
+    {
+      "path": "creative/ADVENTURE_27_THE_PATH_NOT_ON_THE_SIGNPOST.md",
+      "sha": "b086484aa05077db35acf78ba0d37ade0faccbde",
+      "size": 10464
+    },
+    {
+      "path": "creative/ADVENTURE_28_THE_HOUSE_THAT_MEASURED_WIND.md",
+      "sha": "8c03fcc9359b0a608df42edb38ee35925ecd1626",
+      "size": 9559
+    },
+    {
+      "path": "creative/ADVENTURE_29_THE_NIGHT_THE_LANTERNS_WENT_OUT.md",
+      "sha": "2f373ac38b6f5165b544a1cc0f68fbeb8861adbc",
+      "size": 11563
+    },
+    {
+      "path": "creative/ADVENTURE_30_THE_PLAY_WITHOUT_A_FINISHED_SCRIPT.md",
+      "sha": "30d677cfcfe34d02dbc6f3e1275e41f9a68cc57d",
+      "size": 15569
+    },
+    {
+      "path": "creative/ADVENTURE_31_THE_PORTRAIT_NO_ONE_COMMISSIONED.md",
+      "sha": "56da1660c420f417cb09ea3ae1ecc4ec4ff750dd",
+      "size": 14792
+    },
+    {
+      "path": "creative/ADVENTURE_32_THE_CLOCK_THAT_WAS_SEVEN_MINUTES_LATE.md",
+      "sha": "b884534364b1fee90b4fab33664c44586425d2d1",
+      "size": 12529
+    },
+    {
+      "path": "creative/ADVENTURE_33_THE_STREET_WITH_THREE_NAMES.md",
+      "sha": "0d679a8cd6c9f77274f5322a0db02c2c8692d8cb",
+      "size": 11246
+    },
+    {
+      "path": "creative/ADVENTURE_34_THE_HOUR_WITHOUT_NOISE.md",
+      "sha": "6015d18c8cfe97fed4e0b9c938813466b8bdef0f",
+      "size": 13860
+    },
+    {
+      "path": "creative/ARCHAEOLOGY_NOTE_01_THE_TWO_MORTAR_LINES.md",
+      "sha": "dfa12fdf8d883d98a2cd8d91b7fe8e8f2797e8e9",
+      "size": 5808
+    },
+    {
+      "path": "creative/ARCHIVE_CATALOG_01_THE_LEDGER_OF_ADAR_KESH.md",
+      "sha": "933c610d2934077893c2afbb2c1aa04fc26daddd",
+      "size": 7914
+    },
+    {
+      "path": "creative/ARCHIVE_FRAGMENT_02_THE_CISTERN_ACCOUNT_BOOK.md",
+      "sha": "9326bb02155eebfb2635b028c4cd0ee287d7d62a",
+      "size": 5301
+    },
+    {
+      "path": "creative/ARCHIVE_FRAGMENT_03_THE_TWO_ROAD_MARKS.md",
+      "sha": "360c0c0c45673f8650beb1eeaeeba20a47d4c848",
+      "size": 4830
+    },
+    {
+      "path": "creative/ARCHIVE_FRAGMENT_04_THE_TALLY_OF_REED_CUTTERS.md",
+      "sha": "0d14ef58f1f8261b50f5b9b6ad29a9d31d4f282c",
+      "size": 4009
+    },
+    {
+      "path": "creative/ARCHIVE_FRAGMENT_05_THE_NIGHT_COLLECTION_TALLY.md",
+      "sha": "623a4ddbfcff89834c9f91c424ebe4829b527136",
+      "size": 2717
+    },
+    {
+      "path": "creative/ARCHIVE_FRAGMENT_06_THE_MOORING_DISPUTE.md",
+      "sha": "4672d4c5213f7f071de36070b8efade8074eea94",
+      "size": 2681
+    },
+    {
+      "path": "creative/ARCHIVE_FRAGMENT_07_THE_THIRD_CISTERN_MARK.md",
+      "sha": "f192963cf01865faf277382dbf8dc61f9dd73ee6",
+      "size": 3091
+    },
+    {
+      "path": "creative/ARCHIVE_FRAGMENT_08_THE_SEED_COURT_TALLY.md",
+      "sha": "327ed3a199a2cc2b82e6f0545629cda13d4c18bb",
+      "size": 2958
+    },
+    {
+      "path": "creative/ARCHIVE_FRAGMENT_09_THE_LEDGER_OF_UPPER_SHELF_REPAIRS.md",
+      "sha": "f2e43f2d7da1ec8864e30c21308529ed4ef67567",
+      "size": 3490
+    },
+    {
+      "path": "creative/ARCHIVE_FRAGMENT_10_THE_ORVEN_FLOWERING_AND_HARVEST_NOTES.md",
+      "sha": "f27a68d5a26700f65b55e2942235fc0027c0aee6",
+      "size": 3047
+    },
+    {
+      "path": "creative/BACKGROUND_LIFE_03_THE_MORNING_NO_ONE_WAS_IN_A_HURRY.md",
+      "sha": "0e8230146a181eb75bd1550125c5383c3e342553",
+      "size": 10655
+    },
+    {
+      "path": "creative/BACKGROUND_LIFE_04_THE_DAY_THE_SOUTHERN_ROPE_BRIDGE_CLOSED.md",
+      "sha": "d50c6e70b55f9a0a76fda96a9b5c9f79c5f7074a",
+      "size": 3083
+    },
+    {
+      "path": "creative/BACKGROUND_LIFE_05_THE_CARAVAN_THAT_WAITED_FOR_A_WHEEL.md",
+      "sha": "eff2101b7edf7d9c3be92caf50dc95df5300a6d8",
+      "size": 2315
+    },
+    {
+      "path": "creative/BACKGROUND_LIFE_06_THE_MARKET_DAY_WITHOUT_WATER_CARRIERS.md",
+      "sha": "e7a3fb3927b1223a88f65dd3495248e0d9f67b6c",
+      "size": 2863
+    },
+    {
+      "path": "creative/BACKGROUND_LIFE_07_THE_WIND_REPAIR_SEASON.md",
+      "sha": "08e4b7945ac38c95901c78ee0c81e462f06ac9f5",
+      "size": 3002
+    },
+    {
+      "path": "creative/BACKGROUND_LIFE_08_THE_YEAR_OF_THE_SLOW_NETS.md",
+      "sha": "aa5222f3fe62c683ae37944c8b2304b24b0b88f3",
+      "size": 3606
+    },
+    {
+      "path": "creative/BACKGROUND_LIFE_09_THE_MARKET_OF_REPAIRED_HARNESSES.md",
+      "sha": "e997b43fbd6eef4bba8f3b80635fd429493cba59",
+      "size": 3914
+    },
+    {
+      "path": "creative/BACKGROUND_LIFE_10_THE_WEEK_THE_HALL_CHANGED_ITS_QUEUE.md",
+      "sha": "ebaba0aa49a92b8086c06ffd9f664f37e11d41cf",
+      "size": 2926
+    },
+    {
+      "path": "creative/BACKGROUND_LIFE_11_THE_FIBRE_PRICE_AFTER_THE_FLOOD.md",
+      "sha": "35c22117366cc8492be8fbd6cd18b9c091c13357",
+      "size": 2278
+    },
+    {
+      "path": "creative/BACKGROUND_LIFE_12_THE_WEEK_OF_COAL_DUST.md",
+      "sha": "7136825f656f8d081a955f5f3933f118b57232e2",
+      "size": 2752
+    },
+    {
+      "path": "creative/BACKGROUND_LIFE_13_THE_WEEK_OF_MISSED_TIDES.md",
+      "sha": "89888b64af72ce088acb9d7d509329c5f6cda636",
+      "size": 2455
+    },
+    {
+      "path": "creative/BACKGROUND_LIFE_14_THE_REPAIR_BEFORE_THE_RAIN.md",
+      "sha": "73f2b44268900a4c571c57389d7e46656fc40fe5",
+      "size": 2107
+    },
+    {
+      "path": "creative/BACKGROUND_LIFE_15_THE_YEAR_OF_TWO_SEED_STORES.md",
+      "sha": "03d5e7b64ec2b298428633c798e545c282c1b592",
+      "size": 2212
+    },
+    {
+      "path": "creative/BACKGROUND_LIFE_16_THE_DAY_THE_UPPER_PATH_WAS_CLOSED.md",
+      "sha": "c7e59fb85d96bfeafbc576ed1bee86c2bed924eb",
+      "size": 2110
+    },
+    {
+      "path": "creative/BACKGROUND_LIFE_17_THE_COLD_WEEK_OF_LATE_BLOOM.md",
+      "sha": "75588ea2a25538ae5e4a4aab2f56f1474b477688",
+      "size": 1791
+    },
+    {
+      "path": "creative/BACKGROUND_LIFE_18_THE_LEDGER_AFTER_THE_RAIN.md",
+      "sha": "61df96ecb34c8818c07aaa2ae0118cd9250e5976",
+      "size": 3879
+    },
+    {
+      "path": "creative/BACKGROUND_LIFE_AND_OFFSCREEN_EVENTS_02.md",
+      "sha": "e6d8873bb4aa77ab4d0bb9d999f9ad1cc08c27fd",
+      "size": 10858
+    },
+    {
+      "path": "creative/BACKGROUND_LIFE_AND_OFFSCREEN_EVENTS.md",
+      "sha": "cfd44b592a2892617654cba7df76bc69b434f23f",
+      "size": 22721
+    },
+    {
+      "path": "creative/CHRONICLE_AND_STATE_LEDGER.md",
+      "sha": "2f1674d85cd71ebfdd25d662891874c8f7abf656",
+      "size": 19527
+    },
+    {
+      "path": "creative/CITY_RHYTHMS_AND_RETURNING_PLACES.md",
+      "sha": "6f25572c2c81547f8f584583443a432dae33eac1",
+      "size": 11805
+    },
+    {
+      "path": "creative/CREATIVE_CONSISTENCY_AUDIT.md",
+      "sha": "8828eb99f90b3d7bf67906bbde655c5f0d68a5cf",
+      "size": 58633
+    },
+    {
+      "path": "creative/CREATIVE_WORKING_CHARTER_AND_HANDOFF.md",
+      "sha": "d798039d61c2be6cd17c6c3c5c43d5a4648abfa0",
+      "size": 59150
+    },
+    {
+      "path": "creative/CROSS_NPC_STORY_CHAIN_04_THREE_PROMISES_BY_NOON.md",
+      "sha": "63a7d326466b44ff78454679fe67abfcccae1bda",
+      "size": 16526
+    },
+    {
+      "path": "creative/CROSS_NPC_STORY_CHAIN_05_TABLE_WITHOUT_OWNER.md",
+      "sha": "2e9c929a402b74d5b20ed5f93150eca48b18f9e5",
+      "size": 16681
+    },
+    {
+      "path": "creative/CROSS_NPC_STORY_CHAIN_06_OPEN_WORKSHOPS_DAY.md",
+      "sha": "8db57e6ac719370365cc4147f0be44fea40ddc7a",
+      "size": 18724
+    },
+    {
+      "path": "creative/CROSS_NPC_STORY_CHAIN_07_THE_KEY_THAT_CHANGED_HANDS.md",
+      "sha": "5e2e3995e06fa12a7c0582a041eab96962130ba5",
+      "size": 9520
+    },
+    {
+      "path": "creative/CROSS_NPC_STORY_CHAIN_08_THE_COAT_RETURNED_DIFFERENT.md",
+      "sha": "63d99aacab19670b7179b4fded85409513e03dd8",
+      "size": 12301
+    },
+    {
+      "path": "creative/CROSS_NPC_STORY_CHAIN_09_THE_CART_SHARED_BY_EVERYONE.md",
+      "sha": "ff4d2238b81b07e1d8ea6d15834b239133a06ba8",
+      "size": 16057
+    },
+    {
+      "path": "creative/CROSS_NPC_STORY_CHAINS.md",
+      "sha": "3aa7f3b619badb6872b9935055e6aea425bb2bf5",
+      "size": 25217
+    },
+    {
+      "path": "creative/CULTURAL_NOTE_01_THE_TWO_COUNTS_OF_A_HOUSEHOLD.md",
+      "sha": "446930f55397028a5b3e51e7b4ce95574696e831",
+      "size": 5619
+    },
+    {
+      "path": "creative/CULTURAL_NOTE_02_THE_REED_KNOTS_AT_FIRST_CUT.md",
+      "sha": "b27eb1916db927d044ae09a7c675590b3deedfe3",
+      "size": 4525
+    },
+    {
+      "path": "creative/CULTURAL_NOTE_03_RENDARI_THE_LOOM_THAT_MUST_BE_LEFT_OPEN.md",
+      "sha": "3baba3f0853f4fb9862c1bbb2de10bd9b5dfdd0a",
+      "size": 6007
+    },
+    {
+      "path": "creative/CULTURAL_NOTE_04_THE_SEED_DEBT_OF_NERET.md",
+      "sha": "eaf1f30f6647906a0450c9f67f9941ac3684c1d6",
+      "size": 3093
+    },
+    {
+      "path": "creative/CULTURAL_NOTE_05_THE_VEYR_GUEST_WIND.md",
+      "sha": "82e125b8eb3cfd6f41cdc59f020c46510e716fbc",
+      "size": 3426
+    },
+    {
+      "path": "creative/CULTURAL_NOTE_06_THE_LANTERN_RULES_OF_ORVEN.md",
+      "sha": "f1801398e65aa50b39f75425bc8eef10aa28c2eb",
+      "size": 3471
+    },
+    {
+      "path": "creative/CULTURAL_NOTE_07_KAGALOT_THE_HANDOVER_OF_COMMON_WORK.md",
+      "sha": "72fb3f87782d3f5eee632fdfa64b1b174e95842b",
+      "size": 8002
+    },
+    {
+      "path": "creative/CYCLE_02_TWENTY_FRONT_LEDGER.md",
+      "sha": "8be0e281185a166641031e9e9ba6788e04c6abe8",
+      "size": 8778
+    },
+    {
+      "path": "creative/CYCLE_03_TWENTY_FRONT_LEDGER.md",
+      "sha": "75c7806ab754ef02303084a334b1ad705f0761e2",
+      "size": 6684
+    },
+    {
+      "path": "creative/CYCLE_04_TWENTY_FRONT_LEDGER.md",
+      "sha": "667947b47ce1a63054fccc8e550dbea150855e61",
+      "size": 7311
+    },
+    {
+      "path": "creative/CYCLE_05_TWENTY_FRONT_LEDGER.md",
+      "sha": "304a51493ad5b818da127fd1fdfaaa7139f31789",
+      "size": 8349
+    },
+    {
+      "path": "creative/CYCLE_06_TWENTY_FRONT_LEDGER.md",
+      "sha": "d1be6d9198ff342d1bd856088a546c5e440c170a",
+      "size": 8995
+    },
+    {
+      "path": "creative/CYCLE_07_TWENTY_FRONT_LEDGER.md",
+      "sha": "0a7ac9f0e2eadd585f8053efa41e500c2e18c4e6",
+      "size": 11791
+    },
+    {
+      "path": "creative/CYCLE_08_TWENTY_FRONT_LEDGER.md",
+      "sha": "c2d19b29528f1561db5fdabc1bdd386f8972804e",
+      "size": 10636
+    },
+    {
+      "path": "creative/CYCLE_09_TWENTY_FRONT_LEDGER.md",
+      "sha": "3ea5cde7589cff8d272330384cf68e94bb209a47",
+      "size": 8786
+    },
+    {
+      "path": "creative/CYCLE_10_TWENTY_FRONT_LEDGER.md",
+      "sha": "f472c1263626e376f67e9a9b46ba66eb29fdfa9e",
+      "size": 7058
+    },
+    {
+      "path": "creative/CYCLE_11_TWENTY_FRONT_LEDGER.md",
+      "sha": "b2eef14086d6595634d3c6a22e5b485035713217",
+      "size": 4834
+    },
+    {
+      "path": "creative/CYCLE_12_TWENTY_FRONT_LEDGER.md",
+      "sha": "57a61d97cae259fdff36c193a18b9252ffef1749",
+      "size": 4638
+    },
+    {
+      "path": "creative/CYCLE_13_TWENTY_FRONT_LEDGER.md",
+      "sha": "27792af4202debf30167d3e734aaf9e462016c08",
+      "size": 8531
+    },
+    {
+      "path": "creative/CYCLE_14_TWENTY_FRONT_LEDGER.md",
+      "sha": "ffa0cc2a8f025d10ba63ce35b3624bc78d7d0af4",
+      "size": 7663
+    },
+    {
+      "path": "creative/CYCLE_15_TWENTY_FRONT_LEDGER.md",
+      "sha": "035af43418b48c42cac529a5b014c3238494bc63",
+      "size": 6948
+    },
+    {
+      "path": "creative/DIALOGUE_BANK_02_SITUATIONAL_RESPONSES.md",
+      "sha": "5331e17122b4e92513118f2afb42bd19bb014508",
+      "size": 15809
+    },
+    {
+      "path": "creative/DIALOGUE_BANK.md",
+      "sha": "1b91a921a36f1e36b9531409de915f1422faf2a7",
+      "size": 7843
+    },
+    {
+      "path": "creative/DOSSIER_01_THE_DRY_DEPOSIT_AT_THE_THIRD_GATE.md",
+      "sha": "72185201994e162ad9e7159bff6cc5033bba8c4e",
+      "size": 5828
+    },
+    {
+      "path": "creative/INDEPENDENT_OBSERVER_01_THE_WEIGHER_OF_WIND.md",
+      "sha": "0226ccfdb7a1102f157ef45b6736b4b73efdf6e3",
+      "size": 5919
+    },
+    {
+      "path": "creative/INDEPENDENT_OBSERVER_02_THE_BOUNDARY_STAKE_KEEPER.md",
+      "sha": "a5ea27a31be93ac305bc7a455536dc696933642c",
+      "size": 4946
+    },
+    {
+      "path": "creative/INDEPENDENT_OBSERVER_03_THE_TIDE_STEP_COPIER.md",
+      "sha": "335503a22da99c1ee44db1d1271365be4feffd65",
+      "size": 3823
+    },
+    {
+      "path": "creative/INDEPENDENT_OBSERVER_04_THE_CISTERN_LEVEL_READER.md",
+      "sha": "09fb1b96b19492e37433fa60b2a2ea8d2e21e9b0",
+      "size": 3470
+    },
+    {
+      "path": "creative/INDEPENDENT_OBSERVER_05_THE_SEED_KEEPERS_SURVEY.md",
+      "sha": "08125390ba436b8da5ea1b5d924dcb4f2edfb050",
+      "size": 3378
+    },
+    {
+      "path": "creative/INDEPENDENT_OBSERVER_06_THE_UPPER_SHELF_MEASUREMENTS.md",
+      "sha": "57bf2a59a86998630489b46b4b1a5223f8a3b1e4",
+      "size": 3994
+    },
+    {
+      "path": "creative/INDEPENDENT_OBSERVER_07_THE_ORVEN_NIGHT_COUNT.md",
+      "sha": "afb1a1689dd2e60488cc2f703c825bcbc0ee4608",
+      "size": 3628
+    },
+    {
+      "path": "creative/INTEGRATION_GUIDE_FOR_CORE.md",
+      "sha": "195c7bebeeb9a73d2bcad68de8f52b7751ba2f7d",
+      "size": 25819
+    },
+    {
+      "path": "creative/INTERACTIVE_SCENARIO_01_THE_UNSIGNED_NOTICE.md",
+      "sha": "bc59fe05fd037383dc959f97d5d9aef89c8f83b1",
+      "size": 17589
+    },
+    {
+      "path": "creative/INTERACTIVE_SCENARIO_02_THE_PARTY_THAT_DIDNT_FIT_ONE_ROOM.md",
+      "sha": "516fda3b3a636981f9d88d058dd756980717ba0b",
+      "size": 18358
+    },
+    {
+      "path": "creative/INTERACTIVE_SCENARIO_03_THE_STORY_NO_ONE_FINISHED_LISTENING_TO.md",
+      "sha": "a3caff6b2db2629c84508b3466be6e3520dcdad1",
+      "size": 16330
+    },
+    {
+      "path": "creative/INTERACTIVE_SCENARIO_04_THE_CONSTELLATION_NOT_ON_THE_MAP.md",
+      "sha": "25b2a40e9c162570f88ab7cffeab82dd4b97ec09",
+      "size": 16184
+    },
+    {
+      "path": "creative/INTERACTIVE_SCENARIO_05_THE_GAME_WITHOUT_RULES.md",
+      "sha": "aab275fff0ced8cb8ee462a5ea57a131a1054b88",
+      "size": 16487
+    },
+    {
+      "path": "creative/INTERACTIVE_SCENARIO_06_THE_ARCH_OF_BORROWED_POSTURE.md",
+      "sha": "91821479b72d0d83cfa8445599ce4f1ae2bcbc14",
+      "size": 11891
+    },
+    {
+      "path": "creative/INTERACTIVE_SCENARIO_07_THE_NOTEBOOK_BELOW_THE_FOUNDATION.md",
+      "sha": "561603b3d87d51fdb0c8f07acf452870adc48c0d",
+      "size": 12399
+    },
+    {
+      "path": "creative/IRVEN_NOTE_01_THE_STRIP_THAT_WOULD_NOT_DRY.md",
+      "sha": "d15db934ab11bb4765c8dfcb66c62aa93545b7e7",
+      "size": 6312
+    },
+    {
+      "path": "creative/IRVEN_NOTE_02_THE_UPPER_SHELF_AND_THE_TWO_WIND_LINES.md",
+      "sha": "dbbfd085e8b06fd35e77453d4b4beb381955a6a4",
+      "size": 3878
+    },
+    {
+      "path": "creative/IRVEN_NOTE_03_THE_COPY_WITHOUT_A_DATE.md",
+      "sha": "411e950de08f6cc580b50c6d171d821d6c53c78a",
+      "size": 6223
+    },
+    {
+      "path": "creative/LETTER_01_ILMA_TEV_TO_BOREN_ESH.md",
+      "sha": "a36e8d83de057643037fb21f6d27254a90dc5613",
+      "size": 5031
+    },
+    {
+      "path": "creative/LONG_RUNNING_ARC_04_LAMP_IN_THE_WINDOW.md",
+      "sha": "8635f688d6a0205ffe7842cda41ec32d1bb20dd3",
+      "size": 17918
+    },
+    {
+      "path": "creative/LONG_RUNNING_ARC_05_ROOM_WITH_NO_PURPOSE_YET.md",
+      "sha": "b576c7ad5e7e05fca730a368fc01a11f57709104",
+      "size": 19779
+    },
+    {
+      "path": "creative/LONG_RUNNING_ARC_06_THE_THINGS_THAWING_REVEALS.md",
+      "sha": "7fcee5a9cf4468f0b9e0d6687bf8ce05cfe110f9",
+      "size": 11494
+    },
+    {
+      "path": "creative/LONG_RUNNING_ARC_07_THE_APPRENTICE_WHO_MAY_LEAVE.md",
+      "sha": "1c83f3f320058f670ff494298a291daef70507ce",
+      "size": 14636
+    },
+    {
+      "path": "creative/LONG_RUNNING_ARC_08_THE_LETTERS_THAT_WENT_NOWHERE.md",
+      "sha": "b005641e41635389b5b45ddc130c5e666c0bb8c8",
+      "size": 14109
+    },
+    {
+      "path": "creative/LONG_RUNNING_ARC_09_THE_RIGHT_TO_SAY_NO.md",
+      "sha": "b7f029e67e1de2620bea2afd4d543df87f7b13a4",
+      "size": 19030
+    },
+    {
+      "path": "creative/LONG_RUNNING_STORY_ARCS.md",
+      "sha": "bacb954628b59200fd1c170d0d23bc927cd1c382",
+      "size": 23377
+    },
+    {
+      "path": "creative/MATERIAL_CULTURE_01_ORVEN_LAMP_SHIELDS_AND_FIELD_BASKETS.md",
+      "sha": "7d50524e72571bd44dc143bfea6a529cac525be9",
+      "size": 3702
+    },
+    {
+      "path": "creative/NPC_AGENCY_MOTIVATION_AND_MEMORY.md",
+      "sha": "8eb2f2c3a84845946903cc02e5b1eaad7bd12441",
+      "size": 24195
+    },
+    {
+      "path": "creative/NPC_IDENTITY_AND_CONTINUITY_REGISTER.md",
+      "sha": "1b967575baa04833f18e84c2eca6dc77b553cf84",
+      "size": 13879
+    },
+    {
+      "path": "creative/NPC_INDEPENDENT_LIVES_AND_CROSSROADS.md",
+      "sha": "1af225383bd3cf4352cbeb9bfb53eadf9433d2d0",
+      "size": 29135
+    },
+    {
+      "path": "creative/OFFSCREEN_STORY_THREE_VERSIONS_OF_ONE_EVENING.md",
+      "sha": "1d4fa15c7b49aab300f018f294e5d55220ce835f",
+      "size": 14689
+    },
+    {
+      "path": "creative/OFFSCREEN_STORY_WEEK_WHEN_THE_CITY_WAS_BUSY.md",
+      "sha": "6c1d4460fbc20f8dd606b5c42b670240ae5bf8aa",
+      "size": 14244
+    },
+    {
+      "path": "creative/README.md",
+      "sha": "5ad1104b05da1f72fc6a438eeee042a2743494ca",
+      "size": 41899
+    },
+    {
+      "path": "creative/RECURRING_LOCATION_01_THE_ROOFTOP_TABLE.md",
+      "sha": "f5b09a77dbdee3ed47beb871d74e291b558b9d33",
+      "size": 15759
+    },
+    {
+      "path": "creative/RELATIONSHIPS_AND_SOCIAL_CIRCLE.md",
+      "sha": "2f2e4f4509b1a59dfd46ddb61c6e2649e63a45e3",
+      "size": 27244
+    },
+    {
+      "path": "creative/RHYTHM_PACING_AND_SCENE_TRANSITIONS.md",
+      "sha": "8e5d2dcf16af1b1f0236ea79dec98325dd780cea",
+      "size": 22713
+    },
+    {
+      "path": "creative/ROUTE_RECORD_01_THE_OUTER_SAARN_CHAIN.md",
+      "sha": "3006e7b019aae5a003be8fcaf8ee8766ee386d27",
+      "size": 4154
+    },
+    {
+      "path": "creative/RUMORS_FRAGMENTS_AND_UNCERTAINTY.md",
+      "sha": "dab926734ada84d18990e2f98efb4156284d958c",
+      "size": 16059
+    },
+    {
+      "path": "creative/runtime/ADVENTURE_06_NEIGHBOR_IN_THE_RAIN_RUNTIME.md",
+      "sha": "7421804c3131f8ec9ebe7dbc505c77f76976a170",
+      "size": 8631
+    },
+    {
+      "path": "creative/runtime/ADVENTURE_15_BOAT_NO_ONE_LEFT_RUNTIME.md",
+      "sha": "788d30dae1abbe68d65c04a4a469f96e63813d76",
+      "size": 6162
+    },
+    {
+      "path": "creative/runtime/ADVENTURE_25_ROAD_WITHOUT_SPARE_WHEEL_RUNTIME.md",
+      "sha": "239f9f1b45d25247cdbf864baa864736d1a2b3d9",
+      "size": 5596
+    },
+    {
+      "path": "creative/runtime/ADVENTURE_27_PATH_NOT_ON_SIGNPOST_RUNTIME.md",
+      "sha": "b82888d40644f631e222a2d3b877c99a186fab7b",
+      "size": 5794
+    },
+    {
+      "path": "creative/runtime/ADVENTURE_34_HOUR_WITHOUT_NOISE_RUNTIME.md",
+      "sha": "77dfa00de3fd0a97010804ea75f0bb2e61fde0fe",
+      "size": 6248
+    },
+    {
+      "path": "creative/runtime/CROSS_NPC_STORY_CHAIN_07_RUNTIME.md",
+      "sha": "0b247d22d8c666c6c06ff982a279c2568b1df84f",
+      "size": 18677
+    },
+    {
+      "path": "creative/runtime/CROSS_NPC_STORY_CHAIN_09_SHARED_CART_RUNTIME.md",
+      "sha": "100484f0e59162fa2c86d88c696f5aaa46269e0e",
+      "size": 7924
+    },
+    {
+      "path": "creative/runtime/INTERACTIVE_SCENARIO_05_GAME_WITHOUT_RULES_RUNTIME.md",
+      "sha": "b23b9110cfaa5e5e0f9c45b48ab68e43550416ee",
+      "size": 7512
+    },
+    {
+      "path": "creative/runtime/LONG_RUNNING_ARC_08_LETTERS_THAT_WENT_NOWHERE_RUNTIME.md",
+      "sha": "61fe7595c8a293888284cf945deeb6c2ef0c925e",
+      "size": 3450
+    },
+    {
+      "path": "creative/runtime/README.md",
+      "sha": "2e33ffec8133f075a2dde5396b8bb0ffa153c1db",
+      "size": 7445
+    },
+    {
+      "path": "creative/runtime/RECURRING_LOCATION_01_ROOFTOP_TABLE_RUNTIME.md",
+      "sha": "dadd1ab0d611994917ead63394fede42970eab9d",
+      "size": 5699
+    },
+    {
+      "path": "creative/runtime/SKAZ_PERSONAL_STORYLINE_13_SIGNS_REMEMBER_COLOR_RUNTIME.md",
+      "sha": "c9372884cccdc147aeaa601519beadc205fb58ac",
+      "size": 8767
+    },
+    {
+      "path": "creative/runtime/SKAZ_PERSONAL_STORYLINE_14_STEP_ALWAYS_LATE_RUNTIME.md",
+      "sha": "6a576fc1a9305808048af12cfcde81df36641a84",
+      "size": 7910
+    },
+    {
+      "path": "creative/SCENARIO_INDEXING_AND_TAGGING.md",
+      "sha": "d44830fe6046de048f3e824f1a749135ef984e81",
+      "size": 28939
+    },
+    {
+      "path": "creative/SKAZ_PERSONAL_QUESTS_AND_HOBBIES.md",
+      "sha": "0772d136f23c1472e3a11dea16977a202b217b12",
+      "size": 16657
+    },
+    {
+      "path": "creative/SKAZ_PERSONAL_STORYLINE_06_THE_THING_HE_KEPT_POSTPONING.md",
+      "sha": "a9f51bf7becd13be2dd94ba1e07203595c8b6760",
+      "size": 8896
+    },
+    {
+      "path": "creative/SKAZ_PERSONAL_STORYLINE_07_SOMEONE_ELSES_VERSION.md",
+      "sha": "b28d4eb9e474eb22bb5379815f1a3ab7f40cd4a7",
+      "size": 11336
+    },
+    {
+      "path": "creative/SKAZ_PERSONAL_STORYLINE_08_THE_PLANT_ON_THE_WINDOWSILL.md",
+      "sha": "1ec0059e9590b30666c5020312a5d2d1661b8ccd",
+      "size": 11576
+    },
+    {
+      "path": "creative/SKAZ_PERSONAL_STORYLINE_09_THE_INSTRUMENT_IN_THE_CASE.md",
+      "sha": "6941a68cc2a44b277971fc64b1dc4e891cb3d915",
+      "size": 11054
+    },
+    {
+      "path": "creative/SKAZ_PERSONAL_STORYLINE_10_THE_INVITATION_HE_DID_NOT_ANSWER.md",
+      "sha": "4afa0d30e6f584f51974651da529bc2b5c4a0103",
+      "size": 11216
+    },
+    {
+      "path": "creative/SKAZ_PERSONAL_STORYLINE_11_THE_TUNE_THAT_WOULDNT_WHISTLE.md",
+      "sha": "1453c93ad05095b9b2f5712c590944c023f1f547",
+      "size": 12930
+    },
+    {
+      "path": "creative/SKAZ_PERSONAL_STORYLINE_12_THE_DAYS_THAT_DIDNT_ASK_TO_BE_STORIES.md",
+      "sha": "89199aa932cb1a6f65b8b6297690ef5d708e60c5",
+      "size": 12165
+    },
+    {
+      "path": "creative/SKAZ_PERSONAL_STORYLINE_13_THE_SIGNS_THAT_STILL_REMEMBER_COLOR.md",
+      "sha": "bc43c0e5aea1854927e355346894a47e99795e66",
+      "size": 19138
+    },
+    {
+      "path": "creative/SKAZ_PERSONAL_STORYLINE_14_THE_STEP_THAT_WAS_ALWAYS_LATE.md",
+      "sha": "af22983105e40fc6287736ed752ea6b25c3e8b6a",
+      "size": 16786
+    },
+    {
+      "path": "creative/SKAZ_PERSONAL_STORYLINE_FOUR_SHORES.md",
+      "sha": "0456ec8c91954a0174ca7028ac63fd7d661ea236",
+      "size": 14281
+    },
+    {
+      "path": "creative/SKAZ_PERSONAL_STORYLINE_GUEST_WHO_KEPT_GETTING_UP.md",
+      "sha": "08bce81aeb2be1052f72ef3227581bb61b7e88a6",
+      "size": 13802
+    },
+    {
+      "path": "creative/SKAZ_PERSONAL_STORYLINE_WRONG_GIFT.md",
+      "sha": "0238b0ba8175b5be599a807b32cebff6ae154bec",
+      "size": 13797
+    },
+    {
+      "path": "creative/SKAZ_PERSONAL_STORYLINES.md",
+      "sha": "9874ff12e2af5c3de4afc79b5b134483d97af035",
+      "size": 26659
+    },
+    {
+      "path": "creative/SKAZ_PERSONALITY_AND_PRIVATE_LIFE.md",
+      "sha": "9315ec72ea9095c698a5417b590309a9b0aadca1",
+      "size": 23813
+    },
+    {
+      "path": "creative/SKAZ_REFERENCE_CARD_FOR_CREATIVE_WORK.md",
+      "sha": "9d5c92761d4d393abeb080563470855fac618116",
+      "size": 15526
+    },
+    {
+      "path": "creative/SKAZ_STORY_HE_BECAME_SOURCE_OF_RUMOR.md",
+      "sha": "0b3d5567524385062d216ec8c5771d022bd1f005",
+      "size": 18150
+    },
+    {
+      "path": "creative/STORY_01_THE_EMPTY_PLACE.md",
+      "sha": "88a1b4857c562f9c842b0ff6302fa6d7bfa63714",
+      "size": 10504
+    },
+    {
+      "path": "creative/STORY_02_THE_WIND_THAT_KEPT_ITS_DISTANCE.md",
+      "sha": "9f3d823adb77380bbb94d0ade6aa78e5f792620a",
+      "size": 13009
+    },
+    {
+      "path": "creative/STORY_03_THE_LAST_JAR_OF_RAIN.md",
+      "sha": "aa20ce750d63e4dd01808a465b83eb1c81505200",
+      "size": 16701
+    },
+    {
+      "path": "creative/STORY_04_THE_BOATMAN_WHO_MISSED_THE_WINDOW.md",
+      "sha": "2eea665a5ec3b64c449e534ac14cb06dd2494f97",
+      "size": 17525
+    },
+    {
+      "path": "creative/STORY_05_THE_LEDGER_OF_SMALL_REPAIRS.md",
+      "sha": "033c6e61908b6a032caa6a8cb2cee783f449a439",
+      "size": 8186
+    },
+    {
+      "path": "creative/STORY_06_THE_SOUNDING_STONES_OF_THE_SOUTH.md",
+      "sha": "38f1fb2b01956764d6b3bc2cea693e23738c3743",
+      "size": 6690
+    },
+    {
+      "path": "creative/STORY_07_THE_BOARD_OF_HIGH_WATER.md",
+      "sha": "a5adb29cbacb87cc89951ef96ba03beb6e31ddcc",
+      "size": 7733
+    },
+    {
+      "path": "creative/STORY_08_THE_WATER_THAT_CARRIED_NO_WORDS.md",
+      "sha": "9a59674dc8c3251de5ce777d7743b0c5b08d54a9",
+      "size": 7333
+    },
+    {
+      "path": "creative/STORY_09_THE_WRONG_SIDE_OF_THE_WET_STONE.md",
+      "sha": "5dd4cc5e7c78340200c11ae2a98001437b2cc829",
+      "size": 5399
+    },
+    {
+      "path": "creative/STORY_10_WHILE_THE_SAILS_WERE_DRYING.md",
+      "sha": "7396ba999fa7e1abaf172e78fe6e55f2abd7cda8",
+      "size": 4323
+    },
+    {
+      "path": "creative/STORY_11_THE_ROOM_THAT_SMELLED_OF_WET_ROPE.md",
+      "sha": "3dd12078e37e0add835f2eec4d8a5dd5e65f70d6",
+      "size": 4575
+    },
+    {
+      "path": "creative/STORY_12_THE_TRANSLATOR_WHO_LEFT_A_SPACE.md",
+      "sha": "668988fcc79c4494659489a26da7d023a0a036fb",
+      "size": 4252
+    },
+    {
+      "path": "creative/STORY_13_THE_PROMISE_UNTIL_THE_FIRST_THAW.md",
+      "sha": "898282e5e897826208d1a9bec23dfd875d40628d",
+      "size": 4872
+    },
+    {
+      "path": "creative/STORY_14_THE_UNFINISHED_STONE_ANSWER.md",
+      "sha": "a5dbd5ee2ce0e8408f8f87e995eb83f2626723a8",
+      "size": 7618
+    },
+    {
+      "path": "creative/STORY_15_THE_HALL_WHEN_THE_RAIN_CAME.md",
+      "sha": "2d82d69606917fa7cef1e9e79f61ba802e6d0a4a",
+      "size": 5055
+    },
+    {
+      "path": "creative/STORY_16_THE_MEASURE_OF_A_YARD.md",
+      "sha": "2d0ac092339b1d842a60ea4e3eaab63cb717a922",
+      "size": 4653
+    },
+    {
+      "path": "creative/STORY_17_THE_LAST_BASKET_BEFORE_DAWN.md",
+      "sha": "158b5f2057eb9f4f3b7e624fc3831945c4ed9470",
+      "size": 5586
+    },
+    {
+      "path": "creative/STORY_18_THE_SALT_WIND_DOES_NOT_KEEP_NAMES.md",
+      "sha": "ecf404fa613dba0489cf42a21a09aa6118aaf4ee",
+      "size": 5081
+    },
+    {
+      "path": "creative/STORY_19_THE_BOAT_THAT_CHANGED_HANDS_TWICE.md",
+      "sha": "f47465a7f8a5e204ec0a175bcd591eff2e8e2000",
+      "size": 4709
+    },
+    {
+      "path": "creative/STORY_20_THE_UNFINISHED_COMPOSITION.md",
+      "sha": "10463ce2a1992b3a371d5ca3d2564c198f1d5fe6",
+      "size": 2731
+    },
+    {
+      "path": "creative/STORY_21_THE_SOUND_OF_A_FULL_CISTERN.md",
+      "sha": "410e1fcbcb477e01dc6646da99ac4d0cb98e2936",
+      "size": 2973
+    },
+    {
+      "path": "creative/STORY_22_THE_SEEDS_WE_RETURN.md",
+      "sha": "7b75127ee16d06513cf43570321ca45ea598946b",
+      "size": 2968
+    },
+    {
+      "path": "creative/STORY_23_THE_REPAIRERS_WHO_WAITED_FOR_A_GUST.md",
+      "sha": "054aebfa69d6ab1cbe8ad7ea1578c862693e3e74",
+      "size": 2950
+    },
+    {
+      "path": "creative/STORY_24_THE_LANTERN_BELOW_THE_WINDOW.md",
+      "sha": "75412ea5a7b29abd5409b7b8999026eda6c70026",
+      "size": 3096
+    },
+    {
+      "path": "creative/STORY_25_THE_MARK_LEFT_FOR_THE_NEXT_SHIFT.md",
+      "sha": "73c9669acd62e754814e5b74f6de9661e2a4ca66",
+      "size": 5916
+    },
+    {
+      "path": "creative/STORY_SEEDS.md",
+      "sha": "deefe4483d2021b85e91b9c8a56a0a6b55ebc259",
+      "size": 8910
+    },
+    {
+      "path": "creative/TALLIK_FIELD_NOTE_01_THE_PATTERN_WITH_NO_TASK.md",
+      "sha": "829d29e91688da0bb351392f5a9331f942229159",
+      "size": 5476
+    },
+    {
+      "path": "creative/WORLD_BUILDING_MASTER_SUMMARY_AND_ROADMAP.md",
+      "sha": "22c9d09cf8c61b4c5f73cff5ddd0a0d0b37a3485",
+      "size": 130875
+    },
+    {
+      "path": "creative/WORLD_CONTINUITY_AND_RELATIONSHIPS.md",
+      "sha": "ac653aee4bd9319b126eae60fa06d944fda4d503",
+      "size": 21807
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_01_THE_MISMATCHES_OF_KAGALOT.md",
+      "sha": "6e3d4939e20b6dd33438f135ba9f1c530f95a77a",
+      "size": 17516
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_02_THE_UNDERLAYER_THAT_LISTENS.md",
+      "sha": "d3fb4eb197e702b6ea6f74a6b04a3c2a9fc29174",
+      "size": 13117
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_03_THE_NOTEBOOK_KEEPER.md",
+      "sha": "d47de97b5f43e4e34bf7284f7587ce05c2b60f2b",
+      "size": 11873
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_04_PEOPLES_OF_DISTANT_LANDS.md",
+      "sha": "da24a1711849301824c670aff98399cacd0a4cb3",
+      "size": 25080
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_05_ANTIQUITIES_AND_UNCOMMON_THINGS.md",
+      "sha": "45b5bb63a6487c50163378e1ac28e6f5f060bcd2",
+      "size": 17988
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_06_NONHUMANOID_LIFE.md",
+      "sha": "04054c8bd95566040ce4492c40224f45b1f444c8",
+      "size": 18849
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_07_THE_STONE_SYNTAX_AND_THE_SALT_STEPS.md",
+      "sha": "3f9a5f6e850847f1b732754f6eda7c0027a38d4d",
+      "size": 26141
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_08_TALLIKS_DIVISION_AND_MEMORY.md",
+      "sha": "60fd12c88aa911d81bf41d756dd4437b137b918e",
+      "size": 16665
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_09_THE_DRY_BASIN_AND_DUST_FANS.md",
+      "sha": "e37a79ee00154c02dcac0b9401eb4884145e25dd",
+      "size": 13639
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_10_THE_THREE_EXPOSURES.md",
+      "sha": "a8e2fd64aea1d98b9106b63e45cd4fe4273b5e90",
+      "size": 21179
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_11_KAGALOT_BEYOND_THE_KNOWN_STREETS.md",
+      "sha": "17da0b1df225def6e2b069bc345dad68b40d1620",
+      "size": 9925
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_12_ROUTES_TRADE_AND_BETWEENLANDS.md",
+      "sha": "823fcee0b68039423a57a82b9a4676984527044a",
+      "size": 9309
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_13_LIFE_THAT_DOES_NOT_WAIT_FOR_PEOPLE.md",
+      "sha": "370b011f2633eb3aba18897d80bf64f085d80c07",
+      "size": 10779
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_14_OLD_THINGS_WITH_SMALL_CONSEQUENCES.md",
+      "sha": "2d1a7942db095a12e9d573ee4344b1563ba4c1e1",
+      "size": 7350
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_15_THE_COUNTRY_OF_SEVEN_CHANNELS.md",
+      "sha": "d68b3d2d5405a53c9ec9d4d1df02abb18343cf9a",
+      "size": 11935
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_16_THE_RIVER_CLAY_AND_ITS_SMALL_CRAFTS.md",
+      "sha": "a929ca64d23f336ee77da38db6ba2e197aae3697",
+      "size": 4488
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_17_THE_NARHI_OF_THE_WHITE_CUPS.md",
+      "sha": "64ddb03648156aad4e27ad665bf6e45ee31d26e4",
+      "size": 16056
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_18_THE_SALT_MARKS_OF_THE_EASTERN_BASIN.md",
+      "sha": "1a64fc5771499fddf606d6664d6aac459749d50b",
+      "size": 7021
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_19_DIFFERENT_WAYS_OF_PERCEIVING_THE_WORLD.md",
+      "sha": "e5c8030f705c47ef167912d6a28656d9f57c2b6b",
+      "size": 17822
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_20_THE_HOLLOW_GARDENS_AND_THE_VARENI.md",
+      "sha": "6fd617a4eb5ccfd36119363bd04069e2977d85a9",
+      "size": 9301
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_21_THE_ROOT_SCRAPERS_AND_THEIR_ECOLOGY.md",
+      "sha": "a89cf85c7f4dfebc39010e54e62f2e4d77e16ec8",
+      "size": 5706
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_22_THE_THREE_WARM_STONES.md",
+      "sha": "500396d4406b62a48d53a447a131eca337a4d20d",
+      "size": 5064
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_23_THE_UPPER_TARMA_AND_THE_RENDARI.md",
+      "sha": "649bcafd70ca0854021fcc0cae7add5c992ecb91",
+      "size": 5019
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_24_THE_LAYERED_TROUGHERS.md",
+      "sha": "a3812a03acb312392b69d0d0e73649f3e21b0803",
+      "size": 3646
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_25_KAGALOT_SHARED_WATER_AND_ROOF_DRAINS.md",
+      "sha": "bf7185c98b4f1ad5c8f4fc5b22941944e1968573",
+      "size": 8216
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_26_NARHI_SEASONAL_CONTACT_AND_WATER_MEMORY.md",
+      "sha": "6595d236043290a73749a52811bea73b83e8724f",
+      "size": 8893
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_27_TALLIKS_SHARED_WORK_AND_DISAGREEMENT.md",
+      "sha": "e40dcb5fb492d9d700a2e4bd510fa66ed44d7a2a",
+      "size": 7633
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_28_THE_GLASSGRASS_REACHES.md",
+      "sha": "4f6e7de6d150111d495f75ceb293e763ae5b83f5",
+      "size": 9260
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_29_TRANSLATING_WITHOUT_A_COMMON_LANGUAGE.md",
+      "sha": "691fae7b507982f8649ccf66fae3cf7e616bb6e0",
+      "size": 9007
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_30_SHURRS_SEASONAL_COLONIES.md",
+      "sha": "0d815a2036380321e1443ebf03a97e058dd687b7",
+      "size": 7182
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_31_THE_OLD_SILL_AND_THE_MILLERS_RIGHT.md",
+      "sha": "e054c67d4be66f3addb57f0d434b9ed32b33f2d5",
+      "size": 6753
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_32_THE_OSTRAVS_AND_THE_UNFINISHED_DECISION.md",
+      "sha": "60ea5b42dc123b2a5e6b803d0c5d2a1ad3c3f59c",
+      "size": 10408
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_33_THE_HORN_TOGGLE_AND_PACK_FRAME.md",
+      "sha": "ab139af81270f372689bbae81a1d7dbf3b6b4b6d",
+      "size": 6704
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_34_VEYRS_IN_STILL_AIR.md",
+      "sha": "0bd5efae6232482605e73a6ebc3489529eb05473",
+      "size": 9794
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_35_THE_SEED_TURNERS_OF_THE_WINDWARD_SCRUB.md",
+      "sha": "6c51b2389e10d2757d01fa130620fff48c402e63",
+      "size": 8027
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_36_THE_COMMON_DRYING_HALL_OF_MERETH.md",
+      "sha": "9d24615416be849dda17c88a9c481c4930f7602f",
+      "size": 9320
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_37_KAGALOT_OUTER_ROPE_YARDS.md",
+      "sha": "8a55c7c7eab9e459e67d664c6ee1faee6d58946b",
+      "size": 9125
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_38_THE_SETTLEMENT_OF_MARSH_EDGE.md",
+      "sha": "ff667dfd2915885da3ee73e6ee7bbbedfdba3a70",
+      "size": 6909
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_39_ORUM_ECHO_GRAMMAR_AND_MEMORY.md",
+      "sha": "5d0db9111345ded9710527603b786df27963a6d1",
+      "size": 10841
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_40_KAGALOT_NIGHT_ASH_ROUNDS.md",
+      "sha": "18a8e7b2d62a58ed7ecb818480f618258c27a3e3",
+      "size": 8300
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_41_THE_SALT_WIND_SHELF_AND_ITS_SMALL_LIFE.md",
+      "sha": "8d8d6c917b79dff34d1becd53b6f5358f796b1a9",
+      "size": 6179
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_42_SEVEN_CHANNELS_RIGHT_OF_PASSAGE.md",
+      "sha": "651f4eac9623360b509690bdfcbe38934823f217",
+      "size": 5427
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_43_OSTRAVS_LEARNING_TO_REVISE.md",
+      "sha": "3a09b30741130c568bcc6b2752e02ddded046178",
+      "size": 4966
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_44_KERET_LIGHTWELLS_AND_SURFACE_TRADE.md",
+      "sha": "75d03d4c17c8a7a10e794b9e300f48e4adf7b8c9",
+      "size": 7164
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_45_KERET_WATER_MEASURES_AND_DISPUTES.md",
+      "sha": "b7e41b3b05b09d649716918e33cf61fe5ebca1b5",
+      "size": 5163
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_46_CAVE_GARDEN_MOULD_AND_SMALL_LIFE.md",
+      "sha": "93d0f63c32513ae43862f642c3370a37b1d1ec16",
+      "size": 4953
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_47_NERET_OLD_SEED_COURTS.md",
+      "sha": "69fa2dc30c9831a621136f1a94e8673c3cac61f0",
+      "size": 5542
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_48_NERET_SEED_ECOLOGY_AND_STORAGE_PESTS.md",
+      "sha": "9a1394dc3ddb7e6d6451aa8dc3a36f06c2fd5c95",
+      "size": 5104
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_49_VEYR_LEDGE_COMMONS_AND_SHELTERS.md",
+      "sha": "1f037cf8ec7325b1b516ec1819378f4eeae1a3c0",
+      "size": 7545
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_50_THE_VEYR_MEMBRANE_CARE_AND_REPAIR.md",
+      "sha": "8ee40f17d5797a6e986b0f109f8dacc2677dfe74",
+      "size": 6016
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_51_THE_ORVEN_DUSK_MEADOWS.md",
+      "sha": "12d04cde78bad106c4b11b239b11fe5458980c72",
+      "size": 7910
+    },
+    {
+      "path": "creative/WORLD_REFERENCE_52_THE_DUSK_MOTH_AND_ITS_MEADOW_CYCLE.md",
+      "sha": "65f6cdca55f62e3e518c76f513098b0b8cedd1e7",
+      "size": 6307
+    }
+  ]
+}
