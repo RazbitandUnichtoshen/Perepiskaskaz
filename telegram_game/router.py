@@ -9,7 +9,7 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from storage import connect
 
 from .content import get_campaign
-from .engine import GameActionError, apply_choice, resolve_free_text
+from .engine import GameActionError, apply_choice, available_choices, resolve_free_text
 from .models import Campaign, GameSession, Scene
 from .repository import (
     change_session_status,
@@ -18,6 +18,7 @@ from .repository import (
     load_active_session,
     load_session,
 )
+from .session_lookup import load_current_session, load_latest_session
 
 log = logging.getLogger("chronicle.telegram_game")
 CAMPAIGN_ID = "unaddressed_letter"
@@ -39,11 +40,20 @@ def _private_identity(update):
     return int(user.id)
 
 
+def _requested_campaign_id(context) -> str | None:
+    args = getattr(context, "args", None) or []
+    if not args:
+        return None
+    value = str(args[0]).strip().lower()[:100]
+    return value or None
+
+
 def _keyboard(session: GameSession, scene: Scene) -> InlineKeyboardMarkup | None:
-    if not scene.choices:
+    choices = available_choices(scene, session.state)
+    if not choices:
         return None
     rows = []
-    for choice in scene.choices:
+    for choice in choices:
         callback_data = (
             f"tg_game:{session.version}:{scene.scene_id}:{choice.choice_id}"
         )
@@ -60,12 +70,15 @@ async def _send_scene(message, session: GameSession, campaign: Campaign, scene: 
     await message.reply_text(text, reply_markup=_keyboard(session, scene))
 
 
-def _load_campaign_session(player_id: int, campaign_id: str = CAMPAIGN_ID):
+def _load_campaign_session(player_id: int, campaign_id: str | None = None):
     with connect() as connection:
-        session = load_session(connection, player_id, campaign_id)
+        if campaign_id:
+            session = load_session(connection, player_id, campaign_id)
+        else:
+            session = load_current_session(connection, player_id)
     if session is None:
         return None, None
-    campaign = get_campaign(campaign_id, include_disabled=True)
+    campaign = get_campaign(session.campaign_id, include_disabled=True)
     return session, campaign
 
 
@@ -77,13 +90,21 @@ async def start_game(update, context, allow_draft: bool = False):
             await message.reply_text("Эта история открывается только в личной переписке со мной.")
         return
 
+    requested = _requested_campaign_id(context)
     with connect() as connection:
-        existing = load_session(connection, player_id, CAMPAIGN_ID)
+        current = load_current_session(connection, player_id)
+        campaign_id = requested or (current.campaign_id if current else CAMPAIGN_ID)
+        blocked = current is not None and current.campaign_id != campaign_id
+        existing = None if blocked else load_session(connection, player_id, campaign_id)
+
+    if blocked:
+        await message.reply_text("У нас уже идёт другая история. Сначала доведём её до конца, потом откроем новую.")
+        return
 
     if existing is not None:
-        campaign = get_campaign(CAMPAIGN_ID, include_disabled=True)
+        campaign = get_campaign(campaign_id, include_disabled=True)
     else:
-        campaign = get_campaign(CAMPAIGN_ID, include_disabled=allow_draft)
+        campaign = get_campaign(campaign_id, include_disabled=allow_draft)
 
     if campaign is None:
         await message.reply_text("Эта история ещё готовится. Я пока не открыл её для игры.")
@@ -182,8 +203,8 @@ async def handle_game_callback(update, context):
     scene_id, choice_id = parts[2], parts[3]
 
     with connect() as connection:
-        session = load_session(connection, player_id, CAMPAIGN_ID)
-    campaign = get_campaign(CAMPAIGN_ID, include_disabled=True)
+        session = load_latest_session(connection, player_id)
+    campaign = get_campaign(session.campaign_id, include_disabled=True) if session else None
     if session is None or campaign is None:
         await query.answer("Эта история не найдена.", show_alert=True)
         return
@@ -229,7 +250,8 @@ async def handle_active_game_message(
         await message.reply_text("Я потерял нить текущей сцены. Сохранение осталось нетронутым.")
         return True
 
-    resolution, choice_id = resolve_free_text(scene, text)
+    visible = available_choices(scene, session.state)
+    resolution, choice_id = resolve_free_text(scene, text, session.state)
     if resolution != "matched" and interpret_free_text is not None:
         try:
             interpreted = await interpret_free_text(text[:1200], campaign, scene, session)
@@ -239,7 +261,7 @@ async def handle_active_game_message(
         if isinstance(interpreted, dict):
             if interpreted.get("kind") == "choice":
                 candidate = str(interpreted.get("choice_id") or "")
-                if any(choice.choice_id == candidate for choice in scene.choices):
+                if any(choice.choice_id == candidate for choice in visible):
                     resolution, choice_id = "matched", candidate
             elif interpreted.get("kind") == "clarify":
                 reply = str(interpreted.get("reply") or "").strip()
@@ -251,7 +273,7 @@ async def handle_active_game_message(
         await _apply_and_deliver(message, update.update_id, campaign, session, choice_id)
         return True
 
-    options = "\n".join(f"— {choice.label}" for choice in scene.choices)
+    options = "\n".join(f"— {choice.label}" for choice in visible)
     await message.reply_text(
         "Я понял, что ты предлагаешь свой ход, но пока не хочу угадывать за тебя. "
         "Скажи чуть точнее или выбери направление:\n" + options,
@@ -268,9 +290,9 @@ async def pause_game(update, context, reply_text: str | None = None):
             await message.reply_text("Игровая история доступна только в личной переписке.")
         return
     with connect() as connection:
-        session = load_session(connection, player_id, CAMPAIGN_ID)
+        session = load_current_session(connection, player_id)
         if session is None:
-            result = "missing"
+            result = "missing" if load_latest_session(connection, player_id) is None else "closed"
         else:
             result = change_session_status(
                 connection, session, "paused", update.update_id, _now()
@@ -293,9 +315,9 @@ async def resume_game(update, context):
             await message.reply_text("Игровая история доступна только в личной переписке.")
         return
     with connect() as connection:
-        session = load_session(connection, player_id, CAMPAIGN_ID)
+        session = load_current_session(connection, player_id)
         if session is None:
-            result = "missing"
+            result = "missing" if load_latest_session(connection, player_id) is None else "closed"
         else:
             result = change_session_status(
                 connection, session, "active", update.update_id, _now()
@@ -331,7 +353,7 @@ async def inventory_report(update, context):
             await message.reply_text("Инвентарь доступен только в личной игре.")
         return
     with connect() as connection:
-        session = load_session(connection, player_id, CAMPAIGN_ID)
+        session = load_latest_session(connection, player_id)
     if session is None:
         await message.reply_text("У тебя пока нет игрового сохранения. Напиши /play.")
         return
@@ -351,7 +373,7 @@ async def quest_report(update, context):
             await message.reply_text("Журнал дел доступен только в личной игре.")
         return
     with connect() as connection:
-        session = load_session(connection, player_id, CAMPAIGN_ID)
+        session = load_latest_session(connection, player_id)
     if session is None:
         await message.reply_text("У нас пока нет игрового журнала. Напиши /play.")
         return
@@ -375,7 +397,7 @@ async def status_report(update, context):
             await message.reply_text("Состояние прохождения доступно только в личной игре.")
         return
     with connect() as connection:
-        session = load_session(connection, player_id, CAMPAIGN_ID)
+        session = load_latest_session(connection, player_id)
     if session is None:
         await message.reply_text("Мы ещё не начинали историю. Напиши /play.")
         return
