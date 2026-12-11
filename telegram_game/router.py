@@ -18,7 +18,7 @@ from .repository import (
     load_active_session,
     load_session,
 )
-from .session_lookup import load_current_session, load_latest_session
+from .session_lookup import abandon_session, load_current_session, load_latest_session
 
 log = logging.getLogger("chronicle.telegram_game")
 CAMPAIGN_ID = "unaddressed_letter"
@@ -82,6 +82,27 @@ def _load_campaign_session(player_id: int, campaign_id: str | None = None):
     return session, campaign
 
 
+STOP_WORDS = {"stop", "стоп"}
+
+
+async def _stop_game(update, player_id: int):
+    message = update.effective_message
+    with connect() as connection:
+        session = load_current_session(connection, player_id)
+        if session is None:
+            result = "missing"
+        else:
+            result = abandon_session(connection, session, update.update_id, _now())
+    if result == "committed":
+        await message.reply_text(
+            "Хорошо, оставляем эту историю. Я ничего не стираю, но к ней мы уже не вернёмся. Когда захочешь новую, напиши /play и её название."
+        )
+    elif result == "missing":
+        await message.reply_text("Сейчас у нас нет незаконченной истории.")
+    elif result != "duplicate":
+        await message.reply_text("Не получилось надёжно остановить историю. Прежнее состояние не тронуто.")
+
+
 async def start_game(update, context, allow_draft: bool = False):
     player_id = _private_identity(update)
     message = update.effective_message
@@ -91,6 +112,9 @@ async def start_game(update, context, allow_draft: bool = False):
         return
 
     requested = _requested_campaign_id(context)
+    if requested in STOP_WORDS:
+        await _stop_game(update, player_id)
+        return
     with connect() as connection:
         current = load_current_session(connection, player_id)
         campaign_id = requested or (current.campaign_id if current else CAMPAIGN_ID)
