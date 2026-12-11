@@ -31,6 +31,7 @@ def campaign_from_dict(data: dict[str, Any]) -> Campaign:
                     skaz_reply=str(raw_choice.get("skaz_reply") or ""),
                     advice_resolution=str(raw_choice.get("advice_resolution") or "considered"),
                     effects=tuple(raw_choice.get("effects", [])),
+                    requires=tuple(raw_choice.get("requires", [])),
                 )
                 for raw_choice in raw_scene.get("choices", [])
             )
