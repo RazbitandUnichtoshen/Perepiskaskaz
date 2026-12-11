@@ -60,7 +60,9 @@ def test_play_with_campaign_argument_opens_that_campaign(db):
     sent = _play(FakeUpdate(), ["neighbor_in_the_rain"])
 
     assert "Левен" in sent[0][0]
-    assert len(sent[0][1].inline_keyboard) == 5
+    rows = sent[0][1].inline_keyboard
+    choice_rows = [row for row in rows if ":m_" not in row[0].callback_data]
+    assert len(choice_rows) == 5
     with db() as connection:
         assert load_session(connection, 777, "neighbor_in_the_rain") is not None
         assert load_session(connection, 777, "unaddressed_letter") is None

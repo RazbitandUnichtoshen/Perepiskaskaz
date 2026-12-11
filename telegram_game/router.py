@@ -65,9 +65,35 @@ def _keyboard(session: GameSession, scene: Scene) -> InlineKeyboardMarkup | None
     return InlineKeyboardMarkup(rows)
 
 
+MENU_PREFIX = "m_"
+
+
+def _menu_button(label: str, session: GameSession, scene_id: str, action: str) -> InlineKeyboardButton:
+    callback_data = f"tg_game:{session.version}:{scene_id}:{action}"
+    if len(callback_data.encode("utf-8")) > 64:
+        raise ValueError("Telegram callback_data exceeds 64 bytes")
+    return InlineKeyboardButton(label, callback_data=callback_data)
+
+
+def _scene_markup(session: GameSession, scene: Scene) -> InlineKeyboardMarkup | None:
+    """Scene choices plus a fixed service menu. Scenes without choices stay without buttons."""
+    base = _keyboard(session, scene)
+    if base is None:
+        return None
+    menu = [
+        [
+            _menu_button("⏸ Пауза", session, scene.scene_id, "m_pause"),
+            _menu_button("🎒 Вещи", session, scene.scene_id, "m_inv"),
+            _menu_button("📜 Дела", session, scene.scene_id, "m_quests"),
+        ],
+        [_menu_button("⛔ Оставить историю", session, scene.scene_id, "m_stop")],
+    ]
+    return InlineKeyboardMarkup(list(base.inline_keyboard) + menu)
+
+
 async def _send_scene(message, session: GameSession, campaign: Campaign, scene: Scene, prefix: str = ""):
     text = "\n\n".join(part for part in (prefix.strip(), scene.text.strip()) if part)
-    await message.reply_text(text, reply_markup=_keyboard(session, scene))
+    await message.reply_text(text, reply_markup=_scene_markup(session, scene))
 
 
 def _load_campaign_session(player_id: int, campaign_id: str | None = None):
@@ -206,6 +232,52 @@ async def _apply_and_deliver(message, update_id: int, campaign: Campaign, sessio
     return status
 
 
+async def _drop_keyboard(query):
+    try:
+        await query.edit_message_reply_markup(reply_markup=None)
+    except Exception:
+        log.debug("Could not remove game keyboard", exc_info=True)
+
+
+async def _handle_menu_callback(update, context, query, session, version: int, scene_id: str, action: str):
+    if action == "m_inv":
+        await query.answer()
+        await inventory_report(update, context)
+    elif action == "m_quests":
+        await query.answer()
+        await quest_report(update, context)
+    elif action == "m_pause":
+        await query.answer()
+        await _drop_keyboard(query)
+        await pause_game(update, context)
+    elif action == "m_stop":
+        await query.answer()
+        if session is None or session.status not in {"active", "paused"}:
+            await query.message.reply_text("Сейчас у нас нет незаконченной истории.")
+            return
+        confirm = InlineKeyboardMarkup([[
+            _menu_button("Да, оставить", session, scene_id, "m_stop_yes"),
+            _menu_button("Нет, продолжим", session, scene_id, "m_stop_no"),
+        ]])
+        await query.message.reply_text(
+            "Точно оставить эту историю? Ничего не сотрётся, но вернуться к ней уже не получится.",
+            reply_markup=confirm,
+        )
+    elif action == "m_stop_yes":
+        if session is None or session.version != version or session.scene_id != scene_id:
+            await query.answer("Этот выбор уже устарел.", show_alert=True)
+            return
+        await query.answer()
+        await _drop_keyboard(query)
+        await _stop_game(update, session.player_id)
+    elif action == "m_stop_no":
+        await query.answer()
+        await _drop_keyboard(query)
+        await query.message.reply_text("Хорошо, продолжаем.")
+    else:
+        await query.answer()
+
+
 async def handle_game_callback(update, context):
     query = update.callback_query
     if query is None:
@@ -225,6 +297,12 @@ async def handle_game_callback(update, context):
         await query.answer("Кнопка повреждена. Напиши /play, чтобы открыть текущую сцену.", show_alert=True)
         return
     scene_id, choice_id = parts[2], parts[3]
+
+    if choice_id.startswith(MENU_PREFIX):
+        with connect() as connection:
+            current = load_latest_session(connection, player_id)
+        await _handle_menu_callback(update, context, query, current, version, scene_id, choice_id)
+        return
 
     with connect() as connection:
         session = load_latest_session(connection, player_id)
@@ -290,7 +368,7 @@ async def handle_active_game_message(
             elif interpreted.get("kind") == "clarify":
                 reply = str(interpreted.get("reply") or "").strip()
                 if reply:
-                    await message.reply_text(reply[:900], reply_markup=_keyboard(session, scene))
+                    await message.reply_text(reply[:900], reply_markup=_scene_markup(session, scene))
                     return True
 
     if resolution == "matched" and choice_id:
@@ -301,7 +379,7 @@ async def handle_active_game_message(
     await message.reply_text(
         "Я понял, что ты предлагаешь свой ход, но пока не хочу угадывать за тебя. "
         "Скажи чуть точнее или выбери направление:\n" + options,
-        reply_markup=_keyboard(session, scene),
+        reply_markup=_scene_markup(session, scene),
     )
     return True
 
