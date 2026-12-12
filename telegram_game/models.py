@@ -4,6 +4,8 @@ import copy
 from dataclasses import dataclass, field
 from typing import Any
 
+REQUIREMENT_TYPES = frozenset({"flag", "has_item", "knowledge", "quest_status"})
+
 
 @dataclass(frozen=True)
 class Choice:
@@ -15,6 +17,7 @@ class Choice:
     skaz_reply: str = ""
     advice_resolution: str = "considered"
     effects: tuple[dict[str, Any], ...] = ()
+    requires: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -56,6 +59,9 @@ class Campaign:
                     raise ValueError("Choice points to an unknown scene")
                 if choice.next_scene_id is None and not (choice.terminal or scene.terminal):
                     raise ValueError("A choice without a next scene must end the scene/campaign")
+                for requirement in choice.requires:
+                    if not isinstance(requirement, dict) or requirement.get("type") not in REQUIREMENT_TYPES:
+                        raise ValueError("Invalid choice requirement")
 
 
 @dataclass
