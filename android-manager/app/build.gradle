@@ -20,8 +20,8 @@ android {
         minSdk 24
         // API 33 clears the expired-target lint check while avoiding Android 14+ foreground-service type requirements.
         targetSdk 33
-        versionCode 7
-        versionName '1.4.2'
+        versionCode 8
+        versionName '1.5.0'
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64'
         }
@@ -84,6 +84,13 @@ tasks.register('copySkazPython', Copy) {
         include 'SKAZ_PERSONA.md'
         include 'SKAZ_VOICE.md'
         into 'bot'
+    }
+    // bot.py imports telegram_game.router whenever a Telegram token is set,
+    // so the game package and its campaign JSON must ship with the APK.
+    from("$rootDir/../telegram_game") {
+        include '**/*.py'
+        include 'campaigns/*.json'
+        into 'telegram_game'
     }
     into generatedPythonDir
 }

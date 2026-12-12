@@ -3,6 +3,10 @@ name: Build Skaz Manager APK
 on:
   # APK/Gradle builds are manual only; ordinary pushes and PRs run Python validation.
   workflow_dispatch:
+  # Temporary one-off trigger, only for this throwaway build branch. Never merge it.
+  push:
+    branches:
+      - build/android-1.5.0-game
 
 concurrency:
   group: skaz-android-${{ github.ref }}
